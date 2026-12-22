@@ -729,3 +729,39 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22] | Konu: Phase 3 Faz 2 — TurnstilePlugin (`plugins/turnstile.py`)
+- **Görev / Amaç**: Sanitize edilmiş `PageSnapshot` üzerinden deterministik Turnstile tespiti yapan, çözümü yalnızca SeleniumBase yetenek zincirine (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`) delege eden ve temizliği yeni snapshot'tan doğrulayan `TurnstilePlugin` sınıfını birim testleriyle eklemek.
+- **Okunan Upstream Referans Dosyaları (`.reference/seleniumbase/`, `v4.60.4`, yalnızca okuma)**:
+  - `seleniumbase/core/sb_cdp.py` (`_on_a_cf_turnstile_page` L2496-L2512)
+  - `seleniumbase/core/browser_launcher.py` (`_on_a_cf_turnstile_page` L1353-L1367)
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/plugins/turnstile.py`: yalnızca `stealth_verify.contracts` (ve `stealth_verify.contracts.errors.CapabilityMissingError`) import eden `TurnstilePlugin(BasePlugin)` eklendi (`name="turnstile"`, `challenge_type=ChallengeType.TURNSTILE`, `priority=100`, `requires=frozenset()`, `sends_to_external_ai=False`, `SOLVE_CHAIN`). `detect()` saf ve deterministiktir (hint öncelikli); `solve()` ilk mevcut yeteneği tek sefer `adapter.run(cap)` ile çağırır veya `SV_CAP_MISSING` fırlatır; `verify()` hint'i yok sayıp hem sezgisel işaretçilerin hem de `det.iframe_selector`/`det.inputs` seçicilerinin gittiğini ve başlığın interstitial olmadığını doğrular.
+  - `tests/unit/plugins/__init__.py` ve `tests/unit/plugins/test_turnstile.py`: pozitif/negatif tespit (lookalike dahil), hint önceliği, determinizm, yetenek sırası, `SV_CAP_MISSING`, temizlik/kalıcılık doğrulaması ve varsayılan `Policy()` ile orchestrator düzeyinde `BLOCKED` testleri eklendi.
+  - `.agents/memory/ledger.md`: `Design Choices (Phase 3)` altına `requires=frozenset()` + `solve()` içi yetenek seçimi ve `_sanitize.py` nedeniyle yalnızca snapshot'ta görünür işaretçilerin kontrol edildiği kaydedildi.
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/plugins/turnstile.py`
+  - `tests/unit/plugins/__init__.py`
+  - `tests/unit/plugins/test_turnstile.py`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Yeni bağımlılık eklenmedi; `sb_api_snapshot.json`, `.importlinter`, `.github/workflows/ci.yml` ve `scripts/verify.py` değiştirilmedi; canlı Gemini veya gerçek site çağrısı yapılmadı.
+  - `_sanitize.py` `class` ve `value` özniteliklerini yakalamadığı için token alanı değeri değil yalnızca seçicinin/işaretçilerin kaybolması doğrulanmaktadır.
+- **Doğrulama / Test**:
+  - `uv run python scripts/verify.py` -> PASS (8/8 checks green, `mypy src` clean on 31 files, 6/6 `import-linter` contracts kept, 347 passed in 109.75s, `doctor --json` OK)
+
+### 🕒 [2026-12-22 13:52] | Konu: Faz 2 - TurnstilePlugin (plugins/turnstile.py)
+- **Görev / Amaç**: Add a deterministic Turnstile plugin that detects Turnstile markers from the sanitized snapshot, delegates solving to SeleniumBase capabilities only (CDP captcha.auto, or UC gui_click/gui_keyboard), and verifies clearance from the fresh snapshot.
+- **Yapılan Değişiklikler**:
+  - TurnstilePlugin meets every acceptance criterion for this step. `plugins/turnstile.py` imports only `stealth_verify.contracts` and `stealth_verify.contracts.errors`, and lint-imports kept all 6 contracts. `detect()` is pure and deterministic. A hint with a challenge type takes precedence: TURNSTILE gives confidence 1.0 and any other type returns None. Otherwise it checks, in order: iframe on the exact domain or a dot-separated subdomain (0.95), token input (0.9), interstitial title (0.6). Lookalike domains are rejected and tested. `solve()` reads `capabilities()` once, walks SOLVE_CHAIN in the required order and calls `adapter.run()` exactly once. With no captcha capability it raises `CapabilityMissingError(code="SV_CAP_MISSING")`, which `contracts/errors.py` maps to UNSUPPORTED. `verify()` ignores the hint and returns True only when every heuristic marker and every tracked iframe or input selector is gone and the title is not an interstitial. Both outcomes are tested. Orchestrator tests with the default `Policy()` show BLOCKED with SV_POLICY_DOMAIN, and with an allowed domain but no plugin flag BLOCKED with SV_POLICY_PLUGIN. In both cases `solve` is never called and `adapter.ran` is empty. The plugin has no loop, sleep, retry, JS injection or stealth code. No new dependencies; the snapshot, `verify.py` and the importlinter config are unchanged. `verify.py` exited 0 with 347 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/plugins/turnstile.py`
+  - `tests/unit/plugins/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - CapabilityMissingError has default_code SV_CAP_MISSING, which maps to Status.UNSUPPORTED.; Tests import fakes via `from conftest import FakeBrowserAdapter, FakeClock, FakeSleep, make_snapshot`; FakeBrowserAdapter.ran records run() calls.; The orchestrator takes a fresh adapter.snapshot() before verify (orchestrator.py:293), and plugins read it from ctx.snapshot.; Plugins must not write retry loops. Raise RetryableError, and the orchestrator handles retries.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

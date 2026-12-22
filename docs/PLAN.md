@@ -192,7 +192,7 @@ TESTING: unit (mocked client, fake adapter/provider), golden (`pytest.mark.golde
 - Zero network: all provider tests pass under the conftest socket guard; no test under tests/live is added or run.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 2: TurnstilePlugin (plugins/turnstile.py)
+### - [x] Faz 2: TurnstilePlugin (plugins/turnstile.py)
 
 **Goal:** Add a deterministic Turnstile plugin that detects Turnstile markers from the sanitized snapshot, delegates solving to SeleniumBase capabilities only (CDP captcha.auto, or UC gui_click/gui_keyboard), and verifies clearance from the fresh snapshot.
 
