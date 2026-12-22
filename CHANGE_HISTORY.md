@@ -545,3 +545,42 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### [2026-12-22] | Konu: Faz 4 - SeleniumBaseAdapter and StealthVerifier seam
+- **Görev / Amaç**: Implement `SeleniumBaseAdapter` (the `BrowserAdapter`) on top of `SessionNormalizer` and `probe()`/`require()`, adapter-local HTML/text sanitization, lazy-PIL pixel masking, a policy-gated/audited UC→CDP switch, and lazy raw-session wrapping in `StealthVerifier.verify()`.
+- **Okunan Upstream Referans Dosyaları (`.reference/seleniumbase/`, `v4.60.4`)**:
+  - `seleniumbase/fixtures/base_case.py` (`activate_cdp_mode` L5148, `save_screenshot` L4624)
+  - `seleniumbase/core/browser_launcher.py` (`uc_activate_cdp_mode` L1033, attached onto UC `driver` at L5996, aliased to `driver.activate_cdp_mode` at L6001)
+  - `seleniumbase/core/sb_cdp.py` (`save_screenshot` L3895)
+- **Yapılan Değişiklikler**:
+  - Created `src/stealth_verify/adapters/seleniumbase/_sanitize.py` (stdlib + `contracts` only): `sanitize_text(text, max_len)` (duplicates `core.redaction.sanitize_text` per layer rule), `hostname_of(url)`, and `parse_html_snapshot(html, dom_max_len=...)` using an `html.parser.HTMLParser` subclass that extracts visible text, `<input>`, `<label for>`, and `<iframe>` (hostname only) while ignoring every `value` attribute.
+  - Created `src/stealth_verify/adapters/seleniumbase/adapter.py`: `SeleniumBaseAdapter` (name-mangled `__session`/`__normalizer`, `repr` showing kind/mode only, `sb_version` via `importlib.metadata.version`, re-read `mode`, `hold()` on every method, `snapshot()` using `dom.read` metadata rows + `probe`/`require`, `crop()` with `tempfile.TemporaryDirectory` cleanup or `screenshot_as_png` fallback, `type_text`/`click`/`run` with `SV_CAP_MISSING`, policy-gated `switch_to_cdp()` raising `SV_POLICY_MODE_SWITCH` when disallowed and emitting URL-free `mode_switch` event when allowed) plus lazy-PIL `mask_image_regions(png_bytes, regions)` (clamped inclusive black rectangles).
+  - Re-exported `DEFAULT_DOM_MAX_LEN`, `SeleniumBaseAdapter`, and `mask_image_regions` from `src/stealth_verify/adapters/seleniumbase/__init__.py`.
+  - Updated `src/stealth_verify/verifier.py`: renamed first `verify()` parameter to `session`, added `_session_locks` slot created via function-local import of `session.SessionLockRegistry`, passed `BrowserAdapter` through unchanged, raised `TypeError` without audit for unrecognized objects, and lazily wrapped recognized raw sessions in `SeleniumBaseAdapter` with a structured `stealth_verify.audit` event logger.
+  - Extended `tests/unit/test_lazy_imports.py` (keeping original test intact) and `tests/unit/test_verifier.py`; added `tests/unit/adapters/test_sanitize.py` and `tests/unit/adapters/test_adapter.py`.
+  - Updated `CHANGELOG.md` (`Public API`) and `.agents/memory/ledger.md` (`Design Choices (Phase 2)`).
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS (239 passed in 8.03s; 6 import-linter contracts kept; ruff check/format, mypy, sync_agent_config, sync_sb_reference, doctor --json all green).
+
+### 🕒 [2026-12-22 12:34] | Konu: Faz 4 - SeleniumBaseAdapter and StealthVerifier seam
+- **Görev / Amaç**: Implement `SeleniumBaseAdapter` (the `BrowserAdapter`) on top of the session normalizer and the capability probe, with lazy-PIL pixel masking and a policy-gated, audited UC→CDP switch. Wire `StealthVerifier.verify` to accept a raw SeleniumBase session without adding eager heavy imports.
+- **Yapılan Değişiklikler**:
+  - Phase 4 (SeleniumBaseAdapter and StealthVerifier seam) meets every acceptance criterion. `SeleniumBaseAdapter` implements every `BrowserAdapter` member. The raw session is stored only in the name-mangled `__session`, and `__repr__` shows kind and mode only. adapter.py and _sanitize.py import only stdlib, contracts and sibling adapter modules, with PIL imported inside `mask_image_regions` only, and lint-imports kept all 6 contracts. `PageSnapshot.url` goes through the contracts validator that strips query, fragment and userinfo, and nothing logs URLs, HTML or input values. The `value` attribute is dropped in the parser. `switch_to_cdp()` is explicit and policy-gated, and raises `SV_POLICY_MODE_SWITCH`, which is already in `ERROR_CODES`. When allowed, it calls `activate_cdp_mode()` on SB/BaseCase or `uc_activate_cdp_mode()` on Driver. I checked the Driver call against upstream `browser_launcher.py` L1033 and L5996-6001: it is a lambda taking `*args, **kwargs`, and is called with no URL. The emitted event carries no URL. `screenshot_file` calls go through `_call_screenshot_file(fn, selector, folder, name)`, which matches how `crop()` invokes it, inside a `TemporaryDirectory`. `Policy.allow_mode_switch` exists (`models.py` L403). The verifier keeps `BrowserAdapter` passthrough and the `TypeError` without audit, and wraps raw sessions through function-local imports. The new lazy-import test is additive and the original test is kept. `verify.py` exited 0 with 239 tests passed. I found no hard-boundary violation, no new dependency and no weakened check.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/adapters/seleniumbase/__init__.py`
+  - `src/stealth_verify/verifier.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `tests/unit/test_verifier.py`
+  - `src/stealth_verify/adapters/seleniumbase/_sanitize.py`
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`
+  - `tests/unit/adapters/test_adapter.py`
+  - `tests/unit/adapters/test_sanitize.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `mask_image_regions` draws inclusive rectangles `(x, y, x+w-1, y+h-1)` and converts non-RGB/RGBA images to RGB.; `crop()` on `screenshot_file` strategies invokes `(selector, tmpdir, 'crop.png')`, which `_call_screenshot_file` maps to `save_screenshot(name, folder=, selector=)`.; A malformed URL from the session can make the `PageSnapshot` validation raise. Not handled yet.; The verifier tests import fakes from tests/unit/adapters/conftest.py through a relative import.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

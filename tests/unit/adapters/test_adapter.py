@@ -1,0 +1,405 @@
+"""Unit tests for ``SeleniumBaseAdapter`` and ``mask_image_regions``."""
+
+from __future__ import annotations
+
+import io
+import logging
+import threading
+import types
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image
+
+from stealth_verify.adapters.seleniumbase import (
+    SeleniumBaseAdapter,
+    mask_image_regions,
+)
+from stealth_verify.adapters.seleniumbase.session import (
+    SessionKind,
+    SessionLockRegistry,
+)
+from stealth_verify.contracts import BrowserAdapter, Capability, SessionMode
+from stealth_verify.contracts.errors import (
+    CapabilityMissingError,
+    PolicyViolationError,
+    TerminalError,
+)
+from stealth_verify.contracts.masking import MaskRegion
+
+from .conftest import FakeBaseCase, FakeDriver, fake_sb
+
+
+def _make_png(
+    width: int = 10, height: int = 10, color: tuple[int, int, int] = (255, 0, 0)
+) -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), color).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_adapter_implements_protocol_and_hides_raw_session() -> None:
+    raw = fake_sb(SessionKind.SB_BASECASE, uc=True)
+    adapter = SeleniumBaseAdapter(raw)
+
+    assert isinstance(adapter, BrowserAdapter)
+    assert isinstance(adapter.sb_version, str) and adapter.sb_version
+    assert adapter.mode is SessionMode.UC
+
+    rep = repr(adapter)
+    assert "sb_basecase" in rep
+    assert "uc" in rep
+    assert repr(raw) not in rep
+
+    for name in dir(adapter):
+        if name.startswith("_"):
+            continue
+        assert getattr(adapter, name) is not raw
+
+
+def test_snapshot_sanitizes_fields_and_rereads_mode_after_transition(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    raw_url = "https://user:pass@Portal.Example.Test:8443/verify?tok=secret#hash"
+    raw_html = (
+        "<html><body><p>Hello\u200b "
+        + ("world " * 20)
+        + '</p><label for="ans">Code</label>'
+        '<input id="ans" value="DO_NOT_LOG" placeholder="abc">'
+        '<iframe name="cf" src="https://challenges.example.test/x?k=1"></iframe>'
+        "</body></html>"
+    )
+
+    def cdp_source(include_shadow_dom: bool = True) -> str:
+        assert include_shadow_dom is True
+        return raw_html
+
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        cdp=False,
+        methods={
+            "get_current_url": lambda: raw_url,
+            "get_title": lambda: "My\x00 Title\u200b Long",
+            "get_page_source": lambda: raw_html,
+        },
+    )
+    assert isinstance(sb, FakeBaseCase)
+    adapter = SeleniumBaseAdapter(sb, clock=lambda: 1234.5, dom_max_len=24)
+    snap_uc = adapter.snapshot()
+
+    assert snap_uc.mode is SessionMode.UC
+    assert snap_uc.url == "https://portal.example.test:8443/verify"
+    assert snap_uc.domain == "portal.example.test"
+    assert snap_uc.title == "My Title Long"
+    assert snap_uc.captured_at == 1234.5
+    assert len(snap_uc.dom_summary) <= 24
+    assert "\u200b" not in snap_uc.dom_summary
+    assert snap_uc.inputs[0].field_id == "ans"
+    assert snap_uc.inputs[0].label_text == "Code"
+    assert snap_uc.iframes[0].src_domain == "challenges.example.test"
+
+    # Transition mid-session UC -> CDP and confirm snapshot re-reads mode + strategy.
+    assert sb.driver is not None
+    sb.driver.set_mode(uc=True, cdp=True)
+    sb.cdp = types.SimpleNamespace(
+        get_current_url=lambda: raw_url,
+        get_title=lambda: "CDP\x00 Title",
+        get_page_source=cdp_source,
+    )
+    snap_cdp = adapter.snapshot()
+    assert snap_cdp.mode is SessionMode.CDP
+    assert snap_cdp.title == "CDP Title"
+
+    log_text = caplog.text
+    assert "tok=secret" not in log_text
+    assert "DO_NOT_LOG" not in log_text
+    assert raw_html not in log_text
+
+
+def test_snapshot_dom_read_chain_order_and_all_four_shapes() -> None:
+    calls: list[str] = []
+
+    def make_source(label: str, *, shadow: bool = False) -> Any:
+        if shadow:
+
+            def _fn(include_shadow_dom: bool = True) -> str:
+                calls.append(f"{label}:{include_shadow_dom}")
+                return f"<html><body>{label}</body></html>"
+
+            return _fn
+
+        def _plain() -> str:
+            calls.append(label)
+            return f"<html><body>{label}</body></html>"
+
+        return _plain
+
+    # 1. SB WEBDRIVER uses BaseCase.get_page_source over get_html
+    sb_wd = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={
+            "get_current_url": lambda: "https://wd.example.test/",
+            "get_title": lambda: "wd",
+            "get_page_source": make_source("basecase_source"),
+            "get_html": make_source("basecase_html"),
+        },
+    )
+    assert SeleniumBaseAdapter(sb_wd).snapshot().dom_summary == "basecase_source"
+
+    # 2. SB CDP prefers cdp.get_page_source(include_shadow_dom=True)
+    sb_cdp = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        cdp=True,
+        methods={
+            "get_current_url": lambda: "https://cdp.example.test/",
+            "get_title": lambda: "cdp",
+            "get_page_source": make_source("basecase_source"),
+        },
+    )
+    assert isinstance(sb_cdp, FakeBaseCase)
+    sb_cdp.cdp = types.SimpleNamespace(
+        get_current_url=lambda: "https://cdp.example.test/",
+        get_title=lambda: "cdp",
+        get_page_source=make_source("cdp_source", shadow=True),
+        get_html=make_source("cdp_html", shadow=True),
+    )
+    assert SeleniumBaseAdapter(sb_cdp).snapshot().dom_summary == "cdp_source"
+
+    # 3. Driver() uses get_page_source
+    drv = fake_sb(
+        SessionKind.DRIVER,
+        uc=False,
+        cdp=False,
+        methods={
+            "get_current_url": lambda: "https://drv.example.test/",
+            "get_title": lambda: "drv",
+            "get_page_source": make_source("driver_source"),
+        },
+    )
+    assert SeleniumBaseAdapter(drv).snapshot().dom_summary == "driver_source"
+
+    # 4. Pure CDP uses top-level get_page_source(include_shadow_dom=True)
+    pure = fake_sb(
+        SessionKind.PURE_CDP,
+        methods={
+            "get_current_url": lambda: "https://pure.example.test/",
+            "get_title": lambda: "pure",
+            "get_page_source": make_source("pure_source", shadow=True),
+        },
+    )
+    assert SeleniumBaseAdapter(pure).snapshot().dom_summary == "pure_source"
+
+    assert calls == [
+        "basecase_source",
+        "cdp_source:True",
+        "driver_source",
+        "pure_source:True",
+    ]
+
+
+def test_crop_file_based_cleans_tempdir_and_png_fallback_works() -> None:
+    png = _make_png(4, 4, (10, 20, 30))
+    seen_dirs: list[Path] = []
+
+    def fake_save_screenshot(
+        name: str, folder: str | None = None, selector: str | None = None
+    ) -> None:
+        assert folder is not None
+        assert selector == "#cap"
+        seen_dirs.append(Path(folder))
+        (Path(folder) / name).write_bytes(png)
+
+    sb_cdp = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(sb_cdp, FakeBaseCase)
+    sb_cdp.cdp = types.SimpleNamespace(save_screenshot=fake_save_screenshot)
+    assert SeleniumBaseAdapter(sb_cdp).crop("#cap") == png
+    assert len(seen_dirs) == 1
+    assert not seen_dirs[0].exists()
+
+    class FakeElement:
+        screenshot_as_png = png
+
+    def dm_find_element(by: str | None = None, value: str | None = None) -> FakeElement:
+        assert by == "#cap"
+        return FakeElement()
+
+    drv = fake_sb(
+        SessionKind.DRIVER,
+        uc=False,
+        cdp=False,
+        methods={"find_element": dm_find_element},
+    )
+    assert SeleniumBaseAdapter(drv).crop("#cap") == png
+
+
+def test_type_text_click_run_and_missing_capability() -> None:
+    calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    def record(name: str) -> Any:
+        def _fn(*args: Any, **kwargs: Any) -> None:
+            calls.append((name, args))
+
+        return _fn
+
+    def press_keys(selector: str, text: str) -> None:
+        calls.append(("press_keys", (selector, text)))
+
+    def click(selector: str) -> None:
+        calls.append(("click", (selector,)))
+
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        cdp=True,
+        methods={
+            "uc_gui_click_captcha": record("uc_gui_click_captcha"),
+            "uc_gui_handle_captcha": record("uc_gui_handle_captcha"),
+        },
+    )
+    assert isinstance(sb, FakeBaseCase)
+    sb.cdp = types.SimpleNamespace(
+        solve_captcha=record("solve_captcha"),
+        press_keys=press_keys,
+        click=click,
+    )
+    adapter = SeleniumBaseAdapter(sb)
+    adapter.type_text("#inp", "hello")
+    adapter.click("#btn")
+    adapter.run(Capability.CAPTCHA_AUTO)
+    adapter.run(Capability.CAPTCHA_GUI_CLICK)
+    adapter.run(Capability.CAPTCHA_GUI_KEYBOARD)
+
+    assert calls == [
+        ("press_keys", ("#inp", "hello")),
+        ("click", ("#btn",)),
+        ("solve_captcha", ()),
+        ("uc_gui_click_captcha", ()),
+        ("uc_gui_handle_captcha", ()),
+    ]
+
+    with pytest.raises(ValueError, match="captcha"):
+        adapter.run(Capability.CLICK_PLAIN)
+
+    empty_drv = fake_sb(SessionKind.DRIVER, uc=False, cdp=False)
+    empty_adapter = SeleniumBaseAdapter(empty_drv)
+    with pytest.raises(CapabilityMissingError) as exc_info:
+        empty_adapter.run(Capability.CAPTCHA_AUTO)
+    assert exc_info.value.code == "SV_CAP_MISSING"
+
+
+def test_mask_image_regions_blacks_out_clamped_regions_only() -> None:
+    src = _make_png(10, 10, (255, 0, 0))
+    # Region extends beyond image bounds; must be clamped cleanly.
+    out = mask_image_regions(
+        src,
+        [
+            MaskRegion(x=2, y=3, width=4, height=2),
+            MaskRegion(x=8, y=8, width=10, height=10),
+        ],
+    )
+    with Image.open(io.BytesIO(out)) as img:
+        assert img.size == (10, 10)
+        assert img.getpixel((2, 3)) == (0, 0, 0)
+        assert img.getpixel((5, 4)) == (0, 0, 0)
+        assert img.getpixel((6, 4)) == (255, 0, 0)
+        assert img.getpixel((5, 5)) == (255, 0, 0)
+        assert img.getpixel((9, 9)) == (0, 0, 0)
+        assert img.getpixel((0, 0)) == (255, 0, 0)
+        assert img.getpixel((7, 7)) == (255, 0, 0)
+
+
+def test_switch_to_cdp_blocked_allowed_and_noop_when_already_cdp() -> None:
+    events: list[Mapping[str, str]] = []
+    activate_calls = 0
+
+    class TrackingBaseCase(FakeBaseCase):
+        def activate_cdp_mode(self, url: str | None = None, **kwargs: Any) -> None:
+            nonlocal activate_calls
+            assert url is None
+            activate_calls += 1
+            super().activate_cdp_mode(url=url, **kwargs)
+
+    sb = TrackingBaseCase(uc=True, cdp=False)
+    blocked = SeleniumBaseAdapter(sb, allow_mode_switch=False, on_event=events.append)
+    with pytest.raises(PolicyViolationError) as exc_info:
+        blocked.switch_to_cdp()
+    assert exc_info.value.code == "SV_POLICY_MODE_SWITCH"
+    assert activate_calls == 0
+    assert events == []
+
+    allowed = SeleniumBaseAdapter(sb, allow_mode_switch=True, on_event=events.append)
+    allowed.switch_to_cdp()
+    assert activate_calls == 1
+    assert allowed.mode is SessionMode.CDP
+    assert events == [{"event": "mode_switch", "from": "uc", "to": "cdp"}]
+
+    # Already CDP -> no-op, no extra call or event.
+    allowed.switch_to_cdp()
+    assert activate_calls == 1
+    assert len(events) == 1
+
+    # PURE_CDP -> no-op even when allow_mode_switch=False.
+    pure = fake_sb(SessionKind.PURE_CDP)
+    SeleniumBaseAdapter(pure, allow_mode_switch=False).switch_to_cdp()
+
+
+def test_switch_to_cdp_driver_uses_uc_activate_cdp_mode() -> None:
+    events: list[Mapping[str, str]] = []
+    calls = 0
+
+    class UCDriverWithSwitch(FakeDriver):
+        def uc_activate_cdp_mode(self, url: str | None = None, **kwargs: Any) -> None:
+            nonlocal calls
+            assert url is None
+            calls += 1
+            self.set_mode(uc=True, cdp=True)
+
+    drv = UCDriverWithSwitch(uc=True, cdp=False)
+    adapter = SeleniumBaseAdapter(drv, allow_mode_switch=True, on_event=events.append)
+    adapter.switch_to_cdp()
+    assert calls == 1
+    assert adapter.mode is SessionMode.CDP
+    assert events == [{"event": "mode_switch", "from": "uc", "to": "cdp"}]
+
+    # Driver without uc_activate_cdp_mode raises SV_CAP_MISSING.
+    plain_drv = fake_sb(SessionKind.DRIVER, uc=True, cdp=False)
+    with pytest.raises(CapabilityMissingError) as exc_info:
+        SeleniumBaseAdapter(plain_drv, allow_mode_switch=True).switch_to_cdp()
+    assert exc_info.value.code == "SV_CAP_MISSING"
+
+
+def test_second_thread_gets_sv_session_busy() -> None:
+    registry = SessionLockRegistry()
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://example.test/",
+            "get_title": lambda: "t",
+            "get_page_source": lambda: "<html></html>",
+        },
+    )
+    adapter = SeleniumBaseAdapter(sb, locks=registry)
+    caught: list[TerminalError] = []
+
+    def contender() -> None:
+        try:
+            adapter.snapshot()
+        except TerminalError as exc:
+            caught.append(exc)
+
+    with registry.hold(sb):
+        t = threading.Thread(target=contender)
+        t.start()
+        t.join(timeout=5)
+        assert not t.is_alive()
+
+    assert len(caught) == 1
+    assert caught[0].code == "SV_SESSION_BUSY"

@@ -18,9 +18,12 @@ from stealth_verify import (
     ChallengeHint,
     ChallengeType,
     Policy,
+    SessionMode,
     Status,
     StealthVerifier,
 )
+
+from .adapters.conftest import fake_sb
 
 EXPECTED_EXPORTS = (
     "StealthVerifier",
@@ -71,6 +74,9 @@ def test_invalid_adapter_and_hint_raise_type_error_without_audit() -> None:
 
     with pytest.raises(TypeError):
         verifier.verify(object())  # type: ignore[arg-type]
+
+    with pytest.raises(TypeError):
+        verifier.verify(42)  # type: ignore[arg-type]
 
     adapter = FakeBrowserAdapter(snapshots=[make_snapshot(domain="example.com")])
     with pytest.raises(TypeError):
@@ -167,3 +173,53 @@ def test_end_to_end_solved_returns_matching_audit_id() -> None:
     assert records[0].status == Status.SOLVED
     assert records[0].domain == "example.com"
     assert records[0].timestamp.endswith("Z")
+
+
+def test_verify_wraps_raw_seleniumbase_session_and_respects_default_policy() -> None:
+    raw_sb = fake_sb(
+        "sb_basecase",
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/check?secret=1",
+            "get_title": lambda: "Check",
+            "get_page_source": lambda: "<html><body>plain</body></html>",
+        },
+    )
+    records: list[AuditRecord] = []
+    verifier = StealthVerifier(
+        audit_sinks=(CallbackAuditSink(records.append),),
+        clock=FakeClock(),
+        sleep=FakeSleep(),
+    )
+
+    # No plugin matches -> NOT_DETECTED with expected session_mode.
+    not_detected = verifier.verify(raw_sb)
+    assert not_detected.status == Status.NOT_DETECTED
+    assert not_detected.session_mode is SessionMode.UC
+    assert not_detected.error_code is None
+    assert len(records) == 1
+    assert records[0].session_mode is SessionMode.UC
+    assert records[0].domain == "portal.example.test"
+
+    # Matching plugin under default-deny policy -> BLOCKED.
+    plugin = make_fake_plugin(name="p", verify_results=[True])
+    deny_verifier = StealthVerifier(
+        plugins=(plugin,),
+        audit_sinks=(),
+        clock=FakeClock(),
+        sleep=FakeSleep(),
+    )
+    blocked = deny_verifier.verify(raw_sb)
+    assert blocked.status == Status.BLOCKED
+    assert blocked.error_code == "SV_POLICY_DOMAIN"
+    assert blocked.session_mode is SessionMode.UC
+    assert plugin.solve_calls == 0
+
+    # Bad hint on raw session still raises TypeError without emitting audit.
+    empty_audit: list[AuditRecord] = []
+    hint_verifier = StealthVerifier(
+        audit_sinks=(CallbackAuditSink(empty_audit.append),)
+    )
+    with pytest.raises(TypeError):
+        hint_verifier.verify(raw_sb, hint="bad-hint")  # type: ignore[arg-type]
+    assert empty_audit == []

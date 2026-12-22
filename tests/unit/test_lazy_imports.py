@@ -29,3 +29,24 @@ def test_import_and_construct_verifier_load_no_heavy_deps() -> None:
     assert completed.returncode == 0, (
         f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
     )
+
+
+def test_import_adapter_and_session_load_no_heavy_deps() -> None:
+    code = (
+        "import sys\n"
+        "import stealth_verify.adapters.seleniumbase.session\n"
+        "import stealth_verify.adapters.seleniumbase.adapter\n"
+        f"forbidden = {FORBIDDEN_MODULES!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )

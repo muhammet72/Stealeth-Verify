@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from typing import TYPE_CHECKING
 
 from stealth_verify.config import Settings
 from stealth_verify.contracts import (
@@ -20,12 +23,24 @@ from stealth_verify.core.orchestrator import Orchestrator
 from stealth_verify.core.policy import PolicyEngine
 from stealth_verify.core.registry import EntryPointLike, PluginRegistry
 
+if TYPE_CHECKING:
+    from stealth_verify.adapters.seleniumbase.session import SessionLockRegistry
+
+
+def _log_adapter_event(event: Mapping[str, str]) -> None:
+    """Emit a structured adapter event record without URLs or DOM content."""
+    logging.getLogger("stealth_verify.audit").info(
+        "%s",
+        json.dumps(dict(event), sort_keys=True, separators=(",", ":")),
+    )
+
 
 class StealthVerifier:
     """Immutable entry point for authorized verification challenge handling.
 
-    In Phase 1, ``verify()`` accepts a ``BrowserAdapter`` directly. Automatic
-    wrapping of raw SeleniumBase ``sb`` sessions is deferred to Phase 2.
+    ``verify()`` accepts either a ``BrowserAdapter`` directly or a recognized
+    raw SeleniumBase session (``SB()``/``BaseCase``, ``Driver()``, or
+    ``sb_cdp.Chrome()``), which is wrapped lazily in ``SeleniumBaseAdapter``.
     """
 
     __slots__ = (
@@ -34,6 +49,7 @@ class StealthVerifier:
         "_policy_engine",
         "_registry",
         "_orchestrator",
+        "_session_locks",
     )
 
     _settings: Settings
@@ -41,6 +57,7 @@ class StealthVerifier:
     _policy_engine: PolicyEngine
     _registry: PluginRegistry
     _orchestrator: Orchestrator
+    _session_locks: SessionLockRegistry
 
     def __init__(
         self,
@@ -56,6 +73,8 @@ class StealthVerifier:
         sleep: Callable[[float], None] = time.sleep,
         entry_points_fn: Callable[[], Iterable[EntryPointLike]] | None = None,
     ) -> None:
+        from stealth_verify.adapters.seleniumbase.session import SessionLockRegistry
+
         resolved_settings = Settings() if settings is None else settings
         resolved_policy = Policy() if policy is None else policy
         resolved_sinks: tuple[AuditSink, ...] = (
@@ -80,11 +99,13 @@ class StealthVerifier:
             backoff_base=resolved_settings.backoff_base_seconds,
             backoff_max=resolved_settings.backoff_max_seconds,
         )
+        session_locks = SessionLockRegistry()
         object.__setattr__(self, "_settings", resolved_settings)
         object.__setattr__(self, "_policy", resolved_policy)
         object.__setattr__(self, "_policy_engine", policy_engine)
         object.__setattr__(self, "_registry", registry)
         object.__setattr__(self, "_orchestrator", orchestrator)
+        object.__setattr__(self, "_session_locks", session_locks)
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError(f"{type(self).__name__} is immutable.")
@@ -94,13 +115,30 @@ class StealthVerifier:
 
     def verify(
         self,
-        adapter: BrowserAdapter,
+        session: BrowserAdapter | object,
         hint: ChallengeHint | None = None,
     ) -> VerificationResult:
-        """Detect, authorize, solve, and verify a challenge via ``adapter``."""
-        if not isinstance(adapter, BrowserAdapter):
-            raise TypeError(
-                f"adapter must implement BrowserAdapter, got {type(adapter).__name__}."
+        """Detect, authorize, solve, and verify a challenge on ``session``."""
+        adapter: BrowserAdapter
+        if isinstance(session, BrowserAdapter):
+            adapter = session
+        else:
+            from stealth_verify.adapters.seleniumbase.session import recognize
+
+            if recognize(session) is None:
+                raise TypeError(
+                    "session must implement BrowserAdapter or be a recognized "
+                    f"SeleniumBase session, got {type(session).__name__}."
+                )
+            from stealth_verify.adapters.seleniumbase.adapter import (
+                SeleniumBaseAdapter,
+            )
+
+            adapter = SeleniumBaseAdapter(
+                session,
+                locks=self._session_locks,
+                allow_mode_switch=self._policy.allow_mode_switch,
+                on_event=_log_adapter_event,
             )
         if hint is not None and not isinstance(hint, ChallengeHint):
             raise TypeError(

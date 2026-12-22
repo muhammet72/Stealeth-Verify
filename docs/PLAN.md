@@ -353,7 +353,7 @@ Extend `test_doctor_report.py` to assert valid JSON, `drift == []`, and that eve
 - No new dependencies; `pyproject.toml` and `uv.lock` are unchanged.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 4: SeleniumBaseAdapter and StealthVerifier seam
+### - [x] Faz 4: SeleniumBaseAdapter and StealthVerifier seam
 
 **Goal:** Implement `SeleniumBaseAdapter` (the `BrowserAdapter`) on top of the session normalizer and the capability probe, with lazy-PIL pixel masking and a policy-gated, audited UC→CDP switch. Wire `StealthVerifier.verify` to accept a raw SeleniumBase session without adding eager heavy imports.
 
