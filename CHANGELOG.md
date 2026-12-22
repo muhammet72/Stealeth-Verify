@@ -24,3 +24,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `AuditSink` protocol, `FileAuditSink` (thread-safe UTF-8 JSONL append, `mkdir_parents=False` by default), `LoggingAuditSink`, `CallbackAuditSink`, and fault-isolating `write_all()`.
 - Added `stealth_verify.core.registry`:
   - `ENTRY_POINT_GROUP`, `EntryPointLike` protocol, and immutable priority-ordered `PluginRegistry` with default-deny entry-point filtering before `.load()`.
+- Added `stealth_verify.core.orchestrator.Orchestrator`, `stealth_verify.verifier.StealthVerifier` (`verify()`), and root re-exports in `stealth_verify.__all__`:
+  - `StealthVerifier`, `Settings`, `Policy`, `ExternalAIPolicy`, `DebugPolicy`, `ChallengeHint`, `VerificationResult`, `Status`, `ChallengeType`, `SessionMode`, `Budget`, `Capability`, `BrowserAdapter`, `VisionProvider`, `AudioProvider`, `BasePlugin`, `Detection`, `SolveContext`, `PageSnapshot`, `InputField`, `StealthVerifyError`, `RetryableError`, `TerminalError`, `CapabilityMissingError`, `PolicyViolationError`, `BudgetExceededError`, `AuditRecord`, `FileAuditSink`, `LoggingAuditSink`, and `CallbackAuditSink`.

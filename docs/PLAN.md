@@ -388,7 +388,7 @@ Rules:
 - Both modules import only stdlib and `stealth_verify.contracts` / `stealth_verify.core`, pass mypy strict, and pass lint-imports and the layering test.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 5: Orchestrator and public API
+### - [x] Faz 5: Orchestrator and public API
 
 **Goal:** Implement the orchestrator loop that enforces all 7 invariants in `core/AGENTS.md`, and the immutable `StealthVerifier` public API that accepts a `BrowserAdapter`. Add the shared fakes to `tests/conftest.py` and add a lazy-import test proving `import stealth_verify` pulls in no seleniumbase, google, PIL or httpx.
 

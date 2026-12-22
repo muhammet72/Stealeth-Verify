@@ -387,3 +387,24 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 11:44] | Konu: Faz 5 - Orchestrator and public API
+- **Görev / Amaç**: Implement the orchestrator loop that enforces all 7 invariants in `core/AGENTS.md`, and the immutable `StealthVerifier` public API that accepts a `BrowserAdapter`. Add the shared fakes to `tests/conftest.py` and add a lazy-import test proving `import stealth_verify` pulls in no seleniumbase, google, PIL or httpx.
+- **Yapılan Değişiklikler**:
+  - Phase 5 (Orchestrator and public API) meets the step's tasks and acceptance criteria, and no rubric blocker was found. `Orchestrator.run()` follows the required order: check_time, snapshot, detect in priority order with ambiguity tracking, capability check before policy, `evaluate_solve` on every attempt's snapshot, then check_time, record_attempt and solve, then check_time, a fresh snapshot and verify. Retries happen only on `RetryableError` or verify=False, with backoff `min(base*2**(n-1), max)` gated by `tracker.fits`. Terminal, policy, capability and budget exceptions are mapped through `status_for(code)`. Any other `Exception` becomes `SV_INTERNAL` and only the type name is logged. `BaseException` propagates after the audit record is written in `finally`. All `write_all` sinks are fault-isolated. The `_CountingVisionProvider` reserves the budget before delegating, records the model and stores only answer hashes. `StealthVerifier` is immutable (`__slots__` plus `__setattr__`/`__delattr__`), deny-all by default, uses `LoggingAuditSink` by default, builds its components per instance, raises `TypeError` before any work for bad arguments, and has no seleniumbase import. The root namespace re-exports all 30 names with `__all__`. The conftest network guard and `--update-snapshot` are unchanged and there is no `tests/__init__.py`. Each of the 7 invariants has a named test (invariant 3 is split into a time test and a Vision-limit test). The lazy-import subprocess test passes. The automated `verify.py` run reported exit 0 with 176 tests passed, 6 import-linter contracts kept, and mypy, ruff and doctor green. `verify.py`, `pyproject.toml` and the import-linter contracts are untouched, and no new dependencies were added.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `src/stealth_verify/__init__.py`
+  - `tests/conftest.py`
+  - `src/stealth_verify/core/orchestrator.py`
+  - `src/stealth_verify/verifier.py`
+  - `tests/unit/core/test_orchestrator.py`
+  - `tests/unit/core/test_orchestrator_invariants.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `tests/unit/test_verifier.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `tests/conftest.py` imports `stealth_verify.contracts` at module level. Tests import the fakes via `from conftest import ...` (FakeBrowserAdapter, FakeVisionProvider, FakePlugin/make_fake_plugin, FakeClock, FakeSleep, make_snapshot).; `FakePlugin.verify` repeats its last configured result once the queue has one item left, and returns True when the queue is empty.; Exception codes are validated when the exception is constructed (an unknown code raises ValueError), so `status_for(exc.code)` in the orchestrator is safe.; `VerificationResult` construction sits outside the try/finally. A malformed `session_mode` from a real adapter could make `verify()` raise.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

@@ -1,0 +1,31 @@
+"""Subprocess test verifying lazy imports do not pull in heavy dependencies."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+
+FORBIDDEN_MODULES = ("seleniumbase", "google", "google.genai", "PIL", "httpx")
+
+
+def test_import_and_construct_verifier_load_no_heavy_deps() -> None:
+    code = (
+        "import sys\n"
+        "import stealth_verify\n"
+        "import stealth_verify.core.orchestrator\n"
+        "verifier = stealth_verify.StealthVerifier()\n"
+        f"forbidden = {FORBIDDEN_MODULES!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )
