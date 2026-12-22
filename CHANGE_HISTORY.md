@@ -864,3 +864,72 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### 🕒 [2026-12-22] | Konu: Faz 5 — Synthetic local fixture pages and E2E tests
+- **Görev / Amaç**: VisualQA ve Turnstile için tamamen sentetik ve deterministik yerel fixture sayfalarını/görsellerini eklemek, `server.py` içine allowlist'li `POST /submit/<plugin>/<case>` rotasını eklemek, golden JSON'u gerçek `challenge.png` SHA-256 hash'ine bağlamak ve her iki plugini gerçek headless SeleniumBase (`127.0.0.1`) üzerinde sıfır dış ağ ve sıfır canlı AI ile E2E doğrulamak.
+- **Upstream Referansları (`.reference/seleniumbase/seleniumbase/core/sb_cdp.py`, salt-okunur)**:
+  - `L2496-L2512` (`_on_a_cf_turnstile_page`): kaynak uzunluğu `< 400` ise `0.2s` bekler ve `"cf-turnstile-"` marker'ını kontrol eder.
+  - `L2742-L2743` (`solve_captcha`): `self.__click_captcha(use_cdp=True)` çağırarak PyAutoGUI kullanmadan CDP tıklaması yapar.
+  - `L2753-L2938` (`__click_captcha`): `[class="cf-turnstile"]` seçicisini arar (`L2776-L2777`), `(25, 32)` (Linux/macOS) veya `(27, 29)` (Windows) offset'i kullanır (`L2916-L2920`) ve `click_with_offset` çağırır (`L2933`).
+  - `L2457-L2474` (`click_with_offset`): `scroll_into_view()` + `element.click_with_offset(x=x, y=y, center=center)`.
+- **Yapılan Değişiklikler**:
+  - `tests/fixtures/generate.py`: `render_visual_qa_color_plus_number(seed=1042)` eklendi (`random.Random(seed)`, `ImageFont.load_default(size=...)`, `"Hangisi bir renktir? Derya, Mavi"` + `"99214"`), `GENERATORS` içine kaydedildi; mevcut `form_image` korundu. `visual_qa/color_plus_number/challenge.png` (SHA-256: `c2ec0d11240795764dad8eb67bc1b87648158cdd3ac262579f0a319762ee44fc`) ve `meta.json` üretildi.
+  - `tests/fixtures/pages/visual_qa/`: `color_plus_number/{index.html,done.html}` ve `no_challenge/index.html` oluşturuldu (UTF-8, dış kaynak ve `http` yok; `?fail=1` yayılımı ve `?error=1` cache-bust yenileme).
+  - `tests/fixtures/pages/turnstile/`: `challenge/index.html` (`300x65px` `<div class="cf-turnstile">`, `id`'siz `<input type="hidden" name="cf-turnstile-response">`, `event.isTrusted` + bounding rect doğrulamalı temizleyici), `pending/index.html` (temizleyicisiz) ve `no_challenge/index.html` oluşturuldu.
+  - `tests/fixtures/server.py`: legacy `/submit` ve `/redirect` korundu; `meta.json` allowlist'li, `^/submit/([a-z0-9_]+)/([a-z0-9_]+)$` doğrulamalı, `4096` byte limitli ve `303` yönlendirmeli `POST /submit/<plugin>/<case>` eklendi.
+  - `tests/unit/test_fixtures_deterministic.py` & `tests/unit/test_fixture_server.py`: byte-identical PNG/meta testi ve yeni rota için success/wrong/fail=1/unknown/no-fields/traversal testleri eklendi.
+  - `tests/golden/visual_qa_color_plus_number.json` & `tests/golden/test_vision_golden.py`: `fixture` yolu ve `image_sha256` eklendi; golden test gerçek PNG dosyasını doğrulayıp `VisionRequest` oluşturacak şekilde güncellendi (`prompt_sha256` değişmedi).
+  - `tests/e2e/test_visual_qa_e2e.py`: headless `SB(headless=True)` (`WEBDRIVER`) üzerinde stub `SOLVED`, gerçek `GeminiVisionProvider` (`max_image_edge=200` Pillow downscale doğrulamalı fake `client_factory`) `SOLVED`, `?fail=1` `FAILED` (`attempts == max_attempts == vision_calls`), `no_challenge` `NOT_DETECTED` ve varsayılan `Policy()` `BLOCKED` (`SV_POLICY_DOMAIN`, 0 vision call).
+  - `tests/e2e/test_turnstile_e2e.py`: headless `sb_cdp.Chrome` (`PURE_CDP`) üzerinde gerçek `solve_captcha()` ile `challenge/` `SOLVED` (`plugin == 'turnstile'`), `pending/` `FAILED` (`SV_VERIFY_FAILED`, `attempts == 2`), `no_challenge/` `NOT_DETECTED` ve varsayılan `Policy()` `BLOCKED` (`SV_POLICY_DOMAIN`).
+  - `.agents/memory/ledger.md`: `Design Choices (Phase 3)` altına font kararı, Turnstile fixture gerekçesi, server rota tasarımı, E2E oturum seçimleri, Linux CI byte-identity notu, `test_record_golden.py` şema uyumsuzluğu ve `_sanitize.py` `id`/`name` notu eklendi.
+- **Değiştirilen Dosyalar**:
+  - `tests/fixtures/generate.py`
+  - `tests/fixtures/server.py`
+  - `tests/fixtures/pages/visual_qa/color_plus_number/{index.html,done.html,challenge.png,meta.json}`
+  - `tests/fixtures/pages/visual_qa/no_challenge/index.html`
+  - `tests/fixtures/pages/turnstile/{challenge,pending,no_challenge}/index.html`
+  - `tests/unit/test_fixtures_deterministic.py`
+  - `tests/unit/test_fixture_server.py`
+  - `tests/golden/{visual_qa_color_plus_number.json,test_vision_golden.py}`
+  - `tests/e2e/{test_visual_qa_e2e.py,test_turnstile_e2e.py}`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `src/`, `sb_api_snapshot.json`, `.importlinter`, `.github/workflows/ci.yml`, `pyproject.toml`, `uv.lock` değiştirilmedi; yeni bağımlılık yok; canlı Gemini veya gerçek site çağrısı yok.
+  - İlk Linux CI çalıştırmasında `challenge.png` SHA-256 byte-identity doğrulanmalıdır (Pillow bundled font sürümüne bağlı).
+  - `tests/live/test_record_golden.py` (çalıştırılmadı) hâlâ eski `meta.json` anahtarlarını (`expected_answer`, `field_id`, `context_text`) bekliyor; ileride kullanıcı onaylı kayıt öncesi güncellenmelidir.
+- **Doğrulama / Test**:
+  - `uv run python scripts/verify.py` -> PASS (8/8 checks green, `ruff format --check` 97 files OK, `mypy src` 33 files OK, 6/6 `import-linter` contracts kept, `390 passed, 1 deselected in 142.84s`, `doctor --json` OK).
+
+### 🕒 [2026-12-22 14:20] | Konu: Faz 5 - Synthetic local fixture pages and E2E tests
+- **Görev / Amaç**: Provide deterministic, fully synthetic local fixtures for VisualQA and Turnstile, and prove both plugins end-to-end with real headless SeleniumBase on 127.0.0.1, with zero outbound network and zero live AI. Link the golden test to the committed challenge.png hash.
+- **Yapılan Değişiklikler**:
+  - Phase 5 meets every acceptance criterion and I found no rubric blockers. What I checked:
+- **Fixture pages:** VisualQA and Turnstile pages are synthetic and self-contained. They have no 'http' strings, no Cloudflare scripts, sitekeys or iframes. The only markers used are `class="cf-turnstile"` and `name="cf-turnstile-response"`.
+- **Deterministic image:** The new generator uses `random.Random(1042)` and Pillow's bundled font. A unit test checks that challenge.png and meta.json regenerate byte for byte.
+- **Server:** It still binds only to 127.0.0.1:0. The legacy `/submit` (JSON `{ok}`) and `/redirect` routes behave as before. The new `POST /submit/<plugin>/<case>` route checks the path against `[a-z0-9_]+`, resolves meta.json strictly inside `PAGES_ROOT`, needs a non-empty fields allowlist, keeps the 4096-byte body cap, and returns 303 redirects. Unit tests cover success, wrong answer, `fail=1`, unknown case, a case with no fields, and traversal or other malformed paths.
+- **Golden test:** It reads the real PNG, asserts that its SHA-256 matches the golden `image_sha256`, and leaves `prompt_sha256` unchanged.
+- **VisualQA E2E (`SB(headless=True)`, webdriver mode):** The required capabilities are present. All five cases (a–e) assert status, `vision_calls` and attempts as specified. In case (b), the fake `client_factory` captures the request image and confirms it was downscaled to 200px.
+- **Turnstile E2E (`sb_cdp.Chrome`, pure CDP):** I checked the reference copy: `solve_captcha` calls `__click_captcha(use_cdp=True)` (`sb_cdp.py` L2742-2743), and L2776 looks for the `[class="cf-turnstile"]` selector. The challenge page only clears on a trusted click inside the box, and the test asserts `#result` reads 'ok', so the clear came from SeleniumBase's own click, not from the test. The pending, no_challenge and default `Policy()` cases give FAILED with `SV_VERIFY_FAILED` (2 attempts), NOT_DETECTED and BLOCKED.
+- **Test hygiene:** The tests use no `time.sleep`, skips or reruns. The autouse socket guard in `tests/conftest.py` stays active for e2e. `sb_config` is restored.
+- **Untouched files:** No changes to `src/`, `sb_api_snapshot.json`, `.importlinter`, `ci.yml`, `pyproject.toml` or `uv.lock`, and no new dependencies.
+- **Verification:** `verify.py` exits 0 with 390 passed.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `tests/fixtures/generate.py`
+  - `tests/fixtures/server.py`
+  - `tests/golden/test_vision_golden.py`
+  - `tests/golden/visual_qa_color_plus_number.json`
+  - `tests/unit/test_fixture_server.py`
+  - `tests/unit/test_fixtures_deterministic.py`
+  - `tests/e2e/test_turnstile_e2e.py`
+  - `tests/e2e/test_visual_qa_e2e.py`
+  - `tests/fixtures/pages/turnstile/`
+  - `tests/fixtures/pages/visual_qa/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Byte-identity of challenge.png on Linux CI is not yet confirmed, because the bundled font's rendering depends on the Pillow and FreeType build.; `tests/live/test_record_golden.py` still reads the old meta keys (`expected_answer`, `field_id`, `context_text`). Align it with the `fields.captchaInput` schema before any live recording.; `_sanitize.py` prefers `id` over `name` for `field_id` and `selector`. A Turnstile hidden input that has an id hides the name marker from TurnstilePlugin.; Any new fixture page must contain no 'http' substring, including in data URIs and placeholders. `test_fixtures_deterministic` scans every .html and .json file under pages/.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

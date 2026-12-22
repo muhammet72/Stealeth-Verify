@@ -276,7 +276,7 @@ TESTING: unit (mocked client, fake adapter/provider), golden (`pytest.mark.golde
 - README, plugins/AGENTS.md, and CHANGELOG `### Public API` are updated.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 5: Synthetic local fixture pages and E2E tests
+### - [x] Faz 5: Synthetic local fixture pages and E2E tests
 
 **Goal:** Provide deterministic, fully synthetic local fixtures for VisualQA and Turnstile, and prove both plugins end-to-end with real headless SeleniumBase on 127.0.0.1, with zero outbound network and zero live AI. Link the golden test to the committed challenge.png hash.
 

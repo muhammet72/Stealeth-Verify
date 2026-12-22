@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Visual Verification</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 500px; padding: 16px; border: 1px solid #cbd2d9; }
+      .field { margin-top: 12px; display: block; width: 100%; box-sizing: border-box; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Görsel Kontrol</h1>
+      <img id="captchaImage" src="challenge.png" alt="Synthetic visual question" width="460" height="120">
+      <p id="error" class="error" role="alert"></p>
+      <form id="challengeForm" method="post" action="/submit/visual_qa/color_plus_number">
+        <label for="captchaInput">Cevap</label>
+        <input
+          id="captchaInput"
+          class="field"
+          name="captchaInput"
+          type="text"
+          placeholder="Sorunun cevabını ve sağdaki sayıyı yazınız"
+          maxlength="16"
+          autocomplete="off"
+        >
+        <button id="submitBtn" class="field" type="submit">Gönder</button>
+      </form>
+    </main>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var form = document.getElementById("challengeForm");
+        if (params.get("fail") === "1") {
+          form.action = "/submit/visual_qa/color_plus_number?fail=1";
+        }
+        if (params.get("error") === "1") {
+          var err = document.getElementById("error");
+          err.textContent = "Hatalı yanıt, lütfen tekrar deneyiniz.";
+          var img = document.getElementById("captchaImage");
+          img.src = "challenge.png?r=" + Date.now();
+        }
+      })();
+    </script>
+  </body>
+</html>

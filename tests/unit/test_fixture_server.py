@@ -94,3 +94,69 @@ def test_redirect_points_to_localhost_same_port(local_server: FixtureServer) -> 
     assert parsed.hostname == "localhost"
     assert parsed.port == local_server.port
     assert parsed.path == "/adapter/no_challenge/index.html"
+
+
+def test_case_submit_validates_meta_redirects_and_rejects_invalid_paths(
+    local_server: FixtureServer,
+) -> None:
+    meta = json.loads(
+        (PAGES_ROOT / "visual_qa" / "color_plus_number" / "meta.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    expected = str(meta["fields"]["captchaInput"]["value"])
+    opener = build_opener(_NoRedirectHandler())
+
+    def post(path: str, payload: dict[str, str]) -> HTTPError:
+        data = urlencode(payload).encode("utf-8")
+        req = Request(
+            f"{local_server.base_url}{path}",
+            data=data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as exc_info:
+            opener.open(req, timeout=5)
+        return exc_info.value
+
+    ok_resp = post(
+        "/submit/visual_qa/color_plus_number",
+        {"captchaInput": expected},
+    )
+    assert ok_resp.code == 303
+    assert ok_resp.headers.get("Location") == "/visual_qa/color_plus_number/done.html"
+
+    wrong_resp = post(
+        "/submit/visual_qa/color_plus_number",
+        {"captchaInput": "wrong"},
+    )
+    assert wrong_resp.code == 303
+    assert (
+        wrong_resp.headers.get("Location")
+        == "/visual_qa/color_plus_number/index.html?error=1"
+    )
+
+    fail_resp = post(
+        "/submit/visual_qa/color_plus_number?fail=1",
+        {"captchaInput": expected},
+    )
+    assert fail_resp.code == 303
+    assert (
+        fail_resp.headers.get("Location")
+        == "/visual_qa/color_plus_number/index.html?error=1&fail=1"
+    )
+
+    unknown_resp = post("/submit/visual_qa/does_not_exist", {"captchaInput": expected})
+    assert unknown_resp.code == 404
+
+    no_fields_resp = post("/submit/adapter/no_challenge", {"captchaInput": expected})
+    assert no_fields_resp.code == 404
+
+    for bad_path in (
+        "/submit/../adapter/form_image",
+        "/submit/visual_qa/..%2Fform_image",
+        "/submit/VISUAL_QA/color_plus_number",
+        "/submit/visual_qa/color_plus_number/extra",
+    ):
+        bad_resp = post(bad_path, {"captchaInput": expected})
+        assert bad_resp.code == 404

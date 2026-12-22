@@ -1,5 +1,6 @@
 {
   "case": "visual_qa_color_plus_number",
+  "fixture": "tests/fixtures/pages/visual_qa/color_plus_number/",
   "source": "synthetic-unrecorded",
   "request": {
     "context_text": [
@@ -7,7 +8,8 @@
     ],
     "expected_fields": [
       "captchaInput"
-    ]
+    ],
+    "image_sha256": "c2ec0d11240795764dad8eb67bc1b87648158cdd3ac262579f0a319762ee44fc"
   },
   "prompt_sha256": "63feb45e7857438cf972689aa7e0d8df711008d9050a27655b88a6cb2bafa06a",
   "response": {

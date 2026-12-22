@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import copy
-import io
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from PIL import Image
 from pydantic import SecretStr
 
 from stealth_verify.contracts import InputField, VisionRequest
@@ -19,13 +18,19 @@ from stealth_verify.providers.gemini_vision import GeminiVisionProvider, prompt_
 
 pytestmark = pytest.mark.golden
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
 GOLDEN_PATH = Path(__file__).parent / "visual_qa_color_plus_number.json"
 
 
-def _make_png_bytes() -> bytes:
-    buf = io.BytesIO()
-    Image.new("RGB", (64, 32), color=(240, 240, 240)).save(buf, format="PNG")
-    return buf.getvalue()
+def _load_fixture_image_bytes(golden: dict[str, Any]) -> bytes:
+    fixture_rel = golden["fixture"]
+    image_path = REPO_ROOT / fixture_rel / "challenge.png"
+    assert image_path.is_file(), f"Missing fixture image: {image_path}"
+    png_bytes = image_path.read_bytes()
+    expected_sha = golden["request"]["image_sha256"]
+    actual_sha = hashlib.sha256(png_bytes).hexdigest()
+    assert actual_sha == expected_sha
+    return png_bytes
 
 
 def _make_fake_client_factory(raw_text: str) -> Any:
@@ -55,7 +60,7 @@ def _build_request(golden: dict[str, Any]) -> VisionRequest:
         for field_id in request_data["expected_fields"]
     )
     return VisionRequest(
-        image=_make_png_bytes(),
+        image=_load_fixture_image_bytes(golden),
         mime="image/png",
         context_text=tuple(request_data["context_text"]),
         expected_fields=fields,

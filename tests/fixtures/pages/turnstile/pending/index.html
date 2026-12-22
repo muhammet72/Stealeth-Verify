@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Pending Widget</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .card { max-width: 380px; padding: 16px; border: 1px solid #cbd2d9; }
+      .cf-turnstile {
+        width: 300px;
+        height: 65px;
+        border: 1px solid #7b8794;
+        background: #f5f7fa;
+        display: flex;
+        align-items: center;
+        padding-left: 16px;
+        box-sizing: border-box;
+        user-select: none;
+      }
+      .tick {
+        width: 22px;
+        height: 22px;
+        border: 2px solid #52606d;
+        margin-right: 12px;
+        box-sizing: border-box;
+        background: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Synthetic Pending Check</h1>
+      <p>This synthetic local widget intentionally never clears when clicked.</p>
+      <div class="cf-turnstile" id="synthetic-box" role="checkbox" aria-checked="false" tabindex="0">
+        <span class="tick" aria-hidden="true"></span>
+        <span>Pending local state</span>
+      </div>
+      <input type="hidden" name="cf-turnstile-response" value="">
+      <p id="result" aria-live="polite"></p>
+    </main>
+  </body>
+</html>

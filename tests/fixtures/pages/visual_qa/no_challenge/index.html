@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Newsletter Page</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 500px; padding: 16px; border: 1px solid #cbd2d9; }
+      .field { margin-top: 12px; display: block; width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Haftalık Bülten</h1>
+      <img
+        id="newsletterBanner"
+        src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        alt="Bülten görseli"
+        width="460"
+        height="120"
+      >
+      <form id="newsletterForm" method="post" action="#">
+        <label for="newsletterEmail">E-posta adresi</label>
+        <input
+          id="newsletterEmail"
+          class="field"
+          name="newsletterEmail"
+          type="email"
+          placeholder="ornek@example.invalid"
+          autocomplete="off"
+        >
+        <button id="subscribeBtn" class="field" type="submit">Abone Ol</button>
+      </form>
+    </main>
+  </body>
+</html>

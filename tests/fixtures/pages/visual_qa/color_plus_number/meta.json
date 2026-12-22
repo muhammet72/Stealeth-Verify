@@ -1,0 +1,19 @@
+{
+  "case": "visual_qa_color_plus_number",
+  "plugin": "visual_qa",
+  "expected_status": "solved",
+  "fields": {
+    "captchaInput": {
+      "value": "Mavi99214",
+      "parts": [
+        "Mavi",
+        "99214"
+      ]
+    }
+  },
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 1042
+  },
+  "refresh": "?fail=1 always rejects; wrong answer reloads with error"
+}

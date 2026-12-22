@@ -14,11 +14,15 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 PAGES_ROOT = Path(__file__).resolve().parent / "pages"
 FORM_IMAGE_SEED = 2026
 FORM_IMAGE_COUNT = 4
+VISUAL_QA_SEED = 1042
+VISUAL_QA_QUESTION = "Hangisi bir renktir? Derya, Mavi"
+VISUAL_QA_COLOR = "Mavi"
+VISUAL_QA_NUMBER = "99214"
 
 
 def render_form_image(seed: int = FORM_IMAGE_SEED) -> tuple[bytes, dict[str, Any]]:
@@ -75,8 +79,82 @@ def generate_form_image() -> Path:
     return png_path
 
 
+def render_visual_qa_color_plus_number(
+    seed: int = VISUAL_QA_SEED,
+) -> tuple[bytes, dict[str, Any]]:
+    """Render deterministic Turkish question + 5-digit number using Pillow font."""
+    rng = random.Random(seed)
+    width, height = 460, 120
+    bg = (242 + rng.randint(-6, 6), 245 + rng.randint(-6, 6), 248 + rng.randint(-6, 6))
+    img = Image.new("RGB", (width, height), color=bg)
+    draw = ImageDraw.Draw(img)
+
+    # Seeded subtle background lines and speckles (no global random state).
+    for _ in range(10):
+        x0 = rng.randrange(0, width)
+        y0 = rng.randrange(0, height)
+        x1 = rng.randrange(0, width)
+        y1 = rng.randrange(0, height)
+        tone = rng.randint(195, 225)
+        draw.line((x0, y0, x1, y1), fill=(tone, tone, tone + 4), width=1)
+    for _ in range(160):
+        x = rng.randrange(0, width)
+        y = rng.randrange(0, height)
+        tone = rng.randint(175, 215)
+        draw.point((x, y), fill=(tone, tone + 2, tone + 5))
+
+    divider_x = 322 + rng.randint(-4, 4)
+    draw.line((divider_x, 14, divider_x, height - 14), fill=(170, 178, 190), width=2)
+
+    q_font = ImageFont.load_default(size=18)
+    n_font = ImageFont.load_default(size=34)
+
+    q_color = (rng.randint(15, 50), rng.randint(25, 65), rng.randint(45, 95))
+    n_color = (rng.randint(120, 175), rng.randint(25, 60), rng.randint(25, 60))
+
+    q_x = 18 + rng.randint(-3, 4)
+    q_y = 48 + rng.randint(-5, 5)
+    draw.text((q_x, q_y), VISUAL_QA_QUESTION, fill=q_color, font=q_font)
+
+    n_x = divider_x + 16 + rng.randint(-3, 4)
+    n_y = 38 + rng.randint(-5, 5)
+    draw.text((n_x, n_y), VISUAL_QA_NUMBER, fill=n_color, font=n_font)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=False)
+    meta: dict[str, Any] = {
+        "case": "visual_qa_color_plus_number",
+        "plugin": "visual_qa",
+        "expected_status": "solved",
+        "fields": {
+            "captchaInput": {
+                "value": f"{VISUAL_QA_COLOR}{VISUAL_QA_NUMBER}",
+                "parts": [VISUAL_QA_COLOR, VISUAL_QA_NUMBER],
+            },
+        },
+        "generator": {"script": "tests/fixtures/generate.py", "seed": seed},
+        "refresh": "?fail=1 always rejects; wrong answer reloads with error",
+    }
+    return buf.getvalue(), meta
+
+
+def generate_visual_qa_color_plus_number() -> Path:
+    """Write ``visual_qa/color_plus_number/challenge.png`` and ``meta.json``."""
+    out_dir = PAGES_ROOT / "visual_qa" / "color_plus_number"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    png_bytes, meta = render_visual_qa_color_plus_number(VISUAL_QA_SEED)
+    png_path = out_dir / "challenge.png"
+    png_path.write_bytes(png_bytes)
+    meta_path = out_dir / "meta.json"
+    meta_path.write_text(
+        json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
+    return png_path
+
+
 GENERATORS: dict[str, Callable[[], Path]] = {
     "form_image": generate_form_image,
+    "visual_qa_color_plus_number": generate_visual_qa_color_plus_number,
 }
 
 
