@@ -22,6 +22,7 @@ from stealth_verify.core.audit import AuditSink, LoggingAuditSink
 from stealth_verify.core.orchestrator import Orchestrator
 from stealth_verify.core.policy import PolicyEngine
 from stealth_verify.core.registry import EntryPointLike, PluginRegistry
+from stealth_verify.plugins import default_plugins
 
 if TYPE_CHECKING:
     from stealth_verify.adapters.seleniumbase.session import SessionLockRegistry
@@ -64,7 +65,7 @@ class StealthVerifier:
         settings: Settings | None = None,
         policy: Policy | None = None,
         *,
-        plugins: Iterable[BasePlugin] = (),
+        plugins: Iterable[BasePlugin] | None = None,
         vision_provider: VisionProvider | None = None,
         audio_provider: AudioProvider | None = None,
         audit_sinks: Sequence[AuditSink] | None = None,
@@ -80,9 +81,21 @@ class StealthVerifier:
         resolved_sinks: tuple[AuditSink, ...] = (
             (LoggingAuditSink(),) if audit_sinks is None else tuple(audit_sinks)
         )
+        resolved_plugins: Iterable[BasePlugin] = (
+            default_plugins() if plugins is None else plugins
+        )
+        resolved_vision: VisionProvider | None = vision_provider
+        if (
+            resolved_vision is None
+            and resolved_settings.gemini_api_key is not None
+            and resolved_settings.vision_model_primary
+        ):
+            from stealth_verify.providers.gemini_vision import GeminiVisionProvider
+
+            resolved_vision = GeminiVisionProvider.from_settings(resolved_settings)
         policy_engine = PolicyEngine(resolved_policy)
         registry = PluginRegistry(
-            builtin=plugins,
+            builtin=resolved_plugins,
             enabled_plugins=resolved_settings.enabled_plugins,
             entry_points_fn=entry_points_fn,
         )
@@ -91,7 +104,7 @@ class StealthVerifier:
             policy_engine=policy_engine,
             budget=resolved_settings.budget,
             sinks=resolved_sinks,
-            vision=vision_provider,
+            vision=resolved_vision,
             audio=audio_provider,
             clock=clock,
             now=now,

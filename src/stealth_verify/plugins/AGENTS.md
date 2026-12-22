@@ -6,8 +6,8 @@ Each plugin recognizes one challenge type, solves it, and verifies that it was s
 
 | Plugin | Phase | Status |
 | --- | --- | --- |
-| `turnstile.py` | 3 | Delegates to SeleniumBase: `captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard` |
-| `visual_qa.py` | 3 | Crop + context → Gemini → field validation → `type.human` → submit |
+| `turnstile.py` | 3 | Implemented. Declares `requires = frozenset()` and walks SeleniumBase capabilities inside `solve()`: `captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard` (raises `SV_CAP_MISSING` if none available). |
+| `visual_qa.py` | 3 | Implemented. Crop + sanitized `det.inputs` context → `VisionProvider` → `answer_format` validation → `type.human` → single `click.plain` submit. `requires = {screenshot.element, type.human, click.plain}`, `sends_to_external_ai = True`. Solving requires `ChallengeHint.image_selector` and `ChallengeHint.submit_selector` because `PageSnapshot` has no `img`/`canvas`/`button` metadata. |
 | `grid.py` | 5 | Deferred. Do not implement without a user decision |
 | `slider.py` | 5 | Deferred, `[cv]` extra. Do not implement without a user decision |
 | `audio.py` | 5 | Deferred, `[audio]` extra. Do not implement without a user decision |

@@ -1,0 +1,130 @@
+"""Offline golden tests verifying Vision prompt hash and response replay."""
+
+from __future__ import annotations
+
+import copy
+import io
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from PIL import Image
+from pydantic import SecretStr
+
+from stealth_verify.contracts import InputField, VisionRequest
+from stealth_verify.contracts.errors import RetryableError
+from stealth_verify.providers.gemini_vision import GeminiVisionProvider, prompt_sha256
+
+pytestmark = pytest.mark.golden
+
+GOLDEN_PATH = Path(__file__).parent / "visual_qa_color_plus_number.json"
+
+
+def _make_png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 32), color=(240, 240, 240)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _make_fake_client_factory(raw_text: str) -> Any:
+    class _FakeModels:
+        def generate_content(
+            self,
+            *,
+            model: str,
+            contents: Any,
+            config: Any,
+        ) -> SimpleNamespace:
+            return SimpleNamespace(text=raw_text)
+
+    class _FakeClient:
+        models = _FakeModels()
+
+    def _factory(api_key: str) -> _FakeClient:
+        return _FakeClient()
+
+    return _factory
+
+
+def _build_request(golden: dict[str, Any]) -> VisionRequest:
+    request_data = golden["request"]
+    fields = tuple(
+        InputField(field_id=field_id, selector=f"#{field_id}")
+        for field_id in request_data["expected_fields"]
+    )
+    return VisionRequest(
+        image=_make_png_bytes(),
+        mime="image/png",
+        context_text=tuple(request_data["context_text"]),
+        expected_fields=fields,
+    )
+
+
+def test_visual_qa_color_plus_number_prompt_hash_and_replay(
+    update_prompt_hash: bool,
+) -> None:
+    golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    req = _build_request(golden)
+    actual_hash = prompt_sha256(req)
+
+    if update_prompt_hash:
+        golden["prompt_sha256"] = actual_hash
+        GOLDEN_PATH.write_text(
+            json.dumps(golden, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+
+    assert golden["prompt_sha256"] == actual_hash
+
+    response_data = golden["response"]
+    raw_text = json.dumps(
+        {
+            "fields": response_data["fields"],
+            "refused": response_data["refused"],
+        }
+    )
+    provider = GeminiVisionProvider(
+        api_key=SecretStr("dummy-not-a-key"),
+        primary_model=response_data["model"],
+        client_factory=_make_fake_client_factory(raw_text),
+    )
+
+    resp = provider.analyze(req)
+
+    assert resp.refused is False
+    assert resp.model == response_data["model"]
+    assert set(resp.fields.keys()) == {"captchaInput"}
+    answer = resp.fields["captchaInput"]
+    assert answer.value == "Mavi99214"
+    assert answer.parts == ("Mavi", "99214")
+    assert answer.confidence == pytest.approx(0.93)
+
+
+def test_visual_qa_color_plus_number_rejects_extra_field() -> None:
+    golden = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
+    req = _build_request(golden)
+
+    mutated_fields = copy.deepcopy(golden["response"]["fields"])
+    mutated_fields["unexpectedField"] = {
+        "value": "EXTRA",
+        "parts": ["EXTRA"],
+        "confidence": 0.99,
+    }
+    raw_text = json.dumps(
+        {
+            "fields": mutated_fields,
+            "refused": False,
+        }
+    )
+    provider = GeminiVisionProvider(
+        api_key=SecretStr("dummy-not-a-key"),
+        primary_model=golden["response"]["model"],
+        client_factory=_make_fake_client_factory(raw_text),
+    )
+
+    with pytest.raises(RetryableError) as exc_info:
+        provider.analyze(req)
+
+    assert exc_info.value.code == "SV_VISION_LOW_CONFIDENCE"

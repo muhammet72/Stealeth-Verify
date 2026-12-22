@@ -21,6 +21,10 @@ audio = []
 audio-local = []
 all = ["stealth-verify[cv,audio,audio-local]"]
 
+[project.entry-points."stealth_verify.plugins"]
+turnstile = "stealth_verify.plugins.turnstile:TurnstilePlugin"
+visual_qa = "stealth_verify.plugins.visual_qa:VisualQAPlugin"
+
 [dependency-groups]
 dev = [
     "import-linter>=2.15",

@@ -801,3 +801,66 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### 🕒 [2026-12-22] | Konu: Faz 4 — Registration, StealthVerifier lazy wiring, offline Vision golden test, live skeleton, docs
+- **Görev / Amaç**: Register `TurnstilePlugin` and `VisualQAPlugin` via entry points and `default_plugins()`, wire lazy `GeminiVisionProvider.from_settings()` creation into `StealthVerifier` while keeping default-deny `Policy()`, add `--update-prompt-hash`, add the offline synthetic golden test, add the never-run `live` recording skeleton, and update user-facing docs.
+- **Yapılan Değişiklikler**:
+  - `pyproject.toml`: yalnızca `[project.entry-points."stealth_verify.plugins"]` eklendi (`turnstile`, `visual_qa`); `dependencies`, `[dependency-groups]` ve `uv.lock` değişmedi.
+  - `src/stealth_verify/plugins/__init__.py`: `TurnstilePlugin`, `VisualQAPlugin` ve her çağrıda yeni örnekler döndüren `default_plugins() -> tuple[BasePlugin, ...]` export edildi.
+  - `src/stealth_verify/verifier.py`: `plugins: Iterable[BasePlugin] | None = None` (`None` -> `default_plugins()`, açık `()` -> boş kayıt) ve `vision_provider is None` iken `gemini_api_key` + `vision_model_primary` ayarlıysa `__init__` içinde lazy `GeminiVisionProvider.from_settings(resolved_settings)` bağlandı.
+  - `tests/unit/test_verifier_phase3_wiring.py`, `tests/unit/plugins/test_entry_points.py`, `tests/unit/test_lazy_imports.py`: varsayılan kayıt, boş `plugins=()`, default-deny `BLOCKED`, lazy `GeminiVisionProvider` oluşturma, açık provider korunumu, duplicate `enabled_plugins` skip, entry-point çözümleme ve subprocess ağır-import kontrol testleri eklendi.
+  - `tests/conftest.py`: mevcut socket guard ve `--update-snapshot` korunarak `--update-prompt-hash` CLI seçeneği ve fixture'ı eklendi.
+  - `tests/golden/` (`__init__.py`, `visual_qa_color_plus_number.json`, `test_vision_golden.py`): `source: "synthetic-unrecorded"`, `recorded_at: null`, `prompt_sha256` hash doğrulama (`63feb45e7857438cf972689aa7e0d8df711008d9050a27655b88a6cb2bafa06a`), sahte `client_factory` ile replay ve fazla alan ret testi eklendi.
+  - `tests/live/` (`__init__.py`, `test_record_golden.py`): `pytest.mark.live` işaretli, `SV_LIVE=1` olmadan fail-fast yapan ve `meta.json` eşleşmeden altın dosya yazmayan kayıt iskeleti eklendi (çalıştırılmadı).
+  - `README.md`, `src/stealth_verify/plugins/AGENTS.md`, `CHANGELOG.md`, `.agents/memory/ledger.md`: desteklenen challenge'lar, uygulanan plugin durumları, `### Public API` girdileri ve `Design Choices (Phase 3)` kararları güncellendi.
+- **Değiştirilen Dosyalar**:
+  - `pyproject.toml`
+  - `src/stealth_verify/plugins/__init__.py`
+  - `src/stealth_verify/verifier.py`
+  - `tests/conftest.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `tests/unit/test_verifier_phase3_wiring.py`
+  - `tests/unit/plugins/test_entry_points.py`
+  - `tests/golden/__init__.py`
+  - `tests/golden/visual_qa_color_plus_number.json`
+  - `tests/golden/test_vision_golden.py`
+  - `tests/live/__init__.py`
+  - `tests/live/test_record_golden.py`
+  - `README.md`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `CHANGELOG.md`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `StealthVerifier()` artık varsayılan olarak `('turnstile', 'visual_qa')` pluginlerini kaydeder; ancak varsayılan `Policy()` tüm alanları ve pluginleri reddetmeye devam eder (`BLOCKED` / `SV_POLICY_DOMAIN`).
+  - Yeni bağımlılık eklenmedi; `uv.lock`, `sb_api_snapshot.json`, `.importlinter`, `.github/workflows/ci.yml` ve `scripts/verify.py` değiştirilmedi; canlı Gemini veya gerçek site çağrısı yapılmadı; `tests/__init__.py` oluşturulmadı.
+  - Golden dosya sentetiktir (`synthetic-unrecorded`, `recorded_at: null`); `fixture` yolu ve `image_sha256` Faz 5'te fixture görseli eklendiğinde tamamlanacaktır.
+- **Doğrulama / Test**:
+  - `uv run pytest tests/golden --update-prompt-hash -q` -> PASS (2 passed in 1.45s)
+  - `uv run python scripts/verify.py` -> PASS (8/8 checks green, `ruff format --check` 95 files OK, `mypy src` 33 files OK, 6/6 `import-linter` contracts kept, `386 passed, 1 deselected in 116.82s`, `doctor --json` OK).
+
+### 🕒 [2026-12-22 14:09] | Konu: Faz 4 - Registration, StealthVerifier lazy wiring, offline Vision golden test, live skeleton, docs
+- **Görev / Amaç**: Register both plugins (entry points + built-in defaults) under default-deny, wire lazy GeminiVisionProvider creation from Settings, add the offline golden test with --update-prompt-hash, add the never-run live recording skeleton, and update user-facing docs.
+- **Yapılan Değişiklikler**:
+  - Phase 4 (Step 4 of roadmap Phase 3) meets every acceptance criterion. The pyproject.toml diff adds only the `stealth_verify.plugins` entry-points table; dependencies, dependency-groups and uv.lock are unchanged. `plugins/__init__.py` exports `default_plugins()`, which returns fresh instances and keeps no module state. `StealthVerifier(plugins=None)` now loads the defaults, while an explicit `()` stays empty. `Policy()` is unchanged and still default-deny; a test checks that a Turnstile snapshot comes back BLOCKED/SV_POLICY_DOMAIN. `GeminiVisionProvider` is imported inside `__init__` and built only when both the key and the primary model are set, and an explicit provider always wins. Tests cover the new verifier wiring, entry-point resolution and a subprocess lazy-import check (seleniumbase, google, google.genai, PIL and httpx all stay unloaded). `--update-prompt-hash` and its fixture are registered without touching the socket guard or `--update-snapshot`. The golden test is marked `golden`, uses a fake client_factory (no network), checks the prompt hash, replays the response and has a negative extra-field case. The live skeleton is marked `live`, calls `pytest.fail` unless SV_LIVE=1, reads the key only through Settings(), and is excluded by addopts (`not live`; the 1 deselected test). README, plugins/AGENTS.md, CHANGELOG Public API, ledger and CHANGE_HISTORY are updated. verify.py exits 0 (386 passed, 6/6 import contracts kept). No rubric blocker found.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+  - `README.md`
+  - `pyproject.toml`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `src/stealth_verify/plugins/__init__.py`
+  - `src/stealth_verify/verifier.py`
+  - `tests/conftest.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `tests/golden/`
+  - `tests/live/`
+  - `tests/unit/plugins/test_entry_points.py`
+  - `tests/unit/test_verifier_phase3_wiring.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - The golden test hashes a synthetic in-test PNG. Once the Step 5 fixture image exists, the test must use it and the hash must be regenerated with `uv run pytest tests/golden --update-prompt-hash`.; tests/live is excluded by addopts `-m "not canary and not live"`. Never run it without explicit user approval and SV_LIVE=1.; The live skeleton expects tests/fixtures/pages/visual_qa/color_plus_number/{meta.json, challenge.png}, and meta.json must contain the keys expected_answer, field_id and context_text.; Tests reach private attributes (`verifier._registry`, `verifier._orchestrator._vision`), so renaming those attributes breaks the wiring tests.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

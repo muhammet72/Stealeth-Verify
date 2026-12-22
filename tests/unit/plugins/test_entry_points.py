@@ -1,0 +1,29 @@
+"""Tests verifying built-in plugin entry points are declared and loadable."""
+
+from __future__ import annotations
+
+import importlib.metadata
+
+from stealth_verify.contracts import BasePlugin
+from stealth_verify.plugins.turnstile import TurnstilePlugin
+from stealth_verify.plugins.visual_qa import VisualQAPlugin
+
+EXPECTED_ENTRY_POINTS: dict[str, tuple[str, type[BasePlugin]]] = {
+    "turnstile": ("stealth_verify.plugins.turnstile:TurnstilePlugin", TurnstilePlugin),
+    "visual_qa": ("stealth_verify.plugins.visual_qa:VisualQAPlugin", VisualQAPlugin),
+}
+
+
+def test_builtin_plugin_entry_points_resolve_to_base_plugin_subclasses() -> None:
+    eps = {
+        ep.name: ep
+        for ep in importlib.metadata.entry_points(group="stealth_verify.plugins")
+    }
+    for name, (expected_value, expected_cls) in EXPECTED_ENTRY_POINTS.items():
+        assert name in eps, f"Missing entry point {name!r} in stealth_verify.plugins"
+        ep = eps[name]
+        assert ep.value == expected_value
+        loaded = ep.load()
+        assert isinstance(loaded, type)
+        assert issubclass(loaded, BasePlugin)
+        assert loaded is expected_cls

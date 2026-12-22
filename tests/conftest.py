@@ -44,12 +44,24 @@ def pytest_addoption(parser: pytest.Parser) -> None:
             "from installed SeleniumBase."
         ),
     )
+    parser.addoption(
+        "--update-prompt-hash",
+        action="store_true",
+        default=False,
+        help="Update prompt_sha256 in tests/golden/*.json files.",
+    )
 
 
 @pytest.fixture
 def update_snapshot(request: pytest.FixtureRequest) -> bool:
     """Return True when ``--update-snapshot`` was passed to pytest."""
     return bool(request.config.getoption("--update-snapshot"))
+
+
+@pytest.fixture
+def update_prompt_hash(request: pytest.FixtureRequest) -> bool:
+    """Return True when ``--update-prompt-hash`` was passed to pytest."""
+    return bool(request.config.getoption("--update-prompt-hash"))
 
 
 def _is_allowed_host(host: object) -> bool:

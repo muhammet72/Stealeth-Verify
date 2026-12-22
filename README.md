@@ -1,8 +1,20 @@
 # stealth-verify
 
-**Status:** Phase 0 / pre-alpha (discovery and skeleton).
+**Status:** Phase 3 (core plugins implemented; pre-alpha).
 
 `stealth-verify` is a thin Python (`>=3.10`) SDK that detects verification challenges in an existing SeleniumBase session, solves them only when policy allows, verifies that they cleared, and returns a typed result.
+
+## Supported challenges
+
+Both built-in plugins are registered by default on `StealthVerifier()` (and declared under the `stealth_verify.plugins` entry-point group), yet **disabled by default** under the default-deny `Policy()`:
+
+| Challenge | Plugin | Status | Notes |
+| --- | --- | --- | --- |
+| Cloudflare Turnstile | `turnstile` | Implemented | Delegates to SeleniumBase capabilities (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`). Disabled by default (`Policy.plugins["turnstile"] = True` required). |
+| Visual Q&A | `visual_qa` | Implemented (opt-in) | Crops only the target element and sends sanitized field context to Gemini (`GeminiVisionProvider`). Disabled by default; requires `Policy.plugins["visual_qa"] = True`, `Policy.external_ai.enabled = True`, and `ChallengeHint.image_selector` / `ChallengeHint.submit_selector`. |
+| Grid / Slider / Audio | — | Deferred (Phase 5) | Pending user decision. |
+
+`GeminiVisionProvider` is constructed lazily only when both `Settings.gemini_api_key` and `Settings.vision_model_primary` are configured (and no explicit `vision_provider` is passed).
 
 ## Built on SeleniumBase
 

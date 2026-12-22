@@ -245,7 +245,7 @@ TESTING: unit (mocked client, fake adapter/provider), golden (`pytest.mark.golde
 - With the default Policy or external_ai disabled, solve() is never called and no vision call is made.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 4: Registration, StealthVerifier lazy wiring, offline Vision golden test, live skeleton, docs
+### - [x] Faz 4: Registration, StealthVerifier lazy wiring, offline Vision golden test, live skeleton, docs
 
 **Goal:** Register both plugins (entry points + built-in defaults) under default-deny, wire lazy GeminiVisionProvider creation from Settings, add the offline golden test with --update-prompt-hash, add the never-run live recording skeleton, and update user-facing docs.
 

@@ -1,0 +1,28 @@
+{
+  "case": "visual_qa_color_plus_number",
+  "source": "synthetic-unrecorded",
+  "request": {
+    "context_text": [
+      "Sorunun cevabını ve sağdaki sayıyı yazınız"
+    ],
+    "expected_fields": [
+      "captchaInput"
+    ]
+  },
+  "prompt_sha256": "63feb45e7857438cf972689aa7e0d8df711008d9050a27655b88a6cb2bafa06a",
+  "response": {
+    "fields": {
+      "captchaInput": {
+        "value": "Mavi99214",
+        "parts": [
+          "Mavi",
+          "99214"
+        ],
+        "confidence": 0.93
+      }
+    },
+    "refused": false,
+    "model": "golden-replay-model"
+  },
+  "recorded_at": null
+}

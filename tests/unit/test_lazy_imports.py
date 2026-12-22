@@ -75,3 +75,33 @@ def test_import_and_construct_gemini_provider_load_no_heavy_deps() -> None:
     assert completed.returncode == 0, (
         f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
     )
+
+
+def test_construct_verifier_with_gemini_settings_and_plugins_load_no_heavy_deps() -> (
+    None
+):
+    code = (
+        "import sys\n"
+        "import stealth_verify.plugins\n"
+        "from stealth_verify import Settings, StealthVerifier\n"
+        "verifier = StealthVerifier(\n"
+        "    Settings(\n"
+        "        gemini_api_key='dummy-not-a-key',\n"
+        "        vision_model_primary='test-model',\n"
+        "    )\n"
+        ")\n"
+        "assert verifier is not None\n"
+        f"forbidden = {FORBIDDEN_MODULES!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )
