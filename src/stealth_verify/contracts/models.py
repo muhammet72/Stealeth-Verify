@@ -81,6 +81,7 @@ class ChallengeType(StrEnum):
     VISUAL_QA = "visual_qa"
     GRID = "grid"
     SLIDER = "slider"
+    AUDIO = "audio"
 
 
 class InputField(BaseModel):
@@ -386,6 +387,10 @@ class ChallengeHint(BaseModel):
     track_selector: str | None = Field(
         default=None,
         description="CSS selector for the slider track or piece element, if distinct.",
+    )
+    audio_selector: str | None = Field(
+        default=None,
+        description="CSS selector for the challenge audio element.",
     )
     challenge_type: ChallengeType | None = Field(
         default=None,

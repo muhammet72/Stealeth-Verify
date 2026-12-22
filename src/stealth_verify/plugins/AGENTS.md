@@ -10,7 +10,7 @@ Each plugin recognizes one challenge type, solves it, and verifies that it was s
 | `visual_qa.py` | 3 | Implemented. Crop + sanitized `det.inputs` context → `VisionProvider` → `answer_format` validation → `type.human` → single `click.plain` submit. `requires = {screenshot.element, type.human, click.plain}`, `sends_to_external_ai = True`. Solving requires `ChallengeHint.image_selector` and `ChallengeHint.submit_selector` because `PageSnapshot` has no `img`/`canvas`/`button` metadata. |
 | `grid.py` | 5 | Implemented (user decision, roadmap Phase 5). Core, no extra; crop + sanitized context → `VisionProvider` → 1-based tile indexes → `click.plain` tiles (+ optional submit); `requires = {screenshot.element, click.plain}`, `sends_to_external_ai = True`, priority `40`. |
 | `slider.py` | 5 | Implemented (user decision, roadmap Phase 5). Optional `[cv]` extra (`cv2`/`numpy` lazy-imported only inside `solve()`; raises `SV_EXTRA_MISSING` when absent); injectable `offset_calculator` seam; `requires = {screenshot.element, drag.offset}`, `sends_to_external_ai = False`, priority `45`. |
-| `audio.py` | 5 | Deferred, `[audio]` extra. Do not implement without a user decision |
+| `audio.py` | 5 | Implemented (user decision, roadmap Phase 5). Optional `[audio]` / `[audio-local]` extras via lazy STT providers in `providers/audio_stt.py` (`SV_EXTRA_MISSING` when absent); `requires = {media.read, type.human, click.plain}`, `sends_to_external_ai = True`, priority `35`. |
 
 ## Import rule
 

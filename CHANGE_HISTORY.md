@@ -1181,3 +1181,45 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 20:51] | Konu: Faz 4 - AudioPlugin & lightweight AudioProviders ([audio] / [audio-local])
+- **Görev / Amaç**: Add the media.read capability, offline-safe lazy STT providers and a policy-gated AudioPlugin that never logs audio or transcripts and never touches the network directly.
+- **Yapılan Değişiklikler**:
+  - Phase 4 (AudioPlugin and the lightweight audio providers) passes. verify.py exits 0: lint-imports 6/6, mypy clean, 549 tests passed. No rubric blocker was found.
+
+What was checked:
+- **Contracts:** `AUDIO`, `audio_selector`, `MEDIA_READ` and `read_media` were added without changing any existing entry. `sb_api_snapshot.json` is unchanged, so `CHANGE_HISTORY.md` did not need an entry.
+- **`media.read`:** it reuses the existing `dom.read` script-evaluation rows through `probe_media_read`, and the strategy table is untouched.
+- **CDP path:** I read `CDPMethods.evaluate` (`.reference/seleniumbase/seleniumbase/core/sb_cdp.py` L1463). It strips a leading `return ` from the last line. The script is one line and `json.dumps` escapes newlines in the selector, so the CDP path works.
+- **Size limit:** checked in the JS and again in Python on both the base64 length and the decoded bytes.
+- **Providers:** both load their backends lazily. The exact `SV_EXTRA_MISSING` messages are asserted with `sys.modules[...] = None`. The Whisper model is cached per instance, and `atranscribe` uses `asyncio.to_thread`.
+- **Plugin:** imports only contracts and has no retry loop. Default policy returns BLOCKED. Missing `media.read` returns UNSUPPORTED.
+- **Logging:** caplog assertions in the adapter, provider and plugin tests show no bytes, transcript or URL in logs.
+- **Lazy imports:** a subprocess test confirms that importing the package, `audio_stt` and `audio` loads none of torch, whisper, faster_whisper or speech_recognition.
+- **Docs and dependencies:** the `plugins/AGENTS.md` row is updated and synced, CHANGELOG has its entries, and no new dependency was added (the `audio` and `audio-local` extras are still empty).
+- **Ledger:** no entry yet. In earlier phases the loop orchestrator wrote it, so this is not a blocker.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `CHANGELOG.md`
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `src/stealth_verify/contracts/adapter.py`
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `src/stealth_verify/providers/__init__.py`
+  - `tests/conftest.py`
+  - `tests/unit/adapters/test_adapter.py`
+  - `tests/unit/adapters/test_capabilities.py`
+  - `tests/unit/contracts/snapshots/enum_values.json`
+  - `tests/unit/contracts/snapshots/model_schemas.json`
+  - `tests/unit/contracts/test_models.py`
+  - `tests/unit/contracts/test_protocols.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `src/stealth_verify/plugins/audio.py`
+  - `src/stealth_verify/providers/audio_stt.py`
+  - `tests/unit/plugins/test_audio.py`
+  - `tests/unit/providers/test_audio_stt.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Orchestrator verify() gets the post-solve snapshot, so hint-only detections pass only when the URL changes (Grid, Slider and Audio all have this).; Simulate a missing extra with monkeypatch.setitem(sys.modules, 'speech_recognition' or 'faster_whisper', None).; The pyproject extras audio and audio-local are empty lists. Adding real dependencies needs user approval.; The redirect same-origin gap: xhr.responseURL is not rechecked.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

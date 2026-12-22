@@ -209,6 +209,9 @@ class FakeBrowserAdapter:
         mode_error: BaseException | None = None,
         sb_version_error: BaseException | None = None,
         snapshot_error: BaseException | None = None,
+        media_bytes: bytes = b"fake-audio",
+        media_mime: str = "audio/wav",
+        media_error: BaseException | None = None,
     ) -> None:
         self._mode = mode
         self._sb_version = sb_version
@@ -219,10 +222,14 @@ class FakeBrowserAdapter:
         self._mode_error = mode_error
         self._sb_version_error = sb_version_error
         self._snapshot_error = snapshot_error
+        self._media_bytes = media_bytes
+        self._media_mime = media_mime
+        self._media_error = media_error
         self.snapshot_calls = 0
         self.typed: list[tuple[str, str]] = []
         self.clicked: list[str] = []
         self.dragged: list[tuple[str, int, int]] = []
+        self.media_reads: list[str] = []
         self.ran: list[Capability] = []
 
     @property
@@ -258,6 +265,12 @@ class FakeBrowserAdapter:
 
     def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
         self.dragged.append((selector, dx, dy))
+
+    def read_media(self, selector: str) -> tuple[bytes, str]:
+        self.media_reads.append(selector)
+        if self._media_error is not None:
+            raise self._media_error
+        return self._media_bytes, self._media_mime
 
     def run(self, cap: Capability) -> None:
         self.ran.append(cap)

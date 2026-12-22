@@ -8,7 +8,8 @@
     "click.plain",
     "screenshot.element",
     "dom.read",
-    "drag.offset"
+    "drag.offset",
+    "media.read"
   ],
   "ChallengeType": [
     "none",
@@ -16,7 +17,8 @@
     "turnstile",
     "visual_qa",
     "grid",
-    "slider"
+    "slider",
+    "audio"
   ],
   "SessionMode": [
     "webdriver",

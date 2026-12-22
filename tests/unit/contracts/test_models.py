@@ -433,3 +433,24 @@ def test_challenge_type_slider_and_hint_slider_selectors() -> None:
         "slider_selector",
         "track_selector",
     }.issubset(schema_props)
+
+
+def test_challenge_type_audio_and_hint_audio_selector() -> None:
+    assert ChallengeType.AUDIO == "audio"
+    assert ChallengeType.AUDIO.value == "audio"
+
+    default_hint = ChallengeHint()
+    assert default_hint.audio_selector is None
+
+    hint = ChallengeHint(
+        audio_selector="#audio-el",
+        input_selectors=("#audio-input",),
+        submit_selector="#submit",
+        challenge_type=ChallengeType.AUDIO,
+    )
+    assert hint.audio_selector == "#audio-el"
+    with pytest.raises(ValidationError):
+        hint.audio_selector = None  # type: ignore[misc]
+
+    schema_props = set(ChallengeHint.model_json_schema()["properties"])
+    assert "audio_selector" in schema_props

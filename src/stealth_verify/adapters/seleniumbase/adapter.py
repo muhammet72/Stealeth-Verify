@@ -21,10 +21,16 @@ Upstream methods invoked here are verified against SeleniumBase ``4.60.4``:
   ``browser_launcher.py`` L910.
   (Note: ``CDPMethods.drag_and_drop`` at ``sb_cdp.py`` L1024 takes two CSS
   selectors, not coordinates.)
+- ``CDPMethods.evaluate(expression)``:
+  ``seleniumbase/core/sb_cdp.py`` L1463.
+- ``BaseCase.execute_script(script, *args, **kwargs)``:
+  ``seleniumbase/fixtures/base_case.py`` L3547.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import importlib.metadata
 import io
 import json
@@ -43,6 +49,7 @@ from stealth_verify.adapters.seleniumbase._sanitize import (
 from stealth_verify.adapters.seleniumbase.capabilities import (
     STRATEGY_TABLE,
     probe,
+    probe_media_read,
     require,
 )
 from stealth_verify.adapters.seleniumbase.session import (
@@ -59,10 +66,13 @@ from stealth_verify.contracts import (
 from stealth_verify.contracts.errors import (
     CapabilityMissingError,
     PolicyViolationError,
+    RetryableError,
+    TerminalError,
 )
 from stealth_verify.contracts.masking import MaskRegion, clamp_regions
 
 DEFAULT_DOM_MAX_LEN = 2000
+DEFAULT_MEDIA_MAX_BYTES = 5 * 1024 * 1024
 
 _RUNNABLE_CAPABILITIES: frozenset[Capability] = frozenset(
     {
@@ -165,6 +175,125 @@ def _eval_js(target: object, mode: SessionMode, script: str) -> Any:
         except Exception:
             return None
     return None
+
+
+def _build_read_media_script(selector: str, max_bytes: int) -> str:
+    """Build a single-line JS snippet reading same-origin media as base64 + MIME."""
+    selector_json = json.dumps(selector)
+    return (
+        "return JSON.stringify((function(sel,maxB){"
+        "var el=document.querySelector(sel);"
+        'if(!el){return {error:"missing_element"};}'
+        'var raw=el.currentSrc||el.getAttribute("src")||el.src||"";'
+        'if(!raw){return {error:"missing_src"};}'
+        "var parsed;"
+        "try{parsed=new URL(raw,window.location.href);}catch(e){"
+        'return {error:"invalid_url"};}'
+        'if(parsed.protocol!=="http:"&&parsed.protocol!=="https:"){'
+        'return {error:"unsupported_scheme"};}'
+        "if(parsed.origin!==window.location.origin){"
+        'return {error:"cross_origin"};}'
+        "var xhr=new XMLHttpRequest();"
+        'try{xhr.open("GET",parsed.href,false);'
+        'xhr.overrideMimeType("text/plain; charset=x-user-defined");'
+        "xhr.send(null);}catch(e){"
+        'return {error:"fetch_failed"};}'
+        "if(xhr.status<200||xhr.status>=300){"
+        'return {error:"http_error",status:xhr.status};}'
+        'var cl=parseInt(xhr.getResponseHeader("Content-Length")||"",10);'
+        "if(!isNaN(cl)&&cl>maxB){"
+        'return {error:"too_large"};}'
+        'var body=xhr.responseText||"";'
+        'if(body.length>maxB){return {error:"too_large"};}'
+        'var bin="";'
+        "for(var i=0;i<body.length;i++){"
+        "bin+=String.fromCharCode(body.charCodeAt(i)&0xff);}"
+        'var ct=xhr.getResponseHeader("Content-Type")||"";'
+        'var mime=ct.split(";")[0].trim().toLowerCase()'
+        '||"application/octet-stream";'
+        "return {b64:btoa(bin),mime:mime};"
+        f"}})({selector_json},{max_bytes}))"
+    )
+
+
+def _decode_media_payload(raw: Any, max_bytes: int) -> tuple[bytes, str]:
+    """Parse, validate, and decode a ``_build_read_media_script`` result."""
+    parsed: Any
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except ValueError as exc:
+            raise TerminalError(
+                "Media read returned malformed JSON payload.",
+                code="SV_TERMINAL",
+            ) from exc
+    elif isinstance(raw, Mapping):
+        parsed = raw
+    else:
+        raise TerminalError(
+            "Media read returned an unexpected payload type.",
+            code="SV_TERMINAL",
+        )
+
+    if not isinstance(parsed, Mapping):
+        raise TerminalError(
+            "Media read returned a non-object payload.",
+            code="SV_TERMINAL",
+        )
+
+    error = parsed.get("error")
+    if error is not None:
+        if error in ("cross_origin", "unsupported_scheme"):
+            raise PolicyViolationError(
+                "Media URL must be same-origin http(s).",
+                code="SV_POLICY_DOMAIN",
+            )
+        if error == "too_large":
+            raise TerminalError(
+                "Media payload exceeds maximum allowed size.",
+                code="SV_TERMINAL",
+            )
+        if error in ("fetch_failed", "http_error"):
+            raise RetryableError(
+                "Failed to fetch same-origin media bytes in browser.",
+                code="SV_RETRYABLE",
+            )
+        raise TerminalError(
+            f"Media read failed ({error!r}).",
+            code="SV_TERMINAL",
+        )
+
+    b64 = parsed.get("b64")
+    if not isinstance(b64, str):
+        raise TerminalError(
+            "Media read payload is missing base64 data.",
+            code="SV_TERMINAL",
+        )
+    max_b64_len = ((max_bytes + 2) // 3) * 4
+    if len(b64) > max_b64_len:
+        raise TerminalError(
+            "Media payload exceeds maximum allowed size.",
+            code="SV_TERMINAL",
+        )
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise TerminalError(
+            "Media read payload contains invalid base64.",
+            code="SV_TERMINAL",
+        ) from exc
+    if len(data) > max_bytes:
+        raise TerminalError(
+            "Media payload exceeds maximum allowed size.",
+            code="SV_TERMINAL",
+        )
+
+    raw_mime = parsed.get("mime")
+    if isinstance(raw_mime, str):
+        mime = raw_mime.split(";", 1)[0].strip().lower() or "application/octet-stream"
+    else:
+        mime = "application/octet-stream"
+    return data, mime
 
 
 def _read_inputs_filled(
@@ -391,9 +520,12 @@ class SeleniumBaseAdapter:
         on_event: Callable[[Mapping[str, str]], None] | None = None,
         clock: Callable[[], float] = time.time,
         dom_max_len: int = DEFAULT_DOM_MAX_LEN,
+        max_media_bytes: int = DEFAULT_MEDIA_MAX_BYTES,
     ) -> None:
         if dom_max_len < 0:
             raise ValueError(f"dom_max_len must be non-negative, got {dom_max_len}")
+        if max_media_bytes <= 0:
+            raise ValueError(f"max_media_bytes must be positive, got {max_media_bytes}")
         registry = SessionLockRegistry() if locks is None else locks
         self.__session: object = session
         self.__normalizer: SessionNormalizer = SessionNormalizer(session, registry)
@@ -401,6 +533,7 @@ class SeleniumBaseAdapter:
         self._on_event: Callable[[Mapping[str, str]], None] | None = on_event
         self._clock: Callable[[], float] = clock
         self._dom_max_len: int = dom_max_len
+        self._max_media_bytes: int = max_media_bytes
         self._sb_version: str = _installed_sb_version()
 
     def __repr__(self) -> str:
@@ -436,7 +569,10 @@ class SeleniumBaseAdapter:
                 and _resolve_drag_center(self.__session, mode) is None
             ):
                 resolved.pop(Capability.DRAG_OFFSET, None)
-            return frozenset(resolved)
+            caps = set(resolved)
+            if probe_media_read(self.__session, mode) is not None:
+                caps.add(Capability.MEDIA_READ)
+            return frozenset(caps)
 
     def snapshot(self) -> PageSnapshot:
         """Capture a sanitized single-pass snapshot of the current page."""
@@ -561,6 +697,37 @@ class SeleniumBaseAdapter:
             cx, cy = center_fn(selector)
             strategy.invoke(cx, cy, cx + dx, cy + dy)
 
+    def read_media(self, selector: str) -> tuple[bytes, str]:
+        """Read same-origin media bytes and MIME type via ``media.read`` JS eval.
+
+        Reuses the existing ``dom.read`` script-evaluation strategies
+        (``CDPMethods.evaluate`` / ``BaseCase.execute_script``). Refuses
+        non-same-origin URLs and enforces ``max_media_bytes``. Never logs the
+        media URL or payload bytes.
+        """
+        if not selector or not selector.strip():
+            raise TerminalError(
+                "read_media requires a non-empty selector.",
+                code="SV_CONFIG_INVALID",
+            )
+        with self.__normalizer.hold():
+            mode = self.__normalizer.mode
+            strategy = probe_media_read(self.__session, mode)
+            if strategy is None:
+                raise CapabilityMissingError(
+                    "Required capability is unavailable: media.read",
+                    code="SV_CAP_MISSING",
+                )
+            script = _build_read_media_script(selector, self._max_media_bytes)
+            try:
+                raw = strategy.invoke(script)
+            except Exception as exc:
+                raise RetryableError(
+                    "Media read script evaluation failed.",
+                    code="SV_RETRYABLE",
+                ) from exc
+            return _decode_media_payload(raw, self._max_media_bytes)
+
     def run(self, cap: Capability) -> None:
         """Execute one of the supported zero-arg captcha capabilities."""
         if cap not in _RUNNABLE_CAPABILITIES:
@@ -613,6 +780,7 @@ class SeleniumBaseAdapter:
 
 __all__ = [
     "DEFAULT_DOM_MAX_LEN",
+    "DEFAULT_MEDIA_MAX_BYTES",
     "SeleniumBaseAdapter",
     "fit_png_to_max_bytes",
     "mask_image_regions",

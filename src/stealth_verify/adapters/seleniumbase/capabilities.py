@@ -645,6 +645,31 @@ def _signature_matches(
     return set(expected_params).issubset(sig.parameters.keys())
 
 
+def probe_media_read(target: object, mode: SessionMode) -> ResolvedStrategy | None:
+    """Resolve a ``media.read`` JS-eval strategy by reusing ``dom.read`` rows."""
+    for row in STRATEGY_TABLE:
+        if row.capability != "dom.read" or row.candidate not in (
+            "evaluate",
+            "execute_script",
+        ):
+            continue
+        if mode not in row.modes:
+            continue
+        path = _effective_path(row, mode)
+        attr = _resolve_path(target, path)
+        if attr is None or not callable(attr):
+            continue
+        if not _signature_matches(attr, row.expected_params):
+            continue
+        return ResolvedStrategy(
+            row=row,
+            fn=attr,
+            call_adapter=CALL_ADAPTERS[row.call],
+            path=path,
+        )
+    return None
+
+
 def probe(target: object, mode: SessionMode) -> dict[Capability, ResolvedStrategy]:
     """Probe a live session target and pick the first matching strategy per capability.
 

@@ -22,6 +22,7 @@ class Capability(StrEnum):
     SCREENSHOT_ELEMENT = "screenshot.element"
     DOM_READ = "dom.read"
     DRAG_OFFSET = "drag.offset"
+    MEDIA_READ = "media.read"
 
 
 @runtime_checkable
@@ -64,6 +65,10 @@ class BrowserAdapter(Protocol):
 
     def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
         """Drag the element matching ``selector`` by ``(dx, dy)`` pixels."""
+        ...
+
+    def read_media(self, selector: str) -> tuple[bytes, str]:
+        """Read same-origin media bytes and MIME type for ``selector``."""
         ...
 
     def run(self, cap: Capability) -> None:

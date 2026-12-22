@@ -129,3 +129,37 @@ def test_import_slider_plugin_loads_no_cv_or_heavy_deps() -> None:
     assert completed.returncode == 0, (
         f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
     )
+
+
+def test_import_audio_modules_load_no_stt_or_heavy_deps() -> None:
+    forbidden = (
+        *FORBIDDEN_MODULES,
+        "torch",
+        "whisper",
+        "faster_whisper",
+        "speech_recognition",
+    )
+    code = (
+        "import sys\n"
+        "import stealth_verify\n"
+        "import stealth_verify.providers.audio_stt as stt_mod\n"
+        "import stealth_verify.plugins.audio as audio_mod\n"
+        "sr_p = stt_mod.SpeechRecognitionAudioProvider()\n"
+        "wh_p = stt_mod.LocalWhisperAudioProvider()\n"
+        "plugin = audio_mod.AudioPlugin()\n"
+        "assert plugin.name == 'audio'\n"
+        "assert sr_p is not None and wh_p is not None\n"
+        f"forbidden = {forbidden!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )

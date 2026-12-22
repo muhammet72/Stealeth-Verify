@@ -356,3 +356,42 @@ def test_probe_drag_offset_per_mode_and_delegates_arguments() -> None:
         ("gui_drag_drop_points", (10.0, 20.0, 130.0, 20.0)),
         ("drag_and_drop_with_offset", ("#thumb", 120, 0)),
     ]
+
+
+def test_probe_media_read_reuses_dom_read_script_strategies() -> None:
+    def fake_eval(expression: str) -> str:
+        return expression
+
+    def fake_exec(script: str) -> str:
+        return script
+
+    # CDP mode resolves via cdp.evaluate.
+    sb_cdp = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(sb_cdp, FakeBaseCase)
+    sb_cdp.cdp = _make_cdp_namespace(evaluate=fake_eval)
+    resolved_cdp = capabilities.probe_media_read(sb_cdp, SessionMode.CDP)
+    assert resolved_cdp is not None
+    assert resolved_cdp.row.candidate == "evaluate"
+    assert resolved_cdp.path == ("cdp", "evaluate")
+    assert Capability.MEDIA_READ not in capabilities.probe(sb_cdp, SessionMode.CDP)
+
+    # PURE_CDP strips leading 'cdp'.
+    pure = fake_sb(SessionKind.PURE_CDP, methods={"evaluate": fake_eval})
+    resolved_pure = capabilities.probe_media_read(pure, SessionMode.PURE_CDP)
+    assert resolved_pure is not None
+    assert resolved_pure.path == ("evaluate",)
+
+    # WEBDRIVER / UC resolve via execute_script.
+    sb_wd = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={"execute_script": fake_exec},
+    )
+    resolved_wd = capabilities.probe_media_read(sb_wd, SessionMode.WEBDRIVER)
+    assert resolved_wd is not None
+    assert resolved_wd.row.candidate == "execute_script"
+
+    # Without evaluate/execute_script, probe_media_read returns None.
+    empty_sb = fake_sb(SessionKind.SB_BASECASE, uc=False, cdp=False)
+    assert capabilities.probe_media_read(empty_sb, SessionMode.WEBDRIVER) is None

@@ -60,6 +60,9 @@ class _FakeAdapter:
     def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
         return None
 
+    def read_media(self, selector: str) -> tuple[bytes, str]:
+        return (b"", "audio/wav")
+
     def run(self, cap: Capability) -> None:
         return None
 
@@ -71,7 +74,7 @@ def test_browser_adapter_runtime_checkable() -> None:
     assert not isinstance(object(), BrowserAdapter)
 
 
-def test_capability_contains_exact_nine_values() -> None:
+def test_capability_contains_exact_ten_values() -> None:
     assert {cap.value for cap in Capability} == {
         "captcha.auto",
         "captcha.gui_click",
@@ -82,6 +85,7 @@ def test_capability_contains_exact_nine_values() -> None:
         "screenshot.element",
         "dom.read",
         "drag.offset",
+        "media.read",
     }
     assert "mode.cdp" not in {cap.value for cap in Capability}
     assert "drag.center" not in {cap.value for cap in Capability}

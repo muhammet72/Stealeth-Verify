@@ -209,7 +209,7 @@ Each plugin's row in `plugins/AGENTS.md` changes from "Deferred" to "Implemented
 - cv2/numpy are never imported at module import time, and a missing extra produces the exact SV_EXTRA_MISSING message.
 - plugins/slider.py imports only stdlib and contracts at module level.
 
-### - [ ] Faz 4: AudioPlugin & lightweight AudioProviders ([audio] / [audio-local])
+### - [x] Faz 4: AudioPlugin & lightweight AudioProviders ([audio] / [audio-local])
 
 **Goal:** Add the media.read capability, offline-safe lazy STT providers and a policy-gated AudioPlugin that never logs audio or transcripts and never touches the network directly.
 

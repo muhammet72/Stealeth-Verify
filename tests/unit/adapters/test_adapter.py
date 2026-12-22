@@ -624,3 +624,133 @@ def test_drag_by_offset_delegates_per_mode_and_fails_when_missing() -> None:
         ("get_gui_element_center", ("#pure-thumb",)),
         ("gui_drag_drop_points", (50.0, 80.0, 110.0, 80.0)),
     ]
+
+
+def test_read_media_decodes_base64_and_enforces_limits_without_logging(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import base64
+    import json
+
+    from stealth_verify.contracts.errors import RetryableError
+
+    caplog.set_level(logging.DEBUG)
+    payload = b"RIFFSECRET_AUDIO_1234"
+    b64 = base64.b64encode(payload).decode("ascii")
+    seen_scripts: list[str] = []
+
+    def fake_exec_ok(script: str) -> str:
+        seen_scripts.append(script)
+        return json.dumps({"b64": b64, "mime": "audio/wav; charset=binary"})
+
+    sb_wd = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={"execute_script": fake_exec_ok},
+    )
+    adapter = SeleniumBaseAdapter(sb_wd, max_media_bytes=64)
+    assert Capability.MEDIA_READ in adapter.capabilities()
+    data, mime = adapter.read_media("#audio-el")
+    assert data == payload
+    assert mime == "audio/wav"
+    assert len(seen_scripts) == 1
+    assert "parsed.origin!==window.location.origin" in seen_scripts[0]
+    assert "currentSrc" in seen_scripts[0]
+    assert "SECRET_AUDIO_1234" not in caplog.text
+    assert b64 not in caplog.text
+
+    # CDP mode accepts dict return value from cdp.evaluate.
+    sb_cdp = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(sb_cdp, FakeBaseCase)
+    sb_cdp.cdp = types.SimpleNamespace(
+        evaluate=lambda expression: {"b64": b64, "mime": "audio/mpeg"}
+    )
+    assert SeleniumBaseAdapter(sb_cdp, max_media_bytes=64).read_media("#aud") == (
+        payload,
+        "audio/mpeg",
+    )
+
+    # Size limit enforced on decoded bytes even if JS ignores maxB.
+    small_adapter = SeleniumBaseAdapter(sb_wd, max_media_bytes=4)
+    with pytest.raises(TerminalError) as too_big:
+        small_adapter.read_media("#audio-el")
+    assert too_big.value.code == "SV_TERMINAL"
+
+    # Cross-origin rejected as PolicyViolationError.
+    sb_cross = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={
+            "execute_script": lambda script: json.dumps({"error": "cross_origin"})
+        },
+    )
+    with pytest.raises(PolicyViolationError) as cross_exc:
+        SeleniumBaseAdapter(sb_cross).read_media("#audio-el")
+    assert cross_exc.value.code == "SV_POLICY_DOMAIN"
+
+    # Transient fetch error -> RetryableError.
+    sb_fetch_err = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={
+            "execute_script": lambda script: json.dumps({"error": "fetch_failed"})
+        },
+    )
+    with pytest.raises(RetryableError) as fetch_exc:
+        SeleniumBaseAdapter(sb_fetch_err).read_media("#audio-el")
+    assert fetch_exc.value.code == "SV_RETRYABLE"
+
+    # JS evaluation failure -> RetryableError.
+    sb_js_err = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={
+            "execute_script": lambda script: (_ for _ in ()).throw(
+                RuntimeError("https://secret.example/audio.wav?tok=1")
+            )
+        },
+    )
+    with pytest.raises(RetryableError) as js_exc:
+        SeleniumBaseAdapter(sb_js_err).read_media("#audio-el")
+    assert js_exc.value.code == "SV_RETRYABLE"
+    assert "secret.example" not in str(js_exc.value)
+    assert "tok=1" not in str(js_exc.value)
+
+    # Invalid base64 / malformed JSON -> TerminalError.
+    sb_bad_b64 = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={
+            "execute_script": lambda script: json.dumps(
+                {"b64": "!!!not-base64!!!", "mime": "audio/wav"}
+            )
+        },
+    )
+    with pytest.raises(TerminalError) as bad_b64_exc:
+        SeleniumBaseAdapter(sb_bad_b64).read_media("#audio-el")
+    assert bad_b64_exc.value.code == "SV_TERMINAL"
+
+    sb_bad_json = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={"execute_script": lambda script: "{not json"},
+    )
+    with pytest.raises(TerminalError) as bad_json_exc:
+        SeleniumBaseAdapter(sb_bad_json).read_media("#audio-el")
+    assert bad_json_exc.value.code == "SV_TERMINAL"
+
+    # Empty selector -> SV_CONFIG_INVALID; missing capability -> SV_CAP_MISSING.
+    with pytest.raises(TerminalError) as empty_sel:
+        adapter.read_media("   ")
+    assert empty_sel.value.code == "SV_CONFIG_INVALID"
+
+    empty_sb = fake_sb(SessionKind.SB_BASECASE, uc=False, cdp=False)
+    with pytest.raises(CapabilityMissingError) as missing_cap:
+        SeleniumBaseAdapter(empty_sb).read_media("#audio-el")
+    assert missing_cap.value.code == "SV_CAP_MISSING"

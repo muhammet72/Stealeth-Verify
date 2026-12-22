@@ -38,7 +38,8 @@
           "turnstile",
           "visual_qa",
           "grid",
-          "slider"
+          "slider",
+          "audio"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -47,6 +48,19 @@
     "additionalProperties": false,
     "description": "Caller-supplied selector hints to skip heuristic challenge detection.",
     "properties": {
+      "audio_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the challenge audio element.",
+        "title": "Audio Selector"
+      },
       "challenge_type": {
         "anyOf": [
           {
@@ -233,7 +247,8 @@
           "turnstile",
           "visual_qa",
           "grid",
-          "slider"
+          "slider",
+          "audio"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -967,7 +982,8 @@
           "turnstile",
           "visual_qa",
           "grid",
-          "slider"
+          "slider",
+          "audio"
         ],
         "title": "ChallengeType",
         "type": "string"

@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Public API
 
+- Added `Capability.MEDIA_READ = "media.read"` and `BrowserAdapter.read_media(selector) -> tuple[bytes, str]` (implemented on `SeleniumBaseAdapter` by reusing `dom.read` script-evaluation strategies with same-origin enforcement and `max_media_bytes`, without logging URLs or bytes).
+- Added `ChallengeType.AUDIO = "audio"` and additive optional `ChallengeHint.audio_selector: str | None = None` (frozen, `extra="forbid"`).
+- Added `stealth_verify.providers.audio_stt` (`SpeechRecognitionAudioProvider` for `[audio]` and `LocalWhisperAudioProvider` for `[audio-local]`, exported from `stealth_verify.providers`) with lazy imports, exact `SV_EXTRA_MISSING` messages, offline injectable seams, instance-level model caching, and `asyncio.to_thread` `atranscribe()`.
+- Added `stealth_verify.plugins.audio.AudioPlugin` (`requires = {media.read, type.human, click.plain}`, `sends_to_external_ai = True`, priority `35`).
 - Added `Capability.DRAG_OFFSET = "drag.offset"` and `BrowserAdapter.drag_by_offset(selector, dx, dy=0)` (delegated to `BaseCase.drag_and_drop_with_offset` on WebDriver/UC and `CDPMethods.get_gui_element_center` + `CDPMethods.gui_drag_drop_points` on CDP/PURE_CDP).
 - Added `ChallengeType.SLIDER = "slider"` and additive optional `ChallengeHint.slider_selector: str | None = None` and `ChallengeHint.track_selector: str | None = None` (frozen, `extra="forbid"`).
 - Added `stealth_verify.plugins.slider.SliderPlugin` (optional `[cv]` extra with lazy `cv2`/`numpy` imports inside `solve()`, raising `TerminalError(SV_EXTRA_MISSING)` when absent; injectable `offset_calculator` seam; `sends_to_external_ai = False`, priority `45`).
