@@ -305,6 +305,62 @@
       "present": true,
       "reach": "via_sb_cdp_namespace"
     },
+    "seleniumbase.core.sb_driver.DriverMethods.click": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.click",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "VAR_POSITIONAL",
+          "name": "args"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.sb_driver.DriverMethods.find_element": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.find_element",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "value"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.sb_driver.DriverMethods.get_current_url": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.get_current_url",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
     "seleniumbase.core.sb_driver.DriverMethods.get_page_source": {
       "defined_in": "seleniumbase.core.sb_driver:DriverMethods.get_page_source",
       "parameters": [
@@ -312,6 +368,62 @@
           "default": null,
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.sb_driver.DriverMethods.get_title": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.get_title",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.sb_driver.DriverMethods.press_keys": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.press_keys",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "VAR_POSITIONAL",
+          "name": "args"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.sb_driver.DriverMethods.type": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.update_text",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "VAR_POSITIONAL",
+          "name": "args"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
         }
       ],
       "present": true,
@@ -398,6 +510,33 @@
           "default": null,
           "kind": "VAR_KEYWORD",
           "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.find_element": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.find_element",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "'css selector'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
         }
       ],
       "present": true,

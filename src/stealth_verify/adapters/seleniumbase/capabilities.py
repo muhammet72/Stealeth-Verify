@@ -1,12 +1,16 @@
-"""Static SeleniumBase capability table and introspection report for ``doctor``."""
+"""Data-driven SeleniumBase capability table, live ``probe()``, and ``doctor``."""
 
 from __future__ import annotations
 
 import importlib
 import inspect
 import logging
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
+
+from stealth_verify.contracts import Capability, SessionMode
+from stealth_verify.contracts.errors import CapabilityMissingError
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +25,13 @@ _BASE_CASE = "seleniumbase.fixtures.base_case.BaseCase"
 _BROWSER_LAUNCHER = "seleniumbase.core.browser_launcher"
 _DRIVER_METHODS = "seleniumbase.core.sb_driver.DriverMethods"
 
+_CAPABILITY_BY_VALUE: dict[str, Capability] = {cap.value: cap for cap in Capability}
+
+_MODES_CDP_BOTH = frozenset({SessionMode.CDP, SessionMode.PURE_CDP})
+_MODES_PURE_CDP = frozenset({SessionMode.PURE_CDP})
+_MODES_UC_CDP = frozenset({SessionMode.UC, SessionMode.CDP})
+_MODES_WD_UC = frozenset({SessionMode.WEBDRIVER, SessionMode.UC})
+
 
 @dataclass(frozen=True)
 class StrategyRow:
@@ -30,6 +41,25 @@ class StrategyRow:
     candidate: str
     owner: str
     reach: Reach
+    modes: frozenset[SessionMode]
+    path: tuple[str, ...]
+    defined_as: str | None
+    call: str
+    expected_params: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ResolvedStrategy:
+    """Live strategy selected by ``probe()`` for one ``Capability``."""
+
+    row: StrategyRow
+    fn: Callable[..., Any]
+    call_adapter: Callable[..., Any]
+    path: tuple[str, ...] = ()
+
+    def invoke(self, *args: Any, **kwargs: Any) -> Any:
+        """Invoke the resolved upstream callable through its call adapter."""
+        return self.call_adapter(self.fn, *args, **kwargs)
 
 
 @dataclass(frozen=True)
@@ -52,57 +82,553 @@ class AssignmentCheck:
     needle: str
 
 
+def _call_type(fn: Callable[..., Any], selector: str, text: str) -> Any:
+    """Map ``(selector, text)`` onto CDP, BaseCase, or DriverMethods typing."""
+    return fn(selector, text)
+
+
+def _call_click(fn: Callable[..., Any], selector: str) -> Any:
+    """Map ``(selector)`` onto CDP, BaseCase, or DriverMethods click methods."""
+    return fn(selector)
+
+
+def _call_screenshot_file(
+    fn: Callable[..., Any], selector: str, folder: str, name: str
+) -> Any:
+    """Map ``(selector, folder, name)`` onto ``save_screenshot(...)``."""
+    return fn(name, folder=folder, selector=selector)
+
+
+def _call_screenshot_png(fn: Callable[..., Any], selector: str) -> bytes:
+    """Find an element via WebDriver and return its ``screenshot_as_png`` bytes."""
+    element = fn(selector)
+    return bytes(element.screenshot_as_png)
+
+
+def _call_dom_html(fn: Callable[..., Any]) -> str:
+    """Call ``get_page_source(include_shadow_dom=True)`` on CDP or no args otherwise."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return str(fn())
+    if "include_shadow_dom" in sig.parameters:
+        return str(fn(include_shadow_dom=True))
+    return str(fn())
+
+
+def _call_element_html(fn: Callable[..., Any], selector: str) -> str:
+    """Read element-scoped HTML via ``get_element_html(selector)``."""
+    return str(fn(selector))
+
+
+def _call_script(fn: Callable[..., Any], expression: str) -> Any:
+    """Evaluate a JS expression via ``evaluate`` or ``execute_script``."""
+    return fn(expression)
+
+
+def _call_zero_arg(fn: Callable[..., Any]) -> Any:
+    """Invoke a zero-argument strategy such as ``captcha.*`` or metadata reads."""
+    return fn()
+
+
+CALL_ADAPTERS: dict[str, Callable[..., Any]] = {
+    "type": _call_type,
+    "click": _call_click,
+    "screenshot_file": _call_screenshot_file,
+    "screenshot_png": _call_screenshot_png,
+    "dom_html": _call_dom_html,
+    "element_html": _call_element_html,
+    "script": _call_script,
+    "zero_arg": _call_zero_arg,
+}
+
+
+# Single source of truth for both live probe() and static doctor reporting.
+# Row order defines candidate priority; one row per unique (owner, candidate)
+# matches sb_api_snapshot.json 1-to-1. All upstream paths/lines verified
+# against SeleniumBase 4.60.4 under .reference/seleniumbase/.
+# For ``via_sb_cdp_namespace`` rows, ``path`` holds ``('cdp', '<name>')`` for
+# CDP mode; ``_effective_path`` strips the leading ``'cdp'`` for PURE_CDP.
 STRATEGY_TABLE: tuple[StrategyRow, ...] = (
-    StrategyRow("captcha.auto", "solve_captcha", _CDP_METHODS, "via_sb_cdp_namespace"),
+    # captcha.auto — sb_cdp.py L2742; browser_launcher.py L873; base_case.py L5174
+    StrategyRow(
+        "captcha.auto",
+        "solve_captcha",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "solve_captcha"),
+        None,
+        "zero_arg",
+        (),
+    ),
+    # captcha.gui_click — browser_launcher.py L1770/L6027 (driver lambda);
+    # copied onto BaseCase at base_case.py L4587 and retained into CDP mode.
     StrategyRow(
         "captcha.gui_click",
         "uc_gui_click_captcha",
         _BROWSER_LAUNCHER,
         "runtime_assignment",
+        _MODES_UC_CDP,
+        ("uc_gui_click_captcha",),
+        None,
+        "zero_arg",
+        (),
     ),
+    # captcha.gui_keyboard — browser_launcher.py L2008/L6042 (driver lambda);
+    # copied onto BaseCase at base_case.py L4593 and retained into CDP mode.
     StrategyRow(
         "captcha.gui_keyboard",
         "uc_gui_handle_captcha",
         _BROWSER_LAUNCHER,
         "runtime_assignment",
+        _MODES_UC_CDP,
+        ("uc_gui_handle_captcha",),
+        None,
+        "zero_arg",
+        (),
     ),
-    StrategyRow("type.human", "press_keys", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("type.human", "type", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("type.human", "press_keys", _BASE_CASE, "class_method"),
-    StrategyRow("type.human", "type", _BASE_CASE, "class_method"),
+    # type.human — CDP press_keys/type (sb_cdp.py L1350/L1361; browser_launcher.py
+    # L844/L845), then BaseCase/DriverMethods press_keys (base_case.py L1151;
+    # sb_driver.py L232; browser_launcher.py L249), then BaseCase.type (base_case.py
+    # L1113) and DriverMethods.update_text assigned as driver.type (sb_driver.py L235;
+    # browser_launcher.py L250).
     StrategyRow(
-        "click.physical", "gui_click_element", _CDP_METHODS, "via_sb_cdp_namespace"
+        "type.human",
+        "press_keys",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "press_keys"),
+        None,
+        "type",
+        ("selector", "text"),
     ),
-    StrategyRow("click.plain", "click", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("click.plain", "click", _BASE_CASE, "class_method"),
     StrategyRow(
-        "screenshot.element", "save_screenshot", _CDP_METHODS, "via_sb_cdp_namespace"
+        "type.human",
+        "type",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "type"),
+        None,
+        "type",
+        ("selector", "text"),
     ),
-    StrategyRow("screenshot.element", "save_screenshot", _BASE_CASE, "class_method"),
+    StrategyRow(
+        "type.human",
+        "press_keys",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("press_keys",),
+        None,
+        "type",
+        ("selector", "text"),
+    ),
+    StrategyRow(
+        "type.human",
+        "press_keys",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("press_keys",),
+        None,
+        "type",
+        ("selector", "text"),
+    ),
+    StrategyRow(
+        "type.human",
+        "type",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("type",),
+        None,
+        "type",
+        ("selector", "text"),
+    ),
+    StrategyRow(
+        "type.human",
+        "type",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("type",),
+        "update_text",
+        "type",
+        ("selector", "text"),
+    ),
+    # click.physical — sb_cdp.py L2432; browser_launcher.py L879
+    StrategyRow(
+        "click.physical",
+        "gui_click_element",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "gui_click_element"),
+        None,
+        "click",
+        ("selector",),
+    ),
+    # click.plain — sb_cdp.py L939; browser_launcher.py L830; base_case.py L420;
+    # sb_driver.py L217; browser_launcher.py L244
+    StrategyRow(
+        "click.plain",
+        "click",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "click"),
+        None,
+        "click",
+        ("selector",),
+    ),
+    StrategyRow(
+        "click.plain",
+        "click",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("click",),
+        None,
+        "click",
+        ("selector",),
+    ),
+    StrategyRow(
+        "click.plain",
+        "click",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("click",),
+        None,
+        "click",
+        ("selector",),
+    ),
+    # screenshot.element — CDP save_screenshot (sb_cdp.py L3895; browser_launcher.py
+    # L997), BaseCase.save_screenshot (base_case.py L4624), then WebDriver element
+    # screenshot fallback via find_element + screenshot_as_png (base_case.py L10648;
+    # sb_driver.py L24; browser_launcher.py L165).
+    StrategyRow(
+        "screenshot.element",
+        "save_screenshot",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "save_screenshot"),
+        None,
+        "screenshot_file",
+        ("name", "folder", "selector"),
+    ),
+    StrategyRow(
+        "screenshot.element",
+        "save_screenshot",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("save_screenshot",),
+        None,
+        "screenshot_file",
+        ("name", "folder", "selector"),
+    ),
+    StrategyRow(
+        "screenshot.element",
+        "find_element",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("find_element",),
+        None,
+        "screenshot_png",
+        ("selector",),
+    ),
+    StrategyRow(
+        "screenshot.element",
+        "find_element",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("find_element",),
+        None,
+        "screenshot_png",
+        ("by", "value"),
+    ),
+    # mode.cdp (static doctor metadata only; excluded from Capability enum).
     # Upstream browser_launcher.uc_open_with_cdp_mode does not copy
     # activate_cdp_mode onto driver.cdp; it lives on CDPMethods / sb_cdp.Chrome.
-    StrategyRow("mode.cdp", "activate_cdp_mode", _CDP_METHODS, "class_method"),
-    StrategyRow("mode.cdp", "activate_cdp_mode", _BASE_CASE, "class_method"),
-    StrategyRow("dom.read", "get_page_source", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("dom.read", "get_html", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("dom.read", "get_element_html", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("dom.read", "evaluate", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("dom.read", "get_title", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("dom.read", "get_current_url", _CDP_METHODS, "via_sb_cdp_namespace"),
-    StrategyRow("dom.read", "get_page_source", _BASE_CASE, "class_method"),
-    StrategyRow("dom.read", "get_html", _BASE_CASE, "class_method"),
-    StrategyRow("dom.read", "get_title", _BASE_CASE, "class_method"),
-    StrategyRow("dom.read", "get_current_url", _BASE_CASE, "class_method"),
-    StrategyRow("dom.read", "execute_script", _BASE_CASE, "class_method"),
-    StrategyRow("dom.read", "get_page_source", _DRIVER_METHODS, "runtime_assignment"),
+    StrategyRow(
+        "mode.cdp",
+        "activate_cdp_mode",
+        _CDP_METHODS,
+        "class_method",
+        _MODES_PURE_CDP,
+        ("activate_cdp_mode",),
+        None,
+        "zero_arg",
+        ("url",),
+    ),
+    StrategyRow(
+        "mode.cdp",
+        "activate_cdp_mode",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("activate_cdp_mode",),
+        None,
+        "zero_arg",
+        ("url",),
+    ),
+    # dom.read — ordered per accepted ADR 0001:
+    # 1. CDPMethods.get_page_source(include_shadow_dom=True) (CDP / PURE_CDP)
+    # 2. BaseCase.get_page_source() (WEBDRIVER / UC)
+    # 3. DriverMethods.get_page_source() (Driver())
+    # Followed by get_html aliases and targeted helpers (element HTML, JS, metadata).
+    StrategyRow(
+        "dom.read",
+        "get_page_source",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "get_page_source"),
+        None,
+        "dom_html",
+        ("include_shadow_dom",),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_page_source",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("get_page_source",),
+        None,
+        "dom_html",
+        (),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_page_source",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("get_page_source",),
+        None,
+        "dom_html",
+        (),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_html",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "get_html"),
+        None,
+        "dom_html",
+        ("include_shadow_dom",),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_html",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("get_html",),
+        None,
+        "dom_html",
+        (),
+    ),
+    # Targeted dom.read helpers (element HTML, JS evaluation, title/URL metadata).
+    StrategyRow(
+        "dom.read",
+        "get_element_html",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "get_element_html"),
+        None,
+        "element_html",
+        ("selector",),
+    ),
+    StrategyRow(
+        "dom.read",
+        "evaluate",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "evaluate"),
+        None,
+        "script",
+        ("expression",),
+    ),
+    StrategyRow(
+        "dom.read",
+        "execute_script",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("execute_script",),
+        None,
+        "script",
+        ("script",),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_title",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "get_title"),
+        None,
+        "zero_arg",
+        (),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_title",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("get_title",),
+        None,
+        "zero_arg",
+        (),
+    ),
+    # sb_driver.py L209; browser_launcher.py L302
+    StrategyRow(
+        "dom.read",
+        "get_title",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("get_title",),
+        None,
+        "zero_arg",
+        (),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_current_url",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "get_current_url"),
+        None,
+        "zero_arg",
+        (),
+    ),
+    StrategyRow(
+        "dom.read",
+        "get_current_url",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("get_current_url",),
+        None,
+        "zero_arg",
+        (),
+    ),
+    # sb_driver.py L197; browser_launcher.py L300
+    StrategyRow(
+        "dom.read",
+        "get_current_url",
+        _DRIVER_METHODS,
+        "runtime_assignment",
+        _MODES_WD_UC,
+        ("get_current_url",),
+        None,
+        "zero_arg",
+        (),
+    ),
 )
 
 
-def _expected_defined_in(owner: str, candidate: str) -> str:
+def _effective_path(row: StrategyRow, mode: SessionMode) -> tuple[str, ...]:
+    if (
+        mode is SessionMode.PURE_CDP
+        and row.reach == "via_sb_cdp_namespace"
+        and len(row.path) > 1
+        and row.path[0] == "cdp"
+    ):
+        return row.path[1:]
+    return row.path
+
+
+def _resolve_path(target: object, path: tuple[str, ...]) -> object | None:
+    current: object | None = target
+    for attr in path:
+        if current is None or not hasattr(current, attr):
+            return None
+        current = getattr(current, attr, None)
+    return current
+
+
+def _signature_matches(
+    fn: Callable[..., Any], expected_params: tuple[str, ...]
+) -> bool:
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return False
+    if not expected_params:
+        return True
+    kinds = {param.kind for param in sig.parameters.values()}
+    if (
+        inspect.Parameter.VAR_POSITIONAL in kinds
+        and inspect.Parameter.VAR_KEYWORD in kinds
+    ):
+        return True
+    return set(expected_params).issubset(sig.parameters.keys())
+
+
+def probe(target: object, mode: SessionMode) -> dict[Capability, ResolvedStrategy]:
+    """Probe a live session target and pick the first matching strategy per capability.
+
+    Uses only ``hasattr``, ``getattr``, ``callable``, and ``inspect.signature``.
+    Capabilities without a matching strategy are omitted rather than raising.
+    """
+    resolved: dict[Capability, ResolvedStrategy] = {}
+    for row in STRATEGY_TABLE:
+        cap = _CAPABILITY_BY_VALUE.get(row.capability)
+        if cap is None or cap in resolved:
+            continue
+        if mode not in row.modes:
+            continue
+        path = _effective_path(row, mode)
+        attr = _resolve_path(target, path)
+        if attr is None or not callable(attr):
+            continue
+        if not _signature_matches(attr, row.expected_params):
+            continue
+        resolved[cap] = ResolvedStrategy(
+            row=row,
+            fn=attr,
+            call_adapter=CALL_ADAPTERS[row.call],
+            path=path,
+        )
+    return resolved
+
+
+def require(
+    resolved: Mapping[Capability, ResolvedStrategy],
+    cap: Capability,
+) -> ResolvedStrategy:
+    """Return the resolved strategy for ``cap`` or raise ``CapabilityMissingError``."""
+    strategy = resolved.get(cap)
+    if strategy is None:
+        raise CapabilityMissingError(
+            f"Required capability is unavailable: {cap.value}",
+            code="SV_CAP_MISSING",
+        )
+    return strategy
+
+
+def _expected_defined_in(owner: str, lookup_name: str) -> str:
     if owner == _BROWSER_LAUNCHER:
-        return f"{owner}:{candidate}"
+        return f"{owner}:{lookup_name}"
     module_name, qualname = owner.rsplit(".", 1)
-    return f"{module_name}:{qualname}.{candidate}"
+    return f"{module_name}:{qualname}.{lookup_name}"
 
 
 EXPECTED_TABLE: tuple[ExpectedRow, ...] = tuple(
@@ -110,7 +636,7 @@ EXPECTED_TABLE: tuple[ExpectedRow, ...] = tuple(
         capability=row.capability,
         candidate=row.candidate,
         owner=row.owner,
-        defined_in=_expected_defined_in(row.owner, row.candidate),
+        defined_in=_expected_defined_in(row.owner, row.defined_as or row.candidate),
         reach=row.reach,
     )
     for row in STRATEGY_TABLE
@@ -130,6 +656,36 @@ _ASSIGNMENT_CHECKS: dict[tuple[str, str], AssignmentCheck] = {
         _BROWSER_LAUNCHER,
         "extend_driver",
         "driver.get_page_source = DM.get_page_source",
+    ),
+    (_DRIVER_METHODS, "click"): AssignmentCheck(
+        _BROWSER_LAUNCHER,
+        "extend_driver",
+        "driver.click = DM.click",
+    ),
+    (_DRIVER_METHODS, "press_keys"): AssignmentCheck(
+        _BROWSER_LAUNCHER,
+        "extend_driver",
+        "driver.press_keys = DM.press_keys",
+    ),
+    (_DRIVER_METHODS, "update_text"): AssignmentCheck(
+        _BROWSER_LAUNCHER,
+        "extend_driver",
+        "driver.type = DM.update_text",
+    ),
+    (_DRIVER_METHODS, "get_title"): AssignmentCheck(
+        _BROWSER_LAUNCHER,
+        "extend_driver",
+        "driver.get_title = DM.get_title",
+    ),
+    (_DRIVER_METHODS, "get_current_url"): AssignmentCheck(
+        _BROWSER_LAUNCHER,
+        "extend_driver",
+        "driver.get_current_url = DM.get_current_url",
+    ),
+    (_DRIVER_METHODS, "find_element"): AssignmentCheck(
+        _BROWSER_LAUNCHER,
+        "extend_driver",
+        "driver.find_element = DM.find_element",
     ),
 }
 
@@ -212,12 +768,16 @@ def _inspect_row(
     owner_cache: dict[str, object | None],
     source_cache: dict[tuple[str, str], str | None],
 ) -> dict[str, Any]:
+    lookup_name = row.defined_as or row.candidate
     entry: dict[str, Any] = {
+        "call": row.call,
         "candidate": row.candidate,
         "capability": row.capability,
         "defined_in": None,
+        "modes": sorted(mode.value for mode in row.modes),
         "owner": row.owner,
         "parameters": [],
+        "path": list(row.path),
         "present": False,
         "reach": row.reach,
         "signature": None,
@@ -225,7 +785,7 @@ def _inspect_row(
     if row.reach == "via_sb_cdp_namespace":
         entry["cdp_namespace_note"] = CDP_NAMESPACE_NOTE
 
-    check = _ASSIGNMENT_CHECKS.get((row.owner, row.candidate))
+    check = _ASSIGNMENT_CHECKS.get((row.owner, lookup_name))
     if not installed:
         if check is not None or row.reach == "runtime_assignment":
             entry["assignment_confirmed"] = False
@@ -234,7 +794,7 @@ def _inspect_row(
     if row.owner not in owner_cache:
         owner_cache[row.owner] = _resolve_owner(row.owner)
     owner_obj = owner_cache[row.owner]
-    attr = getattr(owner_obj, row.candidate, None) if owner_obj is not None else None
+    attr = getattr(owner_obj, lookup_name, None) if owner_obj is not None else None
     if attr is not None:
         signature, params = _extract_signature_and_params(attr)
         entry["present"] = True

@@ -496,3 +496,52 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### [2026-12-22] | Konu: Faz 3 - Capabilities and patches
+- **Görev / Amaç**: Make `STRATEGY_TABLE` in `capabilities.py` the single data-driven source for both live `probe()` and static `doctor` reporting, add call adapters and `require()`, add the `patches.py` convention with its expiry test (no active patches), and append the 7 newly proven upstream rows to `tests/compatibility/sb_api_snapshot.json` without changing any of the 26 existing keys.
+- **Snapshot Değişikliği (Rubric #4 — `tests/compatibility/sb_api_snapshot.json`, SeleniumBase `4.60.4`)**:
+  - `diff_api_snapshots(old, new)` showed `changed == {}`, `removed == {}`, `version_change == None`, and ONLY these 7 added keys (all 26 pre-existing keys byte-identical):
+    - `seleniumbase.core.sb_driver.DriverMethods.click` (`seleniumbase/core/sb_driver.py` L217; `seleniumbase/core/browser_launcher.py` L244 `driver.click = DM.click`)
+    - `seleniumbase.core.sb_driver.DriverMethods.find_element` (`seleniumbase/core/sb_driver.py` L24; `seleniumbase/core/browser_launcher.py` L165 `driver.find_element = DM.find_element`)
+    - `seleniumbase.core.sb_driver.DriverMethods.get_current_url` (`seleniumbase/core/sb_driver.py` L197; `seleniumbase/core/browser_launcher.py` L300 `driver.get_current_url = DM.get_current_url`)
+    - `seleniumbase.core.sb_driver.DriverMethods.get_title` (`seleniumbase/core/sb_driver.py` L209; `seleniumbase/core/browser_launcher.py` L302 `driver.get_title = DM.get_title`)
+    - `seleniumbase.core.sb_driver.DriverMethods.press_keys` (`seleniumbase/core/sb_driver.py` L232; `seleniumbase/core/browser_launcher.py` L249 `driver.press_keys = DM.press_keys`)
+    - `seleniumbase.core.sb_driver.DriverMethods.type` (`defined_as="update_text"`; `seleniumbase/core/sb_driver.py` L235; `seleniumbase/core/browser_launcher.py` L250 `driver.type = DM.update_text`)
+    - `seleniumbase.fixtures.base_case.BaseCase.find_element` (`seleniumbase/fixtures/base_case.py` L10648)
+  - Additional upstream citations verified for mode scoping and existing rows:
+    - `seleniumbase/core/browser_launcher.py` L6027/L6042 (`driver.uc_gui_click_captcha`/`driver.uc_gui_handle_captcha` lambdas), L830/L844/L845/L873/L879/L997 (`cdp.*` assignments)
+    - `seleniumbase/fixtures/base_case.py` L4555/L4587/L4593 (`if undetectable:` copy onto `self`)
+- **Yapılan Değişiklikler**:
+  - Extended `StrategyRow` in `src/stealth_verify/adapters/seleniumbase/capabilities.py` with `modes`, `path`, `defined_as`, `call`, and `expected_params`; kept 33 unique `(owner, candidate)` rows matching `sb_api_snapshot.json` 1-to-1 and ordered `dom.read` per accepted ADR 0001.
+  - Implemented `CALL_ADAPTERS` (`type`, `click`, `screenshot_file`, `screenshot_png`, `dom_html`, `element_html`, `script`, `zero_arg`), `ResolvedStrategy` (with effective `path` and `invoke()`), `probe(target, mode)`, and `require(resolved, cap)` raising `CapabilityMissingError(code='SV_CAP_MISSING')` from `stealth_verify.contracts.errors`.
+  - Updated `static_report()` / `EXPECTED_TABLE` / `_ASSIGNMENT_CHECKS` (6 new `extend_driver` checks) to read exclusively from `STRATEGY_TABLE` using `defined_as` for owner/assignment lookup (`doctor --json` emits `drift == []`, 19 methods + 14 `dom_read_candidates`).
+  - Re-exported `CALL_ADAPTERS`, `ResolvedStrategy`, `StrategyRow`, `probe`, and `require` from `src/stealth_verify/adapters/seleniumbase/__init__.py`.
+  - Created `src/stealth_verify/adapters/seleniumbase/patches.py` (`Patch`, stdlib `version_in_range()`, `ACTIVE_PATCHES = ()`, `apply_patches()`, documented upstream URL / range / expiry convention).
+  - Updated strategy chain table in `src/stealth_verify/adapters/seleniumbase/AGENTS.md` as facts only.
+  - Added `tests/unit/adapters/test_capabilities.py`, `tests/unit/adapters/test_patches.py`, `tests/compatibility/test_patch_expiry.py` (marked `compat`, no skips), and `test_static_report_includes_every_strategy_table_row` in `tests/unit/adapters/test_doctor_report.py`.
+  - Updated `.agents/memory/ledger.md` under `Design Choices (Phase 2)`.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS (224 passed in 6.36s; 6 import-linter contracts kept; ruff/format/mypy/sync_agent_config/sync_sb_reference/doctor all green, `drift == []`).
+
+### 🕒 [2026-12-22 12:29] | Konu: Faz 3 - Capabilities and patches
+- **Görev / Amaç**: Turn `capabilities.py` into the single data-driven strategy-chain table that drives both the live `probe()` (per `SessionMode`) and the static `doctor` report, with small call adapters. Set up the `patches.py` convention and its expiry test, with no active patches.
+- **Yapılan Değişiklikler**:
+  - Phase 3 (Capabilities and patches) passes. `STRATEGY_TABLE` is now the only capability table, and both `probe()` and `static_report()`/`EXPECTED_TABLE` read from it. `test_static_report_includes_every_strategy_table_row` proves every row appears in the report, in order. `probe()` filters rows by `SessionMode`. It uses only `hasattr`/`getattr`, `callable` and `inspect.signature`, drops a capability when no row matches, and accepts `*args`/`**kwargs` callables. `require()` raises `CapabilityMissingError` from `contracts.errors` with code `SV_CAP_MISSING`. I checked every new citation against the v4.60.4 reference and each one matches: `browser_launcher.py` L165/L244/L249/L250/L300/L302/L6027/L6042, `sb_driver.py` L24 (`find_element(by=None, value=None)`) and `base_case.py` L4555/L4587/L4593. The snapshot has 33 keys: the 26 old ones plus 7 new ones, each listed with its upstream file and line in `CHANGE_HISTORY.md`. The visible diff hunks are additions only. The diff text was truncated, so I could not see the last part of it. `patches.py` uses only the standard library, keeps `ACTIVE_PATCHES == ()`, documents the convention and does not touch SeleniumBase private APIs. `test_patch_expiry.py` is marked `compat` and runs without skips. `pyproject.toml` and `uv.lock` are unchanged. `verify.py` exits 0 with 224 tests passing and `drift == []`.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/adapters/seleniumbase/AGENTS.md`
+  - `src/stealth_verify/adapters/seleniumbase/__init__.py`
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `tests/compatibility/sb_api_snapshot.json`
+  - `tests/unit/adapters/test_doctor_report.py`
+  - `src/stealth_verify/adapters/seleniumbase/patches.py`
+  - `tests/compatibility/test_patch_expiry.py`
+  - `tests/unit/adapters/test_capabilities.py`
+  - `tests/unit/adapters/test_patches.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `test_snapshot_diff.py` requires the snapshot method count to equal the report's methods plus `dom_read_candidates`. Adding a row with a duplicate `(owner, candidate)` breaks it.; On a Driver, `probe()` resolves BaseCase-owned rows first wherever the paths overlap, so `row.owner` can be wrong.; WebDriver's own `save_screenshot(filename)` is rejected on purpose by the `('name', 'folder', 'selector')` parameter check. Driver screenshots fall back to `DM.find_element(by, value)` plus `screenshot_as_png`.; Runtime-assigned rows need an `_ASSIGNMENT_CHECKS` entry keyed by `(owner, defined_as or candidate)`.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

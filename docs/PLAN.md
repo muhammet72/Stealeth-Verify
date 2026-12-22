@@ -288,7 +288,7 @@ Wrap every probe call in a narrow `except Exception` that falls back to the next
 - No test uses `time.sleep`.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 3: Capabilities and patches
+### - [x] Faz 3: Capabilities and patches
 
 **Goal:** Turn `capabilities.py` into the single data-driven strategy-chain table that drives both the live `probe()` (per `SessionMode`) and the static `doctor` report, with small call adapters. Set up the `patches.py` convention and its expiry test, with no active patches.
 

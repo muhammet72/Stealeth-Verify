@@ -150,3 +150,33 @@ def test_static_report_has_no_drift_on_installed_package() -> None:
     report = capabilities.static_report()
     assert report["installed"] is True
     assert report["drift"] == []
+
+
+def test_static_report_includes_every_strategy_table_row() -> None:
+    report = capabilities.static_report()
+    all_entries = [*report["methods"], *report["dom_read_candidates"]]
+    assert len(all_entries) == len(capabilities.STRATEGY_TABLE)
+
+    actual_keys = [
+        (
+            entry["capability"],
+            entry["owner"],
+            entry["candidate"],
+            tuple(entry["modes"]),
+            tuple(entry["path"]),
+            entry["call"],
+        )
+        for entry in all_entries
+    ]
+    expected_keys = [
+        (
+            row.capability,
+            row.owner,
+            row.candidate,
+            tuple(sorted(mode.value for mode in row.modes)),
+            row.path,
+            row.call,
+        )
+        for row in capabilities.STRATEGY_TABLE
+    ]
+    assert actual_keys == expected_keys

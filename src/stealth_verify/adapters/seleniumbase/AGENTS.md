@@ -38,14 +38,14 @@ Each capability is a list of methods tried in priority order. The table is kept 
 
 | Capability | Candidates |
 | --- | --- |
-| `captcha.auto` | `solve_captcha()` |
-| `captcha.gui_click` | `uc_gui_click_captcha()` |
-| `captcha.gui_keyboard` | `uc_gui_handle_captcha()` |
-| `type.human` | `cdp.press_keys`, `cdp.type`, WebDriver `type` |
-| `click.physical` | `cdp.gui_click_element` |
-| `click.plain` | `cdp.click`, WebDriver `click` |
-| `screenshot.element` | `cdp.save_screenshot(..., selector=)`, WebDriver element screenshot |
-| `dom.read` | `cdp.get_page_source(include_shadow_dom=True)` (CDP) / `get_page_source(include_shadow_dom=True)` on `sb_cdp.Chrome` (PURE_CDP); then `BaseCase.get_page_source()` (WEBDRIVER/UC); then `DriverMethods.get_page_source()` (`Driver()`). Targeted helpers (separate): `get_element_html`, `get_title`/`get_current_url`, `evaluate`/`execute_script`. |
+| `captcha.auto` | `cdp.solve_captcha()` (CDP), `solve_captcha()` (PURE_CDP) |
+| `captcha.gui_click` | `uc_gui_click_captcha()` (UC driver lambda, CDP `sb` copy) |
+| `captcha.gui_keyboard` | `uc_gui_handle_captcha()` (UC driver lambda, CDP `sb` copy) |
+| `type.human` | `cdp.press_keys` / `press_keys` (CDP/PURE_CDP), `cdp.type` / `type` (CDP/PURE_CDP), `BaseCase.press_keys`, `DriverMethods.press_keys`, `BaseCase.type`, `DriverMethods.update_text` (`driver.type`) |
+| `click.physical` | `cdp.gui_click_element` (CDP), `gui_click_element` (PURE_CDP) |
+| `click.plain` | `cdp.click` (CDP), `click` (PURE_CDP), `BaseCase.click`, `DriverMethods.click` |
+| `screenshot.element` | `cdp.save_screenshot(..., selector=)` (CDP), `save_screenshot(..., selector=)` (PURE_CDP), `BaseCase.save_screenshot`, `BaseCase.find_element` + `screenshot_as_png`, `DriverMethods.find_element` + `screenshot_as_png` |
+| `dom.read` | `cdp.get_page_source(include_shadow_dom=True)` (CDP) / `get_page_source(include_shadow_dom=True)` on `sb_cdp.Chrome` (PURE_CDP); then `BaseCase.get_page_source()` (WEBDRIVER/UC); then `DriverMethods.get_page_source()` (`Driver()`); then `get_html` aliases. Targeted helpers (separate): `get_element_html`, `evaluate`/`execute_script`, `get_title`/`get_current_url` (`CDPMethods`, `BaseCase`, `DriverMethods`). |
 
 When you change this table, update `tests/compatibility/sb_api_snapshot.json` and follow the steps in the `add-capability` skill.
 
