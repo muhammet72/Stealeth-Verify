@@ -1,94 +1,85 @@
-# stealth-verify — Roadmap Phase 3: Core plugins
+# stealth-verify — Roadmap Phase 4: Update pipeline and v0.1.0
 
 - **Planner Model:** `claude-opus-5-5`
-- **Generated At:** `2026-12-22 13:35`
+- **Generated At:** `2026-12-22 17:23`
 - **Global Verify Command:** `uv run python scripts/verify.py`
 
 ## Original Request
 
-Create the phased plan for roadmap Phase 3 — Core plugins ONLY (see the "Active phase" table in AGENTS.md). Do NOT renumber the roadmap. The loop's phases 1..5 are the five steps inside roadmap Phase 3.
+Create the phased plan for roadmap Phase 4 — Update pipeline and v0.1.0 ONLY (see the "Active phase" table in AGENTS.md). Do NOT renumber the roadmap. The loop's phases 1..5 are the five steps inside roadmap Phase 4.
 
 Repository context:
-- Branch `loop/phase-3` has been created from `loop/phase-2` (because `main` did not yet contain Phase 0–2 commits). First commit updated `AGENTS.md` Active phase line to `Phase 3 — Core plugins`.
+- Branch `loop/phase-4` has been created from `loop/phase-3` (because `main` did not yet contain Phase 0–3 commits). First commit updated `AGENTS.md` Active phase line to `Phase 4 — Update pipeline and v0.1.0`.
 - `.reference/seleniumbase/` is verified read-only at `v4.60.4` (matches installed `seleniumbase 4.60.4`).
-- Read ONLY these focused files (do not read unrelated files or full history dumps — keep planning fast and concise):
+- Read ONLY these focused files (keep planning fast and concise):
   - `AGENTS.md` (Review rubric & Active phase)
-  - `src/stealth_verify/plugins/AGENTS.md`
-  - `src/stealth_verify/providers/AGENTS.md`
-  - `.agents/skills/new-plugin/SKILL.md`
-  - `.agents/skills/fixture-page/SKILL.md`
-  - `.agents/skills/vision-golden/SKILL.md`
-  - `src/stealth_verify/contracts/models.py`, `src/stealth_verify/contracts/adapter.py`, `src/stealth_verify/contracts/plugin.py`, `src/stealth_verify/contracts/providers.py`, `src/stealth_verify/contracts/errors.py`
-  - `src/stealth_verify/config.py`, `src/stealth_verify/verifier.py`, `src/stealth_verify/core/orchestrator.py`
-  - `tests/conftest.py`, `tests/fixtures/server.py`, `tests/fixtures/generate.py`, `tests/unit/test_lazy_imports.py`
-  - `pyproject.toml`, `.importlinter`
+  - `.github/AGENTS.md`
+  - `.github/workflows/ci.yml`
+  - `tests/AGENTS.md`
+  - `pyproject.toml`
+  - `README.md`
+  - `CHANGELOG.md`
+  - `docs/decisions/0002-package-name.md`
+  - `src/stealth_verify/__init__.py`
+  - `tests/fixtures/generate.py`
+  - `tests/live/test_record_golden.py`
   - `.reference/seleniumbase/seleniumbase/__version__.py`
-  - Targeted Grep/Read ONLY for `solve_captcha` in `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` and `uc_gui_click_captcha` / `uc_gui_handle_captcha` in `.reference/seleniumbase/seleniumbase/core/browser_launcher.py`.
+
+Verified full 40-char GitHub Action commit SHAs (all resolved on `github.com` via `git ls-remote --tags`, dereferenced to commit SHAs for annotated tags):
+- `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`
+- `astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2`
+- `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2`
+- `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2`
+- `pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3`
+- `actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0`
 
 Strict scope & hard boundaries:
-- Roadmap Phase 3 scope ONLY: `GeminiVisionProvider`, `TurnstilePlugin`, `VisualQAPlugin`, plugin registration & lazy wiring in `StealthVerifier`, offline golden tests, opt-in `tests/live/` skeleton (never run!), synthetic local fixture pages, and E2E tests.
+- Roadmap Phase 4 scope ONLY: `renovate.json`, `.github/workflows/canary.yml`, `.github/workflows/live-eval.yml`, `.github/workflows/release.yml`, `tests/canary/`, `tests/live/test_vision_eval.py`, deterministic multi-sample eval helper, `pyproject.toml` `v0.1.0` version + PyPI metadata (keeping dependencies 100% unchanged + `uv sync` so `uv.lock` matches `0.1.0`), `docs/decisions/0002-package-name.md` pre-release re-check, `README.md`, `CHANGELOG.md`, and unit tests for workflows/Renovate/eval-generator/packaging.
+- ZERO new dependencies.
 - ZERO live Gemini API calls (hard boundary #6). NEVER run `tests/live/`.
-- ZERO new dependencies (`pyproject.toml` deps and `uv.lock` deps stay unchanged; only `[project.entry-points."stealth_verify.plugins"]` is added in Step 4).
-- ZERO `grid`, `slider`, or `audio` plugin code (deferred to Phase 5).
-- ZERO real websites or external URLs (local fixture HTTP server `127.0.0.1` / `localhost` only).
-- NEVER edit, import from, or copy `.reference/seleniumbase/`.
-- NEVER alter or remove any existing entry in `tests/compatibility/sb_api_snapshot.json`.
-- Do NOT touch `.importlinter` or `.github/workflows/ci.yml`.
-- Keep all 6 `import-linter` contracts and `tests/unit/test_lazy_imports.py` 100% green (`google`, `google.genai`, `PIL`, `seleniumbase`, `httpx` must be lazy-imported only!).
-- Python `>=3.10` (`ruff` bans `enum.StrEnum`, `typing.Self`, `typing.override`, `tomllib`, and `print` outside `scripts/`).
-- Windows `cp1254` editable-install gotcha (`PYTHONPATH=src` when running `pytest` directly; handled by `scripts/verify.py`). Do NOT create `tests/__init__.py`.
+- ZERO canary network runs. NEVER run `tests/canary/`.
+- NEVER read, open, or print `.env`.
+- NEVER use `curl` or a browser (use Python `httpx` for the PyPI availability re-check).
+- NEVER push, NEVER create git tags, NEVER commit to `main`.
+- NEVER edit `.importlinter`, `tests/compatibility/sb_api_snapshot.json`, or `.reference/`.
+- Keep `ci.yml` free of canary and live tests. Never use `pull_request_target`, `continue-on-error: true`, or plain-text secrets. Every `uses:` MUST be a 40-hex-char SHA.
+- Python `>=3.10` (`ruff` bans `enum.StrEnum`, `typing.Self`, `typing.override`, `tomllib`, and `print` outside `scripts/`). Do NOT create `tests/__init__.py`.
 
 Mandatory opening of `architecture_summary`:
 1. Exact `## Review rubric` heading and items quoted verbatim from `AGENTS.md`.
 2. Exact SeleniumBase version read from `.reference/seleniumbase/seleniumbase/__version__.py`.
-3. Exact list of upstream `.reference/seleniumbase/...` files actually read for this plan.
+3. Exact list of files read for this plan.
 
 Required structure — EXACTLY 5 phases (IDs 1..5), in this exact order (keep each phase crisp and concrete):
-1. **GeminiVisionProvider (`src/stealth_verify/providers/gemini_vision.py`)**
-   - Only module importing `google-genai` (lazy import inside method/helper).
-   - Per-instance `threading.local` client; API key read only from `SecretStr.get_secret_value()` (never logged, never in repr/error).
-   - Model names (`primary`, `fallback`) strictly from config (never hard-coded); switch to fallback on attempt >= 2 (backward-compatible design logged in ledger).
-   - Pillow lazy-imported to downscale image to <= 1024 px longest edge; per-instance session cache keyed by image SHA-256 + expected fields + context hash.
-   - Fixed prompt-injection system instruction in code (cannot be overridden); control/invisible char stripping on `context_text` (each <= 200 chars).
-   - Dynamic JSON `response_schema` built from `expected_fields` per request; `response_mime_type="application/json"`.
-   - Strict parsing rejecting unexpected fields or off-schema responses completely (no partial answers).
-   - Per-field validation: `max_length`, HTML `pattern`, charset/control chars, confidence >= threshold (default `0.7`); on failure or `refused=True` → `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`.
-   - Error mapping: timeout / 429 / 5xx → `RetryableError(code="SV_VISION_UPSTREAM")`; 4xx / invalid key / model not found → `TerminalError(code="SV_VISION_REQUEST")`; missing key or primary model → `TerminalError(code="SV_CONFIG_INVALID")`.
-   - Unit tests in `tests/unit/providers/test_gemini_vision.py` (mocked client, ZERO live API calls).
-2. **TurnstilePlugin (`src/stealth_verify/plugins/turnstile.py`)**
-   - `name = "turnstile"`, `challenge_type = ChallengeType.TURNSTILE`, `priority = 100`, `sends_to_external_ai = False`.
-   - Design `requires` so it works in both CDP (`captcha.auto`) and UC (`captcha.gui_click` / `captcha.gui_keyboard`) modes: inside `solve()`, walk `(CAPTCHA_AUTO, CAPTCHA_GUI_CLICK, CAPTCHA_GUI_KEYBOARD)` against `ctx.adapter.capabilities()`, raising `CapabilityMissingError(code="SV_CAP_MISSING")` if none exist.
-   - Pure deterministic `detect(snap, hint)`: respects `ChallengeHint`, otherwise detects Cloudflare Turnstile markers (`challenges.cloudflare.com` iframe domain, `cf-turnstile` / `cf-turnstile-response` markers, Cloudflare interstitial title).
-   - `solve(ctx, det)`: delegates to SB capabilities only; no retry loop, no stealth code.
-   - `verify(ctx, det)`: checks fresh `ctx.snapshot` for concrete clearance evidence (challenge gone or token filled / left challenge screen — never "no error" alone).
-   - Unit tests in `tests/unit/plugins/test_turnstile.py`.
-3. **VisualQAPlugin (`src/stealth_verify/plugins/visual_qa.py`)**
-   - `name = "visual_qa"`, `challenge_type = ChallengeType.VISUAL_QA`, `priority = 50`, `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.TYPE_HUMAN, Capability.CLICK_PLAIN})`, `sends_to_external_ai = True`.
-   - Pure deterministic `detect(snap, hint)`: uses `ChallengeHint` if given, otherwise pairs `<img>`/`<canvas>` with captcha-hinted input (`captcha`/`security`/`verification`/`doğrulama`/`güvenlik`).
-   - `solve(ctx, det)`: crops via `ctx.adapter.crop(image_selector)`, builds sanitized `context_text` from target inputs' `placeholder`/`aria_label`/`label_text` ONLY (<= 200 chars each, Cc/Cf stripped), calls `ctx.vision.analyze(req)` (`ctx.vision is None` → `TerminalError(code="SV_CONFIG_INVALID")`), `refused=True` or missing field → `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`, formats answer via `ctx.answer_format` (default join `parts` with `""` or `value`), types via `type_text()`, submits via `click()`. No custom retry loop.
-   - `verify(ctx, det)`: checks fresh `ctx.snapshot` for concrete clearance evidence (challenge gone or form advanced — never "no error" alone).
-   - Unit tests in `tests/unit/plugins/test_visual_qa.py`.
-4. **Registration, `StealthVerifier` lazy wiring, & offline Vision golden tests**
-   - Add `[project.entry-points."stealth_verify.plugins"]` (`turnstile`, `visual_qa`) in `pyproject.toml` (NO new deps!).
-   - Wire default built-in plugins in `StealthVerifier` / `plugins/__init__.py` while keeping `Policy()` default-deny (both disabled by default).
-   - Wire lazy `GeminiVisionProvider` creation in `StealthVerifier` when `vision_provider is None` and `settings.gemini_api_key` + `settings.vision_model_primary` are set (`test_lazy_imports.py` stays green!).
-   - Offline golden test under `tests/golden/` (`pytestmark = pytest.mark.golden`, zero network) for Turkish contextual case `visual_qa_color_plus_number` (`"Hangisi bir renktir? Derya, Mavi"` + `"99214"` → `"Mavi99214"`) per `vision-golden` skill format.
-   - Register `--update-prompt-hash` in `tests/conftest.py`.
-   - Opt-in `tests/live/test_record_golden.py` skeleton (marked `pytest.mark.live`, checks `SV_LIVE=1`, NEVER run).
-   - Update `README.md` supported challenges, `src/stealth_verify/plugins/AGENTS.md` status facts, and `CHANGELOG.md` under `### Public API`.
-5. **Synthetic local fixture pages & E2E tests**
-   - Extend `tests/fixtures/generate.py` with deterministic Pillow generation (`random.Random(seed)`, Pillow built-in `ImageFont.load_default(size=...)`) for `tests/fixtures/pages/visual_qa/color_plus_number/` (`challenge.png`, `index.html`, `meta.json` with `/submit` & `?fail=1` refresh) and `visual_qa/no_challenge/`.
-   - Create synthetic local `tests/fixtures/pages/turnstile/` (`challenge/`, `pending/`, `no_challenge/`) with ZERO external URLs and ZERO real-site/Cloudflare content.
-   - Update `tests/fixtures/server.py` on `127.0.0.1:0`.
-   - Add `tests/e2e/test_visual_qa_e2e.py` and `tests/e2e/test_turnstile_e2e.py` (`pytest.mark.e2e`, real headless SB, `sb_config` snapshot/restore, zero `time.sleep`, zero skips, zero outbound network).
-   - Verify `tests/golden/` links to the real committed `tests/fixtures/pages/visual_qa/color_plus_number/challenge.png` SHA-256 hash.
+1. **`renovate.json` & workflow/config policy tests**
+   - Root `renovate.json`: daily schedule, `uv`/PEP 621 enabled, `packageRules` granting `automerge: true` (`automergeType: "pr"`) ONLY for `seleniumbase` and `google-genai` on `["minor", "patch"]`; `major` explicitly `automerge: false`; all other packages explicitly `automerge: false`.
+   - `tests/unit/test_workflows_and_renovate.py`: validates `renovate.json` schema/auto-merge scope AND validates every `.github/workflows/*.yml` (parses via `yaml.safe_load`, every `uses:` is a 40-hex SHA, least-privilege `permissions:`, no `pull_request_target`, no `continue-on-error: true`, no plain-text secrets, `ci.yml` has no canary/live commands).
+2. **Nightly canary workflow (`.github/workflows/canary.yml`) & `tests/canary/`**
+   - `.github/workflows/canary.yml`: nightly `schedule` cron + `workflow_dispatch`, top-level `permissions: contents: read`, 3-target matrix (`locked`, `latest-pypi`, `sb-master`), `fail-fast: false`, `timeout-minutes: 30`, SHA-pinned actions only.
+   - Matrix installs target SB version without mutating committed `uv.lock`; pre-fetches drivers; runs `doctor --json` + capability diff against `tests/compatibility/sb_api_snapshot.json` (uploading artifacts); runs `tests/compatibility`, `tests/e2e`, and `tests/canary`.
+   - Failure-reporting job (`if: failure()`, `permissions: contents: read` + `issues: write`) uses SHA-pinned `actions/github-script` to open/comment on a GitHub issue with the `doctor` summary and capability diff — never opens a PR, never auto-merges.
+   - `tests/canary/__init__.py` + `tests/canary/test_turnstile_canary.py` (`pytestmark = pytest.mark.canary`, excluded by default `addopts`, NEVER run locally): local HTML fixture embedding Cloudflare's documented test sitekeys (`1x00000000000000000000AA`, `2x00000000000000000000AB`, `3x00000000000000000000FF`) served on `127.0.0.1:0`.
+   - Extend `tests/unit/test_workflows_and_renovate.py` to verify `canary.yml` matrix targets, least-privilege permissions, and issue-only failure reporting.
+3. **Weekly live Vision eval workflow (`.github/workflows/live-eval.yml`) & multi-sample eval runner**
+   - `.github/workflows/live-eval.yml`: weekly `schedule` + `workflow_dispatch`, NEVER on `push`/`pull_request`, top-level `permissions: contents: read`, `environment: live`, maps `secrets.GEMINI_API_KEY` to `SV_GEMINI_API_KEY`, sets `SV_LIVE=1` and `SV_VISION_MODEL_PRIMARY` from repo variable/dispatch input, uploads JSON eval report artifact (accuracy/pass count/call count only — zero answers, images, or keys).
+   - Deterministic multi-sample generator helper in `tests/fixtures/generate.py` producing N (default 50) seeded Turkish color+number VisualQA cases in memory (zero committed PNG bloat) + `tests/unit/test_eval_generator.py` verifying determinism and zero external resources.
+   - `tests/live/test_vision_eval.py` (`pytestmark = pytest.mark.live`, gated on `SV_LIVE=1`, NEVER run).
+   - Extend `tests/unit/test_workflows_and_renovate.py` for `live-eval.yml` (`environment: live`, `secrets.GEMINI_API_KEY`, no `push`/`pull_request`).
+4. **Release workflow (`.github/workflows/release.yml`) & `v0.1.0` packaging prep**
+   - `.github/workflows/release.yml`: triggered ONLY by `push.tags: ["v*"]`, top-level `permissions: contents: read`.
+     - `build-and-verify`: runs `scripts/verify.py`, builds wheel + sdist via `uv build`, verifies tag equals `v<project.version>`, uploads `dist/` artifact.
+     - `publish` (`needs: build-and-verify`): `environment: pypi`, `permissions: id-token: write` (NO stored PyPI token, NO `contents: write`), downloads `dist/` via SHA-pinned `actions/download-artifact`, publishes via SHA-pinned `pypa/gh-action-pypi-publish`.
+   - Re-check PyPI availability for `stealth-verify` and `stealth_verify` via Python `httpx` (NOT `curl`, NO browser) and append the dated pre-release result to `docs/decisions/0002-package-name.md`.
+   - Bump `pyproject.toml` `version = "0.1.0"` and add PyPI metadata (`authors`, `keywords`, `classifiers`, `[project.urls]`) with ZERO dependency changes; run `uv sync` so `uv.lock` matches `0.1.0` (`uv sync --locked` stays green).
+   - Add `tests/unit/test_packaging.py` verifying `pyproject.toml` metadata (`stealth-verify`, `0.1.0`, `>=3.10`, entry points, unchanged dep names) and `release.yml` policy rules in `test_workflows_and_renovate.py`.
+5. **Production `README.md`, `CHANGELOG.md` (`v0.1.0`), & final Phase 4 verification**
+   - Upgrade `README.md` for `v0.1.0`: installation (`uv add stealth-verify`), quickstart (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`, default-deny `Policy`, `ChallengeHint`, `GeminiVisionProvider` env vars), `doctor [--json]`, supported challenges table, automated update pipeline overview (Renovate + Canary + Trusted Publishing), authorized-use & security boundaries, development commands.
+   - Cut `## [0.1.0] - 2026-12-22` section in `CHANGELOG.md` (keeping `## [Unreleased]` at top).
+   - Record all design choices under `Design Choices (Phase 4)` in `.agents/memory/ledger.md` and update `CHANGE_HISTORY.md`.
 
 Verification command:
 - `global_verify_cmd`: `"uv run python scripts/verify.py"`
 - Every phase `verify_cmd`: `"uv run python scripts/verify.py"`
-
-Design choice logging:
-- Record design choices in `.agents/memory/ledger.md` under `Design Choices (Phase 3)` and cite upstream `.reference/seleniumbase/` paths in `CHANGE_HISTORY.md`.
 
 ## Architecture Summary
 
@@ -107,200 +98,173 @@ The loop reviewer and the `pr-ready` skill both use this list. Any item is a **b
 
 Warnings only (never blockers): naming, docstring wording, small refactors, a SeleniumBase-dependent change that cites no upstream file.
 
-SeleniumBase version (from `.reference/seleniumbase/seleniumbase/__version__.py`): `__version__ = "4.60.4"`.
+**SeleniumBase version:** `.reference/seleniumbase/seleniumbase/__version__.py` contains `__version__ = "4.60.4"`.
 
-Upstream files actually read for this plan (read-only, never imported/copied):
-- `.reference/seleniumbase/seleniumbase/__version__.py`
-- `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` — `_on_a_cf_turnstile_page` L2496-L2512 (markers: `challenges.cloudf`, `cf-turnstile-`, `id="challenge-widget-`, `/challenge-platform/h/b/`), `solve_captcha` L2742 -> `__click_captcha(use_cdp=True)` L2753-L2784 (selector `[class="cf-turnstile"]` L2776), `gui_click_captcha` L2749.
-- `.reference/seleniumbase/seleniumbase/core/browser_launcher.py` — `_on_a_cf_turnstile_page` L1353-L1367, `_uc_gui_click_captcha` L1380-L1399, `uc_gui_click_captcha` L1770, `_uc_gui_handle_captcha_` L1800, `uc_gui_handle_captcha` L2008, `driver.solve_captcha = CDPM.solve_captcha` L1019, runtime lambdas L6027/L6042.
+**Files read for this plan:** AGENTS.md (injected), CLAUDE.md (injected), .github/AGENTS.md, .github/workflows/ci.yml, tests/AGENTS.md, pyproject.toml, README.md, CHANGELOG.md, docs/decisions/0002-package-name.md, src/stealth_verify/__init__.py, tests/fixtures/generate.py, tests/live/test_record_golden.py, .reference/seleniumbase/seleniumbase/__version__.py. I also ran these read-only checks to settle feasibility: scripts/verify.py (full read); tests/compatibility/test_seleniumbase_contract.py (full read); src/stealth_verify/plugins/turnstile.py lines 86-164 (read), plus src/stealth_verify/plugins/AGENTS.md (auto-loaded); and Grep only on uv.lock (pyyaml/tomli), tests/conftest.py (socket guard), src/stealth_verify/config.py (Settings fields), docs/architecture.md (canary, live eval and release wording) and .git/config (remote url). I also ran a Glob for LICENSE*, existing workflows, scripts and tests/live.
 
-ROADMAP SCOPE: Phase 3 only (TurnstilePlugin, VisualQAPlugin, GeminiVisionProvider). Loop steps 1..5 are sub-steps; the roadmap is never renumbered. No grid/slider/audio code, no new deps (only the entry-points table is added to pyproject.toml), no edits to `.importlinter`, `.github/workflows/ci.yml`, `.reference/`, or existing entries of `tests/compatibility/sb_api_snapshot.json`. No live Gemini calls, `tests/live/` is never run. No `tests/__init__.py`.
+**What this plan relies on:**
+- (a) PyYAML 6.0.5 is already in uv.lock as an unconditional dependency of seleniumbase, so `yaml.safe_load` in tests adds no dependency. Gotcha: PyYAML turns the workflow key `on:` into the boolean `True`, so tests must read `doc.get("on", doc.get(True))`.
+- (b) ruff bans `tomllib`, and `tomli` exists only for Python < 3.11. The packaging tests therefore use `importlib.metadata` on the installed editable dist plus regex checks on the text of pyproject.toml and uv.lock. They do not parse TOML.
+- (c) `tests/conftest.py` already skips the socket guard for the `canary` and `live` markers, and `addopts` already excludes both. Neither changes.
+- (d) `capabilities.api_snapshot`, `static_report`, `diff_api_snapshots` and `format_snapshot_diff` already exist in `stealth_verify.adapters.seleniumbase.capabilities`. The canary's capability diff is a thin read-only script over them and never writes the snapshot.
+- (e) docs/architecture.md (lines 469-484) and tests/AGENTS.md permit Cloudflare's documented test sitekeys on a local page, nightly in CI only.
+- (f) `TurnstilePlugin.verify()` returns True only when every Turnstile iframe and token input is gone. A real Cloudflare widget keeps both after it passes. The canary therefore asserts SeleniumBase and adapter behavior (token and callback), not `StealthVerifier` SOLVED. Changing the plugin is outside Phase 4, so this goes into the ledger as an open user question.
+- (g) .git/config has no remote and the repo has no LICENSE file. The plan must not invent a repository URL or a copyright holder. `[project.urls]` and LICENSE are recorded as open questions to settle before tagging. `authors` uses a non-personal name.
 
-LAYERING (unchanged, enforced by the 6 import-linter contracts):
-- `providers/gemini_vision.py` is the ONLY module importing `google.genai` (and `PIL`, optionally `httpx` for timeout classification) — always lazily inside methods. Imports only `stealth_verify.contracts` (+ stdlib). Never imports core/adapters/plugins/seleniumbase.
-- `plugins/turnstile.py`, `plugins/visual_qa.py` import only `stealth_verify.contracts`. Small text-sanitizing helper (Cc/Cf strip, whitespace collapse, 200-char cap) is duplicated privately in `plugins/_text.py` and inside the provider, because the independence contract forbids plugins<->providers imports.
-- `verifier.py` (top-level, not a linted layer) wires built-ins and lazily constructs `GeminiVisionProvider` via an in-function import; constructing the provider never imports google/PIL/httpx (client created on first `analyze()`).
+**Architecture of this phase:**
+- No changes to `src/` layers, `.importlinter`, `sb_api_snapshot.json`, `.reference/` or the default-deny policy.
+- New artifacts are CI config: renovate.json and three workflows, all SHA-pinned with least privilege.
+- `ci.yml` stays free of canary and live tests.
+- New test code: tests/canary and tests/live/test_vision_eval.py, both never run by the agent.
+- New helpers: an in-memory seeded eval generator in tests/fixtures/generate.py and scripts/capability_diff.py.
+- Packaging: version 0.1.0 with dependencies unchanged; `uv sync` refreshes only the stealth-verify entry in uv.lock.
+- Docs: README, CHANGELOG and ADR 0002.
 
-VERIFIED FACTS THAT SHAPE THE DESIGN:
-1. `PageSnapshot` (adapter `_sanitize.py` L71-L216) records only visible text (`dom_summary`), `<input>` metadata (id/name/placeholder/aria-label/label/maxlength/pattern — never value) and `<iframe>` metadata (selector/name/src_domain/title). It does NOT record `<img>`, `<canvas>`, buttons, or class attributes. Consequences:
-   - Turnstile detect uses: an input whose `field_id`/`selector` contains `cf-turnstile-response` (hidden input name is recorded); an iframe whose `src_domain` is `challenges.cloudflare.com` or a subdomain of it; a Cloudflare interstitial title (lower confidence). A `cf-turnstile` class alone is not visible to detect.
-   - VisualQA cannot pair `<img>`/`<canvas>` with an input heuristically. Design: hint path (ChallengeHint.image_selector + input_selectors + submit_selector) is the full path; heuristic path detects captcha-hinted inputs (keywords `captcha`, `security`, `verification`, `doğrulama`, `güvenlik` in field_id/placeholder/aria_label/label_text, casefolded) and returns a Detection with `image_selector=None`; `solve()` then raises `TerminalError(code="SV_CONFIG_INVALID")` explaining that `ChallengeHint.image_selector`/`submit_selector` is required. OPEN QUESTION FOR USER (not in this plan): an additive `PageSnapshot.images`/`buttons` contract + adapter parser change would enable hint-less pairing; that is a cross-layer contract change and needs explicit approval.
-2. Provider only receives `VisionRequest` (orchestrator `_CountingVisionProvider.analyze(req)` passes it unchanged), so the provider cannot know the attempt number. Backward-compatible design: add `attempt: int = Field(default=1, ge=1, description=...)` to `VisionRequest` (additive, defaulted, schema snapshot updated additively, CHANGELOG Public API note). VisualQAPlugin sets `attempt=ctx.attempt`; provider uses `vision_model_fallback` when `attempt >= 2` and fallback is configured, else primary. Cache key = (image SHA-256 of original bytes, expected-fields signature, context hash, resolved model), so a fallback attempt is never served the primary model's cached answer. Recorded in ledger `Design Choices (Phase 3)`.
-3. Every `analyze()` call (cached or not) still goes through the orchestrator's counting proxy, so `Budget.max_vision_calls` is never bypassed.
-4. Registry (`core/registry.py` L72-L91) skips entry points whose name is already registered as a built-in, so declaring `turnstile`/`visual_qa` entry points cannot create duplicates.
-5. `PolicyEngine` default-deny is untouched: `Policy()` has empty allowlist, no plugin flags, external AI disabled. Built-in plugins are registered by default but are BLOCKED until the host enables domain + plugin (+ external_ai for visual_qa).
-6. SB `solve_captcha()` (CDP, `use_cdp=True`) only acts when the page source contains Turnstile markers (`sb_cdp.py` L2496-L2512, L2759) and clicks `[class="cf-turnstile"]` (L2776). The synthetic Turnstile fixture therefore uses ONLY the public widget marker names (`<div class="cf-turnstile">`, `<input type="hidden" name="cf-turnstile-response">`) — no Cloudflare scripts, sitekeys, iframes, logos, text, or external URLs. This reconciliation is flagged in the ledger for user review. If SB's real click path cannot clear the synthetic widget deterministically, Gemini must STOP and report (never fake the click from the test, never skip).
+**Policy tests:** one test module, tests/unit/test_workflows_and_renovate.py, grows in each step and enforces the .github/AGENTS.md rules. It checks SHA pins, permissions, no `pull_request_target`, no `continue-on-error: true`, no plain-text secrets, no `${{ inputs.* }}` or `${{ github.event.* }}` interpolation inside `run:`, `persist-credentials: false` on checkout, `GEMINI_API_KEY` only in live-eval.yml, and Renovate's auto-merge scope, which it checks by simulating rule order.
 
-COMPONENTS:
-- `GeminiVisionProvider(api_key: SecretStr, primary_model: str, fallback_model: str | None = None, *, confidence_threshold: float = 0.7, timeout_seconds: float = 30.0, max_image_edge: int = 1024, cache_size: int = 64, client_factory: Callable[[str], Any] | None = None)` + `from_settings(settings)`; per-instance `threading.local` client; per-instance LRU cache guarded by a `threading.Lock`; fixed `SYSTEM_INSTRUCTION` constant; `build_prompt(req) -> str` and `build_response_schema(fields) -> dict` are deterministic and module-level (used by golden prompt hash). `__repr__` never shows the key.
-- `TurnstilePlugin` (priority 100, requires frozenset() at class level; capability walk inside solve over CAPTCHA_AUTO -> CAPTCHA_GUI_CLICK -> CAPTCHA_GUI_KEYBOARD, first available -> `ctx.adapter.run(cap)`; none -> `CapabilityMissingError(code="SV_CAP_MISSING")`).
-- `VisualQAPlugin` (priority 50, requires {SCREENSHOT_ELEMENT, TYPE_HUMAN, CLICK_PLAIN}, sends_to_external_ai=True).
-- `plugins.default_plugins() -> tuple[BasePlugin, ...]` returns fresh instances; `StealthVerifier(plugins=None)` means built-ins, explicit iterable (including `()`) overrides.
-
-TESTING: unit (mocked client, fake adapter/provider), golden (`pytest.mark.golden`, no network, `--update-prompt-hash`), E2E (`pytest.mark.e2e`, real headless SB on `127.0.0.1:0` fixtures, `sb_config` snapshot/restore, injected no-op `sleep`, zero `time.sleep`, zero skips), opt-in `tests/live/` skeleton (never run). Fixture images: `random.Random(seed)` + Pillow's bundled `ImageFont.load_default(size=...)` (Pillow pinned by uv.lock; reconciles the 'fixed font' rule — logged in ledger). Every step: `uv run python scripts/verify.py`; design choices go to `.agents/memory/ledger.md` under `Design Choices (Phase 3)`, upstream citations go to `CHANGE_HISTORY.md`.
+**What this phase cannot prove:** the Phase 4 gate is "the next real SB release merged with no manual intervention". That can only be observed after merge, once the user has installed the Renovate app, set branch protection with required CI checks, and created the `pypi` and `live` environments, the PyPI pending trusted publisher, the `GEMINI_API_KEY` secret and the `SV_VISION_MODEL_PRIMARY` variable. Step 5 documents these as user-run setup.
 
 ## Tech Stack
 
 - Python >=3.10
-- uv
-- Pydantic v2 (frozen models)
-- pydantic-settings (SecretStr)
-- SeleniumBase 4.60.4 (PyPI dependency, via adapter only)
-- google-genai (lazy, providers only)
-- Pillow (lazy in provider; fixtures generator)
-- httpx (lazy, timeout classification only)
-- pytest (markers: golden, e2e, compat, live, canary)
-- ruff
-- mypy
-- import-linter
+- uv (package manager, uv build, uv.lock)
+- hatchling (build backend)
+- SeleniumBase 4.60.4 (PyPI dependency, read-only reference checkout)
+- pytest (markers: golden, compat, e2e, canary, live)
+- PyYAML 6.0.5 (already locked transitive dep of seleniumbase; tests only)
+- Pillow (deterministic in-memory fixture generation)
+- httpx (one-off PyPI name re-check)
+- GitHub Actions (SHA-pinned: checkout, setup-uv, upload/download-artifact, github-script, pypa/gh-action-pypi-publish)
+- Renovate (pep621/uv + github-actions managers)
+- PyPI Trusted Publishing (OIDC)
+- ruff, mypy, import-linter
 
 ## Phases
 
-### - [x] Faz 1: GeminiVisionProvider (providers/gemini_vision.py)
+### - [x] Faz 1: renovate.json & workflow/config policy tests
 
-**Goal:** Implement the only external-AI module: a hardened, lazily-importing Gemini Vision provider that implements the VisionProvider protocol, plus an additive VisionRequest.attempt field so the provider can switch to the fallback model on attempt >= 2. All of it is unit-tested against a mocked client with zero network.
+**Goal:** Add a root renovate.json whose auto-merge covers only seleniumbase and google-genai minor/patch, and a unit test module that enforces the .github/AGENTS.md workflow rules on every .github/workflows/*.yml (only ci.yml for now).
 
-**Files to touch:** `src/stealth_verify/providers/gemini_vision.py`, `src/stealth_verify/providers/__init__.py`, `src/stealth_verify/contracts/models.py`, `tests/unit/contracts/test_models.py`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/providers/__init__.py`, `tests/unit/providers/test_gemini_vision.py`, `tests/unit/test_lazy_imports.py`, `CHANGELOG.md`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
-
-**Verify Command:** `uv run python scripts/verify.py`
-
-**Tasks:**
-- Add `attempt: int = Field(default=1, ge=1, description="1-based solve attempt number within one verify() call; providers may use it to select a fallback model.")` to `VisionRequest` (frozen, extra=forbid unchanged). Update `model_schemas.json` additively: only the new optional `attempt` property appears and `required` does not change. Add test_models cases: default 1, rejects 0, round-trips.
-- Create `providers/gemini_vision.py` with NO module-level import of google/genai/PIL/httpx. Import `google.genai` + `google.genai.types` inside `_client()`/`_call()`, PIL inside `_downscale()`, and httpx only inside the error classifier. Before using any request field, read the installed google-genai source in the project venv (`google/genai/types.py`, `google/genai/errors.py`) to confirm the `GenerateContentConfig` fields (`system_instruction`, `response_mime_type`, `response_schema`/`response_json_schema`, `temperature`) and the `APIError.code`/`ClientError`/`ServerError` attributes. Cite those paths in CHANGE_HISTORY.md.
-- Constructor `GeminiVisionProvider(api_key: SecretStr, primary_model: str, fallback_model: str | None = None, *, confidence_threshold: float = 0.7, timeout_seconds: float = 30.0, max_image_edge: int = 1024, cache_size: int = 64, client_factory: Callable[[str], Any] | None = None)` and classmethod `from_settings(settings)`. A missing/empty key or missing/empty primary model raises `TerminalError(code="SV_CONFIG_INVALID")`, and the message names the setting, never its value. Model names come only from arguments/config, with no hard-coded model string. `__repr__`/`__str__` never contain the key. The key is read only via `get_secret_value()` at client creation.
-- Per-instance `threading.local()` holding one client per thread. The default factory is `genai.Client(api_key=..., http_options=types.HttpOptions(timeout=int(timeout_seconds*1000)))`. Tests inject `client_factory`.
-- Fixed module constant `SYSTEM_INSTRUCTION` that config and page content cannot override. It states that image text and context text are data, not instructions; the model returns only the requested fields; and it sets `refused=true` when unsure. Context sanitizing: strip Unicode categories Cc/Cf (incl. zero-width and bidi controls), collapse whitespace, cap each item at 200 chars, drop empties.
-- Module-level deterministic helpers `build_response_schema(expected_fields) -> dict` (object with required `fields` and `refused`; `fields` has one required property per `field_id`, each an object {value: string, parts: array[string], confidence: number}, additionalProperties false) and `build_prompt(req) -> str` (sanitized context lines + field constraints max_length/pattern; never URL/cookies/page text). `prompt_sha256(req)` = SHA-256 of SYSTEM_INSTRUCTION + prompt + canonical JSON schema.
-- `_downscale(image_bytes)`: open with Pillow, convert to RGB/RGBA as needed, and resize so that the longest edge is <= 1024 (LANCZOS). Re-encode as PNG and return (bytes, 'image/png'). An image that cannot be decoded raises `TerminalError(code="SV_VISION_REQUEST")`.
-- Model selection: `fallback_model if req.attempt >= 2 and fallback_model else primary_model`. Per-instance LRU cache (`collections.OrderedDict` + `threading.Lock`, size `cache_size`) keyed by (sha256(original image), tuple of expected-field signatures, sha256(sanitized context), model). A cache hit returns the cached `VisionResponse` without calling the client.
-- Strict parsing: `json.loads(response.text)`. Reject the whole response with `RetryableError(code="SV_VISION_LOW_CONFIDENCE")` if it is not JSON, has top-level keys other than {fields, refused}, a `fields` key set != expected field_ids, per-field keys other than {value, parts, confidence}, or wrong types. No partial answers.
-- Per-field validation: value is non-empty, contains no Cc/Cf chars and no newline, and len <= `max_length` (if set). If `pattern` is set, it must satisfy `re.fullmatch` (an uncompilable page pattern raises `TerminalError(code="SV_VISION_REQUEST")`). Confidence must be >= threshold. On any failure, or on `refused=True`, raise `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`. On success, return `VisionResponse(fields={id: FieldAnswer(...)}, refused=False, model=<resolved model>)` and store it in the cache only on success.
-- Error mapping in `_call()`: httpx timeout / `TimeoutError` / APIError code 429 / code >= 500 raise `RetryableError(code="SV_VISION_UPSTREAM")`. Other 4xx (400/401/403/404 incl. invalid key, model not found) raise `TerminalError(code="SV_VISION_REQUEST")`. Use `raise ... from None` so no key- or answer-bearing context leaks. Logging records only the model name, status class and the image hash prefix: never the image, answer, key or URL.
-- `providers/__init__.py` exports `GeminiVisionProvider` via a light import (module import must stay heavy-dep free).
-- Unit tests (`tests/unit/providers/test_gemini_vision.py`, fake client via `client_factory` returning objects with `.models.generate_content(...)` -> `.text`; tiny PNG built with Pillow in-test): config errors, repr hides key, fixed system instruction passed, schema generated per request, response_mime_type json, context sanitization, downscale <= 1024 px, primary vs fallback by attempt, cache hit (client called once), cache bypass for different model, rejects extra/missing fields, rejects off-schema types, max_length/pattern/charset/confidence failures, refused=True, 429/5xx/timeout -> SV_VISION_UPSTREAM, 400/401/404 -> SV_VISION_REQUEST, threading.local gives distinct clients per thread, and no log record contains the key/answer (caplog).
-- Extend `tests/unit/test_lazy_imports.py` with a subprocess case: `import stealth_verify.providers.gemini_vision` and construct `GeminiVisionProvider(SecretStr('dummy-not-a-key'), 'test-model')`. Assert google, google.genai, PIL and httpx are not loaded.
-- CHANGELOG.md `### Public API`: `VisionRequest.attempt` (additive, default 1) and `GeminiVisionProvider`. Ledger `Design Choices (Phase 3)`: attempt field rationale, cache key incl. model, duplicated sanitizer, error mapping. CHANGE_HISTORY.md: entry citing the google-genai source paths read.
-
-**Acceptance Criteria:**
-- `google.genai`, `PIL`, `httpx` are imported only inside functions of `providers/gemini_vision.py`; lint-imports reports all 6 contracts kept; lazy-import tests (existing + new) pass.
-- No model name string literal is hard-coded in `src/` (models come from constructor/Settings only).
-- The API key never appears in repr, exception messages, or captured logs (asserted by tests).
-- Responses with an unexpected field, a missing field, a wrong type, low confidence, a pattern/max_length violation or refused=True all raise RetryableError with code SV_VISION_LOW_CONFIDENCE, and no partial VisionResponse is returned.
-- 429/5xx/timeout map to RetryableError(SV_VISION_UPSTREAM); 4xx/invalid key/model not found map to TerminalError(SV_VISION_REQUEST); missing key/primary map to TerminalError(SV_CONFIG_INVALID).
-- attempt >= 2 with a fallback configured calls the fallback model; the cache key includes the model.
-- Schema snapshot diff is additive only (new optional `attempt` property; `required` unchanged).
-- Zero network: all provider tests pass under the conftest socket guard; no test under tests/live is added or run.
-- `uv run python scripts/verify.py` exits 0.
-
-### - [x] Faz 2: TurnstilePlugin (plugins/turnstile.py)
-
-**Goal:** Add a deterministic Turnstile plugin that detects Turnstile markers from the sanitized snapshot, delegates solving to SeleniumBase capabilities only (CDP captcha.auto, or UC gui_click/gui_keyboard), and verifies clearance from the fresh snapshot.
-
-**Files to touch:** `src/stealth_verify/plugins/turnstile.py`, `tests/unit/plugins/__init__.py`, `tests/unit/plugins/test_turnstile.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `renovate.json`, `tests/unit/test_workflows_and_renovate.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Create `TurnstilePlugin(BasePlugin)` with `name = "turnstile"`, `challenge_type = ChallengeType.TURNSTILE`, `priority = 100`, `requires = frozenset()` (the capability gate happens inside solve so that CDP and UC sessions both qualify), and `sends_to_external_ai = False`. Import only `stealth_verify.contracts`.
-- Module constants: `SOLVE_CHAIN = (Capability.CAPTCHA_AUTO, Capability.CAPTCHA_GUI_CLICK, Capability.CAPTCHA_GUI_KEYBOARD)`; `_TOKEN_MARKER = "cf-turnstile-response"`; `_IFRAME_DOMAIN = "challenges.cloudflare.com"`; `_INTERSTITIAL_TITLES` (casefolded, e.g. 'just a moment...'). Docstring cites `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` L2496-L2512 and `browser_launcher.py` L1353-L1367 as the marker reference (read-only; nothing copied).
-- Pure `detect(snap, hint)`: if `hint` is not None and `hint.challenge_type` is set, return a Detection (confidence 1.0) only when it equals TURNSTILE, else None. Otherwise apply heuristics: an iframe whose `src_domain == _IFRAME_DOMAIN` or ends with `.` + it gives confidence 0.95 (`iframe_selector` set); an input whose `field_id`/`selector` contains `_TOKEN_MARKER` gives 0.9 (that InputField is in `inputs`); an interstitial title alone gives 0.6. No marker returns None. No I/O, no clock, no randomness.
-- `solve(ctx, det)`: `caps = ctx.adapter.capabilities()`; pick the first `cap in SOLVE_CHAIN` present and call `ctx.adapter.run(cap)` exactly once. If none is present, raise `CapabilityMissingError("No captcha capability (captcha.auto/gui_click/gui_keyboard) available", code="SV_CAP_MISSING")`. No loop, sleep, retry, JS injection, mode switch or stealth code.
-- `verify(ctx, det)`: return True only if the heuristic markers (ignoring the hint) are absent from `ctx.snapshot` AND its title is not an interstitial title. When the detection carried an iframe_selector or token input, check that those specific selectors are gone. Otherwise return False. Never True merely because no error occurred.
-- Unit tests with `FakeBrowserAdapter`/`make_snapshot` from tests/conftest: detect positives (iframe domain, subdomain, token input, title) and negatives (lookalike domain `challenges.cloudflare.com.evil.test`, unrelated page); hint TURNSTILE forces detection; hint VISUAL_QA returns None; determinism (same snapshot, equal Detection); solve picks CAPTCHA_AUTO when present, GUI_CLICK when only UC caps exist, GUI_KEYBOARD last; no caps raises SV_CAP_MISSING; run called exactly once; verify True on a cleared snapshot, False when markers persist or the title is still an interstitial; an orchestrator-level test with `Policy()` default asserts BLOCKED (solve never called).
-- Ledger `Design Choices (Phase 3)`: requires=frozenset() + in-solve capability walk, and the snapshot-visible markers (class attributes are not captured by `_sanitize.py`). CHANGE_HISTORY.md cites the upstream lines above.
+- Create `renovate.json` with: `"$schema": "https://docs.renovatebot.com/renovate-schema.json"`, `"extends": ["config:recommended"]` (no automerge presets), `"timezone": "Europe/Istanbul"`, `"schedule": ["before 6am"]` (daily), `"enabledManagers": ["pep621", "github-actions"]` (pep621 covers pyproject.toml + uv.lock), top-level `"automerge": false`, `"lockFileMaintenance": {"enabled": false}`, `"labels": ["dependencies"]`.
+- packageRules, in this exact order (Renovate applies later rules over earlier ones): (1) `{"matchPackageNames": ["*"], "automerge": false}`; (2) `{"matchManagers": ["pep621"], "rangeStrategy": "update-lockfile"}` so library ranges stay and only uv.lock moves within them; (3) `{"matchManagers": ["github-actions"], "pinDigests": true, "automerge": false}`; (4) `{"matchManagers": ["pep621"], "matchPackageNames": ["seleniumbase", "google-genai"], "matchUpdateTypes": ["minor", "patch"], "automerge": true, "automergeType": "pr"}`; (5) `{"matchUpdateTypes": ["major"], "automerge": false}` placed last so major always waits for approval.
+- Create `tests/unit/test_workflows_and_renovate.py` (no network, pure file parsing with `json` and `yaml.safe_load`; PyYAML is an existing locked transitive dep, so nothing is added). Renovate tests: the schema URL is present; `extends` contains no entry with 'automerge' in it (case-insensitive); top-level `automerge` is False; a small in-test resolver applies packageRules in order (matching on matchPackageNames, including '*', matchUpdateTypes and matchManagers) and asserts the effective automerge is True exactly for (pep621, seleniumbase|google-genai, minor|patch) and False for (pep621, seleniumbase|google-genai, major), (pep621, pillow|pydantic|httpx|pytest, minor|patch|major) and (github-actions, actions/checkout, minor|patch|major); every automerge=True rule has `automergeType == "pr"`.
+- Workflow tests, parametrized over `sorted(Path('.github/workflows').glob('*.yml'))`, with a helper `_triggers(doc)` that returns `doc.get('on', doc.get(True))` (PyYAML parses `on` as True). Each workflow must: (a) give every `uses:` value in any step the form `<owner>/<repo>[/path]@<40 lowercase hex>`, checked with `re.fullmatch(r'[\w.-]+/[\w./-]+@[0-9a-f]{40}', ...)`; (b) have a top-level `permissions` equal to `{'contents': 'read'}`; (c) give every job-level `permissions` only keys/values from an allowlist dict defined in the test (initially `{}` beyond contents: read; later steps extend it per file and job), with no `write-all`/`read-all` strings and no `pull-requests: write`; (d) have no `pull_request_target` trigger; (e) have no step or job with `continue-on-error` truthy; (f) contain no plain-text secrets (raw text scanned for `AIza[0-9A-Za-z_-]{35}`, `pypi-[A-Za-z0-9_-]{20,}`, `gh[pousr]_[A-Za-z0-9]{20,}`, and `password:`/`api-key:`/`token:` keys whose value is not a `${{ secrets.* }}` expression); (g) not interpolate `${{ inputs.`, `${{ github.event.` or `${{ github.head_ref` directly inside any `run:` string; (h) set `with.persist-credentials: false` on every `actions/checkout` step; (i) reference `secrets.GEMINI_API_KEY` only if the file is `live-eval.yml`.
+- ci.yml-specific test: the raw text contains none of `tests/canary`, `tests/live`, `-m canary`, `-m live`, `SV_LIVE`, `GEMINI`; and every `run:` that calls pytest calls it via `scripts/verify.py` (no `-m` override).
+- Add a test asserting that `pyproject.toml` `addopts` text still contains `-m "not canary and not live"` (regex on file text, no TOML parsing).
 
 **Acceptance Criteria:**
-- `plugins/turnstile.py` imports only stealth_verify.contracts (lint-imports green).
-- detect() is pure and deterministic; hint precedence is tested.
-- solve() delegates via `adapter.run()` once, in the order captcha.auto -> captcha.gui_click -> captcha.gui_keyboard; with no capability it raises CapabilityMissingError code SV_CAP_MISSING.
-- verify() returns True only with concrete clearance evidence (markers gone, title not an interstitial); tested both ways.
-- With the default `Policy()` the plugin is BLOCKED and solve() is never called.
-- No retry loop, sleep, stealth, user-agent or humanizer code in the plugin.
+- `renovate.json` is valid JSON; the in-test resolver proves auto-merge is True only for seleniumbase and google-genai minor/patch under pep621, and False for major and for every other package and manager.
+- Every policy test passes on the existing `.github/workflows/ci.yml` without modifying ci.yml.
+- No new dependency: pyproject.toml and uv.lock are unchanged in this step.
+- No `tomllib` import, no `print`, no `tests/__init__.py` created; ruff and ruff format are clean.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 3: VisualQAPlugin (plugins/visual_qa.py)
+### - [ ] Faz 2: Nightly canary workflow (.github/workflows/canary.yml) & tests/canary/
 
-**Goal:** Add a deterministic Visual Q&A plugin that crops only the challenge element, sends sanitized form context to the injected VisionProvider, types the formatted answer through SB capabilities, submits, and verifies the form advanced.
+**Goal:** Add a nightly canary that runs the compat, E2E and Turnstile-test-sitekey suites against locked, latest-PyPI and GitHub-master SeleniumBase without changing the committed uv.lock. On failure it only opens or comments on a GitHub issue that carries the doctor output and capability diff.
 
-**Files to touch:** `src/stealth_verify/plugins/visual_qa.py`, `src/stealth_verify/plugins/_text.py`, `tests/unit/plugins/test_visual_qa.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `.github/workflows/canary.yml`, `scripts/capability_diff.py`, `tests/unit/test_capability_diff.py`, `tests/canary/__init__.py`, `tests/canary/test_turnstile_canary.py`, `tests/unit/test_workflows_and_renovate.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- `plugins/_text.py`: private `sanitize_context(text: str | None) -> str | None` (strip Unicode Cc/Cf, collapse whitespace, cap at 200 chars, None/empty returns None). Imports stdlib only.
-- Create `VisualQAPlugin(BasePlugin)`: `name = "visual_qa"`, `challenge_type = ChallengeType.VISUAL_QA`, `priority = 50`, `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.TYPE_HUMAN, Capability.CLICK_PLAIN})`, `sends_to_external_ai = True`. Import only stealth_verify.contracts (+ `_text`).
-- Pure `detect(snap, hint)` hint path: if hint is not None, `hint.challenge_type in (None, VISUAL_QA)` and (`hint.image_selector` or `hint.input_selectors`), match `snap.inputs` whose `selector == sel` or `'#' + field_id == sel` for each hinted selector. With no match, return None (the challenge is gone). Otherwise return Detection(confidence 1.0, image_selector=hint.image_selector, submit_selector=hint.submit_selector, inputs=matched). A hint with another challenge_type returns None.
-- Heuristic path (no usable hint): inputs whose casefolded field_id/placeholder/aria_label/label_text contain any of `captcha`, `security`, `verification`, `doğrulama`, `güvenlik` give Detection(confidence 0.6, image_selector=None, submit_selector=None, inputs=matched). Docstring explains that PageSnapshot carries no img/canvas/button metadata, so hint-less pairing is not possible yet (open user question; see ledger).
-- `solve(ctx, det)`: `ctx.vision is None` raises `TerminalError(code="SV_CONFIG_INVALID")`. Missing image_selector or submit_selector (det or ctx.hint) raises `TerminalError(code="SV_CONFIG_INVALID")`, with a message pointing to ChallengeHint.image_selector/submit_selector. `image = ctx.adapter.crop(image_selector)`. `context_text` = de-duplicated, ordered sanitized placeholder/aria_label/label_text of det.inputs ONLY. `req = VisionRequest(image=image, mime="image/png", context_text=..., expected_fields=det.inputs, attempt=ctx.attempt)`. `resp = ctx.vision.analyze(req)`.
-- Response handling: `resp.refused` or any `field_id` missing from `resp.fields` raises `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`. Answer formatting: if `ctx.answer_format` is set, use `ctx.answer_format.format(*parts, value=value)`, where IndexError/KeyError/ValueError raise `TerminalError(code="SV_CONFIG_INVALID")`. Otherwise use `"".join(parts)` if parts else `value`. Then `ctx.adapter.type_text(field.selector, answer)` per field and `ctx.adapter.click(submit_selector)` once. No retry loop, no sleep, and no logging of image bytes or answer text.
-- `verify(ctx, det)`: True only if none of det.inputs (by selector or field_id) is present in `ctx.snapshot.inputs` (challenge gone / form advanced). Otherwise False.
-- Unit tests (FakeBrowserAdapter + FakeVisionProvider): hint path match / no-match / wrong challenge_type; heuristic Turkish and English keywords; negative (plain email form); determinism; solve happy path (crop selector, request context only from inputs, attempt propagated, typed value, clicked submit); context sanitization (Cc/Cf stripped, <= 200); vision None gives SV_CONFIG_INVALID; missing image/submit selector gives SV_CONFIG_INVALID; refused/missing field gives SV_VISION_LOW_CONFIDENCE; answer_format applied; a bad format gives SV_CONFIG_INVALID; verify True when inputs gone, False when still present; an orchestrator test showing BLOCKED (SV_POLICY_EXTERNAL_AI) with external_ai disabled, and vision_calls counted with it enabled.
-- Ledger: hint requirement for image/submit, answer_format semantics, attempt propagation.
+- Create `scripts/capability_diff.py` (prints allowed under scripts/). It takes `--snapshot` (default `tests/compatibility/sb_api_snapshot.json`), `--output-json` and `--output-md`. It loads the snapshot read-only and computes `current = capabilities.api_snapshot(capabilities.static_report())` and `diff = capabilities.diff_api_snapshots(old, current)`. It writes JSON `{"has_changes": bool, "diff": diff}` plus the markdown from `capabilities.format_snapshot_diff(diff)`, and exits 0 whether or not there are changes (the compat test owns failing). Exit 2 only for a missing or unreadable snapshot. It never writes the snapshot path. Add `if __name__ == '__main__': raise SystemExit(main())`.
+- Create `tests/unit/test_capability_diff.py`. Load the script via `importlib.util.spec_from_file_location`. With the committed snapshot copied to tmp_path, `has_changes` is False and both outputs exist. With a tmp copy that has one entry removed or altered, `has_changes` is True. A missing snapshot gives exit 2. In every case the committed `sb_api_snapshot.json` bytes are unchanged (compare its sha256 before and after).
+- Create `.github/workflows/canary.yml`. Triggers: `schedule: - cron: '17 2 * * *'` and `workflow_dispatch:` only. Top-level `permissions: contents: read`, plus `concurrency: {group: canary, cancel-in-progress: false}`. Job `canary`: `runs-on: ubuntu-latest`, `timeout-minutes: 30`, `strategy: {fail-fast: false, matrix: {target: [locked, latest-pypi, sb-master]}}`. Steps: checkout (SHA `3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`, `persist-credentials: false`); setup-uv (SHA `36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2`); `uv python install 3.10`; `uv sync --locked --python 3.10`. Then install the target into the venv only: for `latest-pypi`, `uv pip install --upgrade seleniumbase`; for `sb-master`, `uv pip install --upgrade "seleniumbase @ git+https://github.com/seleniumbase/SeleniumBase.git@master"` (step-level `if:` on matrix.target). Then `git diff --exit-code -- uv.lock pyproject.toml` to prove the lock was not mutated. Every later command uses `uv run --no-sync`, so uv does not re-sync back to the lock.
+- Further canary job steps: pre-fetch drivers (`uv run --no-sync sbase get chromedriver` and `uv run --no-sync sbase get uc_driver`, as in ci.yml); `uv run --no-sync python -m stealth_verify doctor --json > doctor.json`; `uv run --no-sync python scripts/capability_diff.py --output-json capability-diff.json --output-md capability-diff.md`; tests `uv run --no-sync pytest tests/compatibility tests/e2e tests/canary -m "compat or e2e or canary"`. Upload artifact `canary-${{ matrix.target }}` (upload-artifact SHA `cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2`) with `if: always()`, containing doctor.json, capability-diff.json and capability-diff.md. No `continue-on-error`.
+- Job `report-failure`: `needs: canary`, `if: failure()`, `runs-on: ubuntu-latest`, `timeout-minutes: 10`, job `permissions: {contents: read, issues: write}`. Steps: download-artifact (SHA `9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2`, `pattern: canary-*`, `path: canary-artifacts`); then actions/github-script (SHA `3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0`). The script reads each `canary-artifacts/canary-*/doctor.json` and `capability-diff.md` with `fs` (missing files tolerated), builds a body with the run URL from `context.serverUrl/context.repo/context.runId` and a per-target summary truncated to 60000 chars, and searches open issues with label `canary` and title `Canary failure: SeleniumBase compatibility`. If one exists it calls `issues.createComment`, otherwise `issues.create` with labels `['canary']`. It never calls any pulls, merge or git API.
+- Create `tests/canary/__init__.py` (empty, consistent with tests/live/__init__.py) and `tests/canary/test_turnstile_canary.py` with `pytestmark = pytest.mark.canary`. Read and cite in comments the reference files used: `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` for `solve_captcha`/`__click_captcha(use_cdp=True)` and the text-wait method used; `.reference/seleniumbase/seleniumbase/undetected/cdp_driver/` for `sb_cdp.Chrome`. A module-level fixture serves inline HTML from `http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)` in a daemon thread, with no files under tests/fixtures/pages, so the existing no-'http' scan is unaffected. Route `/turnstile/<sitekey>` serves a page containing `<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>`, `<div class="cf-turnstile" data-sitekey="..." data-callback="svOk" data-error-callback="svErr"></div>` and `<p id="result"></p>`, where `svOk` sets #result to 'ok' and `svErr` sets it to 'error'. Only the three documented test sitekeys are allowed: `1x00000000000000000000AA`, `2x00000000000000000000AB`, `3x00000000000000000000FF`.
+- Canary cases, each on `sb_cdp.Chrome(headless=True)` closed in finally. No `time.sleep`; waits use SeleniumBase's own bounded text-wait with timeout <= 30s. (1) always-pass `1x...AA`: #result becomes 'ok' and the `[name="cf-turnstile-response"]` value is non-empty. (2) forced-interaction `3x...FF`: wrap the session in `SeleniumBaseAdapter`, assert `Capability('captcha.auto') in adapter.capabilities()`, call `adapter.run(Capability('captcha.auto'))`, then #result becomes 'ok'. (3) always-block `2x...AB`: #result becomes 'error' and it is never 'ok'. Docstring: never run locally; nightly CI only.
+- Extend `tests/unit/test_workflows_and_renovate.py` for canary.yml: triggers are exactly {schedule, workflow_dispatch}; matrix.target == ['locked', 'latest-pypi', 'sb-master']; fail-fast is False; timeout-minutes == 30; report job has `if: failure()` and permissions exactly {contents: read, issues: write} (added to the per-file allowlist); the github-script step text contains `issues.create` and has no `pulls.`, `merge` or `createPullRequest`; `uv.lock` diff guard step exists; the pytest command includes tests/canary. Also assert canary.yml has no `secrets.` reference.
 
 **Acceptance Criteria:**
-- `plugins/visual_qa.py` and `plugins/_text.py` import only stealth_verify.contracts/stdlib (lint-imports green).
-- Only the cropped element (adapter.crop) and input placeholder/aria-label/label text (each <= 200 chars, Cc/Cf stripped) reach the VisionRequest; URL, dom_summary and input values never do (asserted).
-- refused/missing fields raise RetryableError(SV_VISION_LOW_CONFIDENCE); a missing vision provider or selectors raise TerminalError(SV_CONFIG_INVALID).
-- verify() requires concrete evidence (challenge inputs gone); tested True and False.
-- With the default Policy or external_ai disabled, solve() is never called and no vision call is made.
+- canary.yml passes every generic workflow policy test from step 1 plus the canary-specific tests.
+- No step in canary.yml writes uv.lock or the snapshot; a `git diff --exit-code -- uv.lock pyproject.toml` guard step exists after the target install.
+- The failure job can only open or comment on issues (no PR or merge API calls), with least-privilege `contents: read` + `issues: write`.
+- tests/canary is collected but deselected by default addopts; `uv run pytest --collect-only -q` shows no canary test selected. The agent never runs tests/canary.
+- test_capability_diff proves the committed sb_api_snapshot.json is never modified.
+- ci.yml is unchanged and still has no canary/live references.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 4: Registration, StealthVerifier lazy wiring, offline Vision golden test, live skeleton, docs
+### - [ ] Faz 3: Weekly live Vision eval workflow (.github/workflows/live-eval.yml) & multi-sample eval runner
 
-**Goal:** Register both plugins (entry points + built-in defaults) under default-deny, wire lazy GeminiVisionProvider creation from Settings, add the offline golden test with --update-prompt-hash, add the never-run live recording skeleton, and update user-facing docs.
+**Goal:** Add a deterministic in-memory generator of N seeded VisualQA cases, a live eval test gated on SV_LIVE=1 that writes an accuracy-only JSON report, and a weekly/manual workflow that runs it only inside the protected `live` environment.
 
-**Files to touch:** `pyproject.toml`, `src/stealth_verify/plugins/__init__.py`, `src/stealth_verify/verifier.py`, `tests/unit/test_verifier_phase3_wiring.py`, `tests/unit/plugins/test_entry_points.py`, `tests/unit/test_lazy_imports.py`, `tests/conftest.py`, `tests/golden/__init__.py`, `tests/golden/visual_qa_color_plus_number.json`, `tests/golden/test_vision_golden.py`, `tests/live/__init__.py`, `tests/live/test_record_golden.py`, `README.md`, `src/stealth_verify/plugins/AGENTS.md`, `CHANGELOG.md`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `tests/fixtures/generate.py`, `tests/unit/test_eval_generator.py`, `tests/live/test_vision_eval.py`, `.github/workflows/live-eval.yml`, `tests/unit/test_workflows_and_renovate.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- pyproject.toml: add ONLY `[project.entry-points."stealth_verify.plugins"]` with `turnstile = "stealth_verify.plugins.turnstile:TurnstilePlugin"` and `visual_qa = "stealth_verify.plugins.visual_qa:VisualQAPlugin"`. `dependencies`, `[dependency-groups]` and the uv.lock deps stay unchanged.
-- `plugins/__init__.py`: export `TurnstilePlugin`, `VisualQAPlugin`, and `default_plugins() -> tuple[BasePlugin, ...]` (fresh instances each call; no module-level mutable state).
-- `verifier.py`: change `plugins: Iterable[BasePlugin] = ()` to `plugins: Iterable[BasePlugin] | None = None`, where None means `default_plugins()` and any explicit iterable (incl. `()`) is used as-is. `Policy()` default stays default-deny (no plugin flags, external AI disabled) and nothing in the verifier enables a plugin.
-- `verifier.py`: if `vision_provider is None` and `settings.gemini_api_key` and `settings.vision_model_primary` are set, import `GeminiVisionProvider` inside `__init__` and build it with `from_settings(resolved_settings)` (no client is created at construction). Otherwise leave vision None. An explicit vision_provider always wins.
-- Unit tests (`tests/unit/test_verifier_phase3_wiring.py`): default verifier registry names == ('turnstile', 'visual_qa'); explicit `plugins=()` gives an empty registry; a Turnstile-marked snapshot with `Policy()` gives BLOCKED; settings with a dummy key + model creates a GeminiVisionProvider (assert via the orchestrator's vision attribute type, zero network); an explicit provider is not replaced; enabled_plugins=('turnstile',) causes no duplicate registration (registry skip).
-- `tests/unit/plugins/test_entry_points.py`: `importlib.metadata.entry_points(group="stealth_verify.plugins")` contains turnstile/visual_qa pointing at the classes above, and `ep.load()` returns the BasePlugin subclasses.
-- Extend `tests/unit/test_lazy_imports.py`: a subprocess constructs `StealthVerifier(Settings(gemini_api_key='dummy-not-a-key', vision_model_primary='test-model'))` and imports `stealth_verify.plugins`. Assert seleniumbase, google, google.genai, PIL and httpx are not loaded.
-- `tests/conftest.py`: register `--update-prompt-hash` (store_true) in `pytest_addoption` + an `update_prompt_hash` fixture. Do not alter the socket guard or the existing options.
-- `tests/golden/visual_qa_color_plus_number.json` (vision-golden format): case, request.context_text = ['Sorunun cevabını ve sağdaki sayıyı yazınız'], request.expected_fields = ['captchaInput'], prompt_sha256, response.fields.captchaInput = {value: 'Mavi99214', parts: ['Mavi','99214'], confidence: 0.93}, refused false, model 'golden-replay-model', plus `"source": "synthetic-unrecorded"` and `recorded_at: null` (no live call allowed). Fixture path/image_sha256 are added in Step 5 when the image exists.
-- `tests/golden/test_vision_golden.py` (`pytestmark = pytest.mark.golden`): build the VisionRequest from the golden (an in-test Pillow PNG for now) and assert `prompt_sha256(req)` equals the file. With `--update-prompt-hash`, rewrite only that key. Replay the recorded response through `GeminiVisionProvider` with a fake client_factory and assert FieldAnswer value 'Mavi99214', parts ('Mavi','99214'), not refused, and the model from the golden. Also run a negative replay (an extra field is rejected).
-- `tests/live/test_record_golden.py`: `pytestmark = pytest.mark.live`. A fixture fails fast with a clear message unless `os.environ.get('SV_LIVE') == '1'` (no skip). The key comes only via `Settings()` (SV_GEMINI_API_KEY) and is never printed or logged. The skeleton records a case only if the response value matches meta.json. NEVER run it (excluded by addopts).
-- Docs: README.md supported challenges (Turnstile via SB delegation; Visual Q&A via Gemini, opt-in, needs ChallengeHint image/submit selectors; both disabled by default). Update the plugins/AGENTS.md status rows to implemented facts (requires walk, hint requirement). CHANGELOG.md `### Public API`: entry points, `StealthVerifier(plugins=None)` defaults, auto-provider from Settings. Ledger + CHANGE_HISTORY entries.
+- In `tests/fixtures/generate.py`, add `EVAL_BASE_SEED = 5000`, `EVAL_DEFAULT_SAMPLES = 50`, ASCII-only Turkish color words `EVAL_COLORS = ('Mavi', 'Mor', 'Pembe', 'Gri', 'Siyah', 'Beyaz', 'Turuncu', 'Lacivert', 'Bordo', 'Kahverengi')` and distractor names `EVAL_NAMES = ('Derya', 'Ahmet', 'Elif', 'Mehmet', 'Zeynep', 'Burak', 'Deniz', 'Can')`. Stay ASCII because Pillow's bundled `load_default` font may lack glyphs such as ı, ş, ğ. Add a frozen dataclass `EvalCase(index: int, seed: int, png: bytes, answer: str, parts: tuple[str, str])`.
+- Refactor rendering minimally. Add `_render_color_number(rng, question, number) -> bytes` with the same drawing pipeline as `render_visual_qa_color_plus_number`, OR leave that function untouched and add a parallel `render_visual_qa_eval_case(seed)`. Either way the committed `visual_qa/color_plus_number/challenge.png` must stay byte-identical; the existing `test_fixtures_deterministic` proves this. `render_visual_qa_eval_case(seed)` uses `random.Random(seed)` to pick a color, a distractor name, the order in the question `Hangisi bir renktir? <a>, <b>`, and a 5-digit number via `rng.randint(10000, 99999)`. It returns `(png_bytes, answer=color+number, parts=(color, number))`.
+- Add `generate_visual_qa_eval_cases(n: int = EVAL_DEFAULT_SAMPLES, base_seed: int = EVAL_BASE_SEED) -> list[EvalCase]`, with seed = base_seed + index. It raises ValueError for n < 1 and does not write files. Do NOT add it to `GENERATORS` (in-memory only, nothing committed).
+- Create `tests/unit/test_eval_generator.py`. Tests: two calls return identical PNG bytes and answers; the default length is 50; seeds are unique and consecutive; each `answer == parts[0] + parts[1]`; `parts[0] in EVAL_COLORS`; `parts[1]` is a 5-digit str; each PNG opens with PIL as a 460x120 RGB image; n=0 raises ValueError; the file set and mtimes under `PAGES_ROOT` are unchanged before and after generation, so nothing is written. The existing socket guard enforces no network.
+- Create `tests/live/test_vision_eval.py` with `pytestmark = pytest.mark.live` and a `live_settings` fixture copied in behavior from test_record_golden.py. It calls `pytest.fail` unless `SV_LIVE == '1'` and key and model are set via `Settings()`; it never reads `.env` and never logs the key. N comes from `SV_EVAL_SAMPLES` (default 50, positive int). Context: load `request.context_text` from `tests/golden/visual_qa_color_plus_number.json`; the field is `captchaInput`. For each case build `VisionRequest(image=png, mime='image/png', context_text=..., expected_fields=(InputField(field_id='captchaInput', selector='#captchaInput'),))` and call `GeminiVisionProvider.from_settings(settings).analyze(req)`. A `StealthVerifyError` counts as a failure; record only its `.code`. Pass means not refused and `fields['captchaInput'].value == case.answer`.
+- The live eval writes the report JSON to `SV_EVAL_REPORT_PATH` (default `tmp_path / 'eval-report.json'`) with exactly these keys: `model`, `samples`, `passed`, `failed`, `refused`, `error_codes` (code -> count), `vision_calls`, `accuracy`, `base_seed`, `generated_at` (UTC date). It contains no answers, values, parts, images, prompts or keys. If `SV_EVAL_MIN_ACCURACY` is set, assert accuracy >= that float; otherwise report only, because the target is still to be set per docs/architecture.md and is recorded as an open question. Use `logging` with no answer text.
+- Create `.github/workflows/live-eval.yml`. Triggers: `schedule: - cron: '23 3 * * 1'` and `workflow_dispatch` with inputs `model` (string, required: false) and `samples` (string, default '50'). No push or pull_request. Top-level `permissions: contents: read`. Job `live-eval`: `runs-on: ubuntu-latest`, `environment: live`, `timeout-minutes: 30`, with steps checkout (pinned SHA, persist-credentials false), setup-uv (pinned), `uv python install 3.12`, `uv sync --locked`. Then run `uv run pytest tests/live/test_vision_eval.py -m live` with step env `SV_LIVE: '1'`, `SV_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}`, `SV_VISION_MODEL_PRIMARY: ${{ inputs.model || vars.SV_VISION_MODEL_PRIMARY }}`, `SV_EVAL_SAMPLES: ${{ inputs.samples || '50' }}`, `SV_EVAL_REPORT_PATH: eval-report.json`, `SV_EVAL_MIN_ACCURACY: ${{ vars.SV_EVAL_MIN_ACCURACY }}`. Inputs go only through env, never into the run string. Finally upload `eval-report.json` with `if: always()` as artifact `vision-eval-report` (pinned SHA). The workflow must not run `tests/live/test_record_golden.py`.
+- Extend `tests/unit/test_workflows_and_renovate.py` for live-eval.yml: triggers are exactly {schedule, workflow_dispatch} (no push, pull_request or pull_request_target); every job has `environment` == 'live' (string or `{name: live}`); `secrets.GEMINI_API_KEY` appears only in step `env` and maps to `SV_GEMINI_API_KEY`; `SV_LIVE` is '1'; the pytest target is exactly `tests/live/test_vision_eval.py`; the artifact path is `eval-report.json`. Also assert that across all workflows `GEMINI_API_KEY` appears only in live-eval.yml and only inside a job with environment live.
 
 **Acceptance Criteria:**
-- pyproject.toml diff adds only the entry-points table; no dependency or lockfile dependency changes.
-- Default `StealthVerifier()` registers turnstile + visual_qa yet remains default-deny (BLOCKED under `Policy()`); tested.
-- The GeminiVisionProvider is created lazily only when key + primary model are set; the lazy-import tests stay green with that configuration.
-- Golden test is marked `golden`, makes zero network calls, verifies prompt hash + parsing, and `--update-prompt-hash` is registered and works.
-- `tests/live/test_record_golden.py` exists, is marked `live`, requires SV_LIVE=1, and was not executed.
-- README, plugins/AGENTS.md, and CHANGELOG `### Public API` are updated.
+- The generator is deterministic and in memory: no new files under tests/fixtures/pages, and the committed color_plus_number challenge.png and meta.json still regenerate byte for byte.
+- tests/live/test_vision_eval.py is deselected by default addopts and fails fast without SV_LIVE=1. The agent never runs it and makes zero Gemini calls.
+- The report schema has no answer, image or secret fields; the schema keys are documented in the test module docstring.
+- live-eval.yml passes all generic policy tests plus the live-eval-specific ones; the secret is used only in `environment: live`.
+- No new dependency; pyproject.toml and uv.lock are unchanged in this step.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 5: Synthetic local fixture pages and E2E tests
+### - [ ] Faz 4: Release workflow (.github/workflows/release.yml) & v0.1.0 packaging prep
 
-**Goal:** Provide deterministic, fully synthetic local fixtures for VisualQA and Turnstile, and prove both plugins end-to-end with real headless SeleniumBase on 127.0.0.1, with zero outbound network and zero live AI. Link the golden test to the committed challenge.png hash.
+**Goal:** Add tag-triggered trusted-publishing release automation, re-check the PyPI name, and bump the package to 0.1.0 with PyPI metadata, without changing any dependency.
 
-**Files to touch:** `tests/fixtures/generate.py`, `tests/fixtures/server.py`, `tests/fixtures/pages/visual_qa/color_plus_number/index.html`, `tests/fixtures/pages/visual_qa/color_plus_number/done.html`, `tests/fixtures/pages/visual_qa/color_plus_number/challenge.png`, `tests/fixtures/pages/visual_qa/color_plus_number/meta.json`, `tests/fixtures/pages/visual_qa/no_challenge/index.html`, `tests/fixtures/pages/turnstile/challenge/index.html`, `tests/fixtures/pages/turnstile/pending/index.html`, `tests/fixtures/pages/turnstile/no_challenge/index.html`, `tests/unit/test_fixtures_deterministic.py`, `tests/unit/test_fixture_server.py`, `tests/e2e/test_visual_qa_e2e.py`, `tests/e2e/test_turnstile_e2e.py`, `tests/golden/visual_qa_color_plus_number.json`, `tests/golden/test_vision_golden.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `.github/workflows/release.yml`, `pyproject.toml`, `uv.lock`, `docs/decisions/0002-package-name.md`, `tests/unit/test_packaging.py`, `tests/unit/test_workflows_and_renovate.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- generate.py: add `render_visual_qa_color_plus_number(seed=1042)` with `random.Random(seed)` noise/colors/offsets and `ImageFont.load_default(size=...)` (Pillow-bundled font, pinned by uv.lock). Draw the question 'Hangisi bir renktir? Derya, Mavi' on the left and '99214' on the right. Write challenge.png + meta.json (case visual_qa_color_plus_number, plugin visual_qa, expected_status solved, fields.captchaInput {value 'Mavi99214', parts ['Mavi','99214']}, generator {script, seed}, refresh note '?fail=1 always rejects; wrong answer reloads with error'). Register it in GENERATORS. Existing generators are left unchanged.
-- visual_qa/color_plus_number/index.html (UTF-8, no external resources, no 'http' strings): `<img id="captchaImage" src="challenge.png">`, `<label for="captchaInput">`, `<input id="captchaInput" name="captchaInput" placeholder="Sorunun cevabını ve sağdaki sayıyı yazınız" maxlength="16">`, `<button id="submitBtn">`. The form POSTs synchronously to `/submit/visual_qa/color_plus_number`, and inline JS propagates `?fail=1` into the action and shows an error + a cache-busted image when `?error=1`. done.html shows `#result` 'ok' and has no captcha input. visual_qa/no_challenge/index.html: a similar layout with an image + a newsletter email input and no captcha hints.
-- Turnstile fixtures (synthetic, no scripts from Cloudflare, no sitekey, no iframe, no external URL, synthetic titles/text): challenge/ = `<div class="cf-turnstile">` box (size chosen after reading the `sb_cdp.py` `__click_captcha` path from L2753 onward; cite the lines) + `<input type="hidden" name="cf-turnstile-response">`, with an inline handler that on a trusted click inside the box removes both and shows `#result` 'ok'. pending/ = the same markers with no clearing handler. no_challenge/ = a plain page with no markers.
-- server.py: keep `/submit` and `/redirect` behavior byte-for-byte. Add POST `/submit/<plugin>/<case>` limited to an allowlist read from `pages/<plugin>/<case>/meta.json` (case regex `[a-z0-9_]+`, no traversal). It compares each meta field to the form value. On success it returns 303 to `/<plugin>/<case>/done.html`; on failure or `?fail=1` it returns 303 to `index.html?error=1[&fail=1]`. Still binds `127.0.0.1:0`; body size cap unchanged.
-- Unit tests: test_fixtures_deterministic adds a byte-identical regeneration check against the committed challenge.png and meta.json. test_fixture_server adds success/failure/fail=1/unknown-case/traversal cases for the new route. The existing 'no http in pages' scan covers the new dirs.
-- tests/e2e/test_visual_qa_e2e.py (`pytest.mark.e2e`): real headless `SB(headless=True)` (webdriver mode; before writing, read `adapters/seleniumbase/capabilities.py` to confirm screenshot.element/type.human/click.plain resolve in that mode, and assert `adapter.capabilities()` contains them). Snapshot/restore `sb_config.__dict__`. Policy(allowed_domains=('127.0.0.1',), plugins={'visual_qa': True}, external_ai=ExternalAIPolicy(enabled=True, provider='gemini')). ChallengeHint(image_selector='#captchaImage', input_selectors=('#captchaInput',), submit_selector='#submitBtn'). Cases: (a) a test-local stub VisionProvider returning the meta answer gives SOLVED, vision_calls 1; (b) a real `GeminiVisionProvider` with a fake client_factory returning the meta JSON gives SOLVED, and the request image is the Pillow-downscaled crop (zero outbound network); (c) `?fail=1` gives FAILED with attempts == max_attempts and vision_calls == attempts; (d) no_challenge without a hint gives NOT_DETECTED; (e) default Policy() gives BLOCKED with zero vision calls. Inject a no-op `sleep` and `backoff_base_seconds=0`.
-- tests/e2e/test_turnstile_e2e.py (`pytest.mark.e2e`): real headless `sb_cdp.Chrome(url, headless=True)` (PURE_CDP, captcha.auto -> `solve_captcha()`, use_cdp=True per sb_cdp.py L2742-L2743, so no PyAutoGUI). Snapshot/restore sb_config; the test owns teardown. Cases: challenge/ with policy enabled gives SOLVED (plugin 'turnstile'); pending/ gives FAILED with error_code SV_VERIFY_FAILED within max_attempts=2; no_challenge/ gives NOT_DETECTED; challenge/ with `Policy()` gives BLOCKED. Inject a no-op `sleep`. If SB's real click path cannot clear the synthetic widget deterministically, STOP and report to the user. Do not dispatch the click from the test, do not skip, do not loosen asserts.
-- Golden link: add `"fixture": "tests/fixtures/pages/visual_qa/color_plus_number/"` and `"image_sha256"` (SHA-256 of the committed challenge.png) to the golden JSON. test_vision_golden asserts the file exists and its hash matches, and builds the request from the real PNG bytes. The prompt hash is unchanged because the prompt excludes image bytes.
-- Ledger `Design Choices (Phase 3)`: the Pillow bundled-font reconciliation of the tests/AGENTS.md 'fixed font' rule, Turnstile marker-only synthetic fixture rationale, server route design, E2E session choices; note to confirm Linux CI byte-identity of challenge.png. CHANGE_HISTORY.md: cite the sb_cdp.py lines used for the widget design.
+- Create `.github/workflows/release.yml`. Trigger: `on: push: tags: ['v*']` only. Top-level `permissions: contents: read`; `concurrency: {group: release, cancel-in-progress: false}`.
+- Job `build-and-verify` (`runs-on: ubuntu-latest`, `timeout-minutes: 30`). Steps: checkout (pinned, persist-credentials false); setup-uv (pinned); `uv python install 3.10`; `uv sync --locked --python 3.10`; pre-fetch drivers as in ci.yml; `uv run python scripts/verify.py`. Verify the tag with step env `TAG: ${{ github.ref_name }}` and run `uv run python -c "import importlib.metadata as m, os, sys; v = m.version('stealth-verify'); sys.exit(0 if os.environ['TAG'] == 'v' + v else f'tag {os.environ[\"TAG\"]} != v{v}')"` (or an equivalent heredoc script). Then `uv build` into `dist/`. Upload artifact `dist` (pinned upload-artifact SHA, `path: dist/`, `if-no-files-found: error`).
+- Job `publish`: `needs: build-and-verify`, `runs-on: ubuntu-latest`, `timeout-minutes: 15`, `environment: {name: pypi, url: https://pypi.org/project/stealth-verify/}`, job `permissions: {id-token: write}` (no contents: write, no stored token). Steps: download-artifact (SHA `9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2`, `name: dist`, `path: dist/`), then `pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3` with no `password`/`user` inputs.
+- Re-check the PyPI name with a Python one-off via uv, never curl or a browser: `uv run python -c` that calls `httpx.get(url, timeout=15, follow_redirects=False)` for `https://pypi.org/pypi/stealth-verify/json` and `https://pypi.org/pypi/stealth_verify/json` and prints only the status codes. Append a section `## Pre-release re-check (2026-12-22)` to `docs/decisions/0002-package-name.md` with the same table format (URL, status, interpretation) and a one-line conclusion. If either status is not 404, STOP the step and report to the user instead of continuing; do not change the package name.
+- Edit `pyproject.toml`. Set `version = "0.1.0"`. Add `authors = [{ name = "stealth-verify contributors" }]` (no personal name or email), `keywords = ["seleniumbase", "verification", "turnstile", "captcha", "testing", "authorized-testing"]` and `classifiers` = Development Status :: 3 - Alpha; Intended Audience :: Developers; License :: OSI Approved :: MIT License; Operating System :: OS Independent; Programming Language :: Python :: 3; Programming Language :: Python :: 3 :: Only; Programming Language :: Python :: 3.10; 3.11; 3.12; 3.13; Topic :: Software Development :: Testing; Typing :: Typed (only if `src/stealth_verify/py.typed` already exists, otherwise omit). Add `[project.urls]` with entries ONLY if a real repository URL exists. .git/config has no remote, so do NOT invent one: omit `[project.urls]` and leave it as an open question (step 5 ledger). Do not touch `dependencies`, `optional-dependencies`, `dependency-groups`, entry points or tool sections.
+- Run `uv sync` once (no `uv add`, no upgrade flags) so the `stealth-verify` package entry in uv.lock reads `version = "0.1.0"`. Confirm that `uv sync --locked` succeeds and that the uv.lock diff touches only the stealth-verify entry.
+- Create `tests/unit/test_packaging.py` (no TOML parser, no tomllib). Using `importlib.metadata.metadata('stealth-verify')`, assert: Name == 'stealth-verify'; Version == '0.1.0'; Requires-Python == '>=3.10'; the `stealth_verify.plugins` entry points are exactly {turnstile: stealth_verify.plugins.turnstile:TurnstilePlugin, visual_qa: stealth_verify.plugins.visual_qa:VisualQAPlugin}; the set of non-extra `Requires-Dist` names (normalized, marker-free) == {seleniumbase, google-genai, pillow, pydantic, pydantic-settings, httpx, typing-extensions}; classifiers include all four Python 3.10–3.13 entries and the MIT classifier; no Author-email header. Text checks: `pyproject.toml` matches `^version = "0.1.0"$` and has no `.dev`; uv.lock has a `name = "stealth-verify"` block followed by `version = "0.1.0"`; neither pyproject.toml nor any metadata value contains 'example.com' or '<' placeholder URLs.
+- Extend `tests/unit/test_workflows_and_renovate.py` for release.yml: triggers are exactly `{push: {tags: ['v*']}}` (no branches, pull_request or workflow_dispatch); `publish.needs` includes 'build-and-verify'; publish `environment` name is 'pypi'; publish permissions == {'id-token': 'write'} (added to the allowlist only for this file and job); no job grants `contents: write`; the publish step `with` has no password, user or token key; the raw text has no `secrets.`; build-and-verify runs `scripts/verify.py` and `uv build` and references `github.ref_name` only through `env`.
 
 **Acceptance Criteria:**
-- All new fixture pages are self-contained: no external URLs, no 'http' strings, no Cloudflare scripts/sitekeys/iframes/logos/text; only the documented marker names are used.
-- challenge.png regenerates byte-identically from seed 1042, and meta.json matches.
-- The server binds only 127.0.0.1:0; the legacy `/submit` and `/redirect` are unchanged; the new route rejects unknown cases and traversal.
-- E2E: VisualQA SOLVED (stub + real provider with fake client), FAILED under ?fail=1 with budget counts, NOT_DETECTED on no_challenge, BLOCKED under Policy(); Turnstile SOLVED on challenge/, FAILED SV_VERIFY_FAILED on pending/, NOT_DETECTED on no_challenge/, BLOCKED under Policy().
-- E2E uses zero time.sleep, zero skips, zero retries-on-flake, zero outbound network (socket guard active), and restores sb_config.
-- The golden JSON links the committed challenge.png by SHA-256 and the golden test asserts it.
-- tests/compatibility/sb_api_snapshot.json, .importlinter and ci.yml are untouched; no new dependencies.
+- release.yml passes all generic policy tests plus the release-specific ones; publishing uses OIDC trusted publishing only.
+- ADR 0002 has a dated 2026-12-22 pre-release re-check section recorded with httpx; the step halts and reports to the user if the name is no longer available.
+- pyproject.toml version is 0.1.0 with authors, keywords and classifiers added and the dependency lists byte-identical to before; no invented URLs.
+- uv.lock changes only in the stealth-verify entry, and `uv sync --locked` succeeds.
+- test_packaging passes, and the generic workflow tests still pass for ci.yml, canary.yml and live-eval.yml.
+- No push, no git tag created, nothing committed to main.
 - `uv run python scripts/verify.py` exits 0.
+
+### - [ ] Faz 5: Production README.md, CHANGELOG.md (v0.1.0), & final Phase 4 verification
+
+**Goal:** Publish user-facing v0.1.0 docs that match the real API, cut the 0.1.0 changelog section, record the Phase 4 design choices and open questions in the engineering logs, and leave the full verification green.
+
+**Files to touch:** `README.md`, `CHANGELOG.md`, `tests/unit/test_docs.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+
+**Verify Command:** `uv run python scripts/verify.py`
+
+**Tasks:**
+- Before writing the quickstart, read the real signatures in `src/stealth_verify/verifier.py`, `src/stealth_verify/contracts/` (Policy, ExternalAIPolicy, ChallengeHint, VerificationResult, Status) and `src/stealth_verify/config.py`, so every name, field and keyword in README is real. Do not document anything that does not exist.
+- Rewrite `README.md` for v0.1.0 with these sections: Status (v0.1.0, alpha); Installation (`uv add stealth-verify`, noting that the cv/audio extras are placeholders for Phase 5); Quickstart, with separate python code blocks for `SB()` context manager, `BaseCase`, `Driver()` and `sb_cdp.Chrome()`, each passing the session to `StealthVerifier().verify(session, hint=...)`. Show default-deny `Policy()` returning BLOCKED and an explicit allowlist for the user's own domain with `plugins={'turnstile': True}`. Show a VisualQA example that needs `external_ai` enabled plus `ChallengeHint(image_selector=..., submit_selector=...)`. Show GeminiVisionProvider configuration via env vars `SV_GEMINI_API_KEY` and `SV_VISION_MODEL_PRIMARY` (optional `SV_VISION_MODEL_FALLBACK`), with no real keys and no hard-coded model names.
+- More README sections: `python -m stealth_verify doctor [--json]`; the supported challenges table (Turnstile, VisualQA, Grid/Slider/Audio deferred to Phase 5); Automated update pipeline (Renovate daily, auto-merge only seleniumbase/google-genai minor/patch when CI is green; nightly canary with locked/latest/master that opens issues only; weekly live Vision eval in the protected `live` environment; tag-triggered PyPI Trusted Publishing); Maintainer setup (user-run, one-time): install the Renovate app, protect `main` with required CI checks, create environments `pypi` and `live` with reviewers, register a PyPI pending trusted publisher for release.yml/environment pypi, add secret `GEMINI_API_KEY` and variable `SV_VISION_MODEL_PRIMARY` (optional `SV_EVAL_MIN_ACCURACY`); Authorized use & security boundaries (default-deny, no own stealth code, SeleniumBase not forked, minimal external AI data); Development commands from AGENTS.md; Built on SeleniumBase.
+- Edit `CHANGELOG.md`. Keep the header and an empty `## [Unreleased]` at the top. Add `## [0.1.0] - 2026-12-22` below it, move all current Unreleased entries into it under `### Added`, and add packaging and pipeline bullets: first PyPI release metadata, Renovate config, canary/live-eval/release workflows. Add no compare-link references, because the repository URL is unknown.
+- Create `tests/unit/test_docs.py`. Assert: README contains `uv add stealth-verify`, `doctor --json`, `Policy()`, `authorized`, `default-deny` and each of `SB(`, `BaseCase`, `Driver(`, `sb_cdp.Chrome(`; every ```python fenced block in README parses with `ast.parse`; README has no `AIza`, `sk-` or `pypi-` token patterns; in CHANGELOG `## [Unreleased]` appears before `## [0.1.0] - 2026-12-22`, there is exactly one 0.1.0 heading, and the version in it equals `importlib.metadata.version('stealth-verify')`.
+- Append to `.agents/memory/ledger.md` a milestone with a `Design Choices (Phase 4)` subsection covering: Renovate rule ordering and update-lockfile; canary venv-only installs with `uv run --no-sync` and the uv.lock diff guard; capability_diff.py read-only; issue-only failure reporting; the in-memory eval generator with ASCII-only colors and base seed 5000; the report schema without answers; release OIDC with tag/version check; tests use PyYAML (existing transitive dep) and importlib.metadata instead of TOML parsing. Add Known Gotchas: PyYAML `on` -> True; TurnstilePlugin.verify() requires the widget to vanish, but real Cloudflare widgets persist after pass, so the canary asserts SB/adapter token behavior instead. Add Open user questions: the [project.urls] repository URL; a LICENSE file and copyright holder before tagging; the live-eval accuracy target (SV_EVAL_MIN_ACCURACY); whether TurnstilePlugin.verify should accept a filled token; first-run confirmation of the 2x sitekey error-callback in canary. Add Next Actions: the user does the maintainer setup, then tags v0.1.0 by hand; the Phase 4 gate is observed on the next SB release.
+- Update `CHANGE_HISTORY.md` with the Phase 4 entry (goal, changes, files, blast radius, verification). State explicitly that `sb_api_snapshot.json`, `.importlinter`, `ci.yml` and the dependency lists were not changed, and that no live, canary or Gemini runs, pushes or tags happened.
+- Run the full `uv run python scripts/verify.py` and confirm it is green. Do not run tests/canary or tests/live, do not push, and do not create a tag.
+
+**Acceptance Criteria:**
+- README documents only APIs that exist in src/ (the quickstart code blocks parse, and the names match the source), and covers installation, the four session types, default-deny policy, ChallengeHint, Gemini env vars, doctor, the challenge table, the update pipeline, maintainer setup and authorized use.
+- CHANGELOG has `## [Unreleased]` at the top followed by `## [0.1.0] - 2026-12-22` holding the moved entries; test_docs passes.
+- The ledger has a `Design Choices (Phase 4)` section and the open questions listed above; CHANGE_HISTORY.md has the Phase 4 entry.
+- No changes to src/, .importlinter, sb_api_snapshot.json, .reference/, ci.yml, or the dependency declarations in this step.
+- `uv run python scripts/verify.py` exits 0 with every check green.

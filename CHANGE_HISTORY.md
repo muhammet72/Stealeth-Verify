@@ -953,3 +953,18 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 17:33] | Konu: Faz 1 - renovate.json & workflow/config policy tests
+- **Görev / Amaç**: Add a root renovate.json whose auto-merge covers only seleniumbase and google-genai minor/patch, and a unit test module that enforces the .github/AGENTS.md workflow rules on every .github/workflows/*.yml (only ci.yml for now).
+- **Yapılan Değişiklikler**:
+  - Step 1 of roadmap Phase 4 meets every acceptance criterion. renovate.json matches the planned config exactly: schema URL, extends only config:recommended, timezone Europe/Istanbul, schedule before 6am, enabledManagers pep621 and github-actions, top-level automerge false, lockFileMaintenance disabled, labels set, and the five packageRules in the required order. The in-test resolver applies the rules in order and shows auto-merge is True only for pep621 seleniumbase/google-genai minor/patch. It is False for major, for every other package and for github-actions. The workflow policy test covers rules (a) through (i) for every .github/workflows/*.yml file. I read ci.yml, and it meets each rule without being modified: SHA pins, contents: read, persist-credentials false, no GEMINI, no canary/live, and pytest runs only through scripts/verify.py. The addopts regex matches pyproject.toml line 79. pyproject.toml and uv.lock are unchanged. The tests use no tomllib and no print, and no tests/__init__.py was added. verify.py exits 0 with 416 passed (26 new). Hard boundaries, layering, verify.py and the SB snapshot are untouched. The only other modified files are loop metadata (.agents/loop/*, docs/PLAN.md).
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/plan.json`
+  - `.agents/loop/state.json`
+  - `docs/PLAN.md`
+  - `renovate.json`
+  - `tests/unit/test_workflows_and_renovate.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - PyYAML parses the workflow key `on:` as the boolean True. Use _triggers(doc), which reads doc.get('on', doc.get(True)).; Rule (i) rejects secrets.GEMINI_API_KEY in any workflow except live-eval.yml. The ci.yml-specific test also rejects the plain substring 'GEMINI' anywhere in ci.yml.; Rule (g) rejects ${{ inputs. }}, ${{ github.event. }} and ${{ github.head_ref }} inside run: strings. Pass these through env: variables instead.; Rule (h) requires `with: persist-credentials: false` on every actions/checkout step (a YAML boolean, not a string).; Rule (e): no continue-on-error anywhere, including the canary report job.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
