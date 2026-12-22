@@ -1,0 +1,577 @@
+{
+  "methods": {
+    "seleniumbase.core.browser_launcher.uc_gui_click_captcha": {
+      "defined_in": "seleniumbase.core.browser_launcher:uc_gui_click_captcha",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "driver"
+        },
+        {
+          "default": "'iframe'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "frame"
+        },
+        {
+          "default": "False",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "retry"
+        },
+        {
+          "default": "False",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "blind"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.browser_launcher.uc_gui_handle_captcha": {
+      "defined_in": "seleniumbase.core.browser_launcher:uc_gui_handle_captcha",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "driver"
+        },
+        {
+          "default": "'iframe'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "frame"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.activate_cdp_mode": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.activate_cdp_mode",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "url"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.click": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.click",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        },
+        {
+          "default": "True",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "scroll"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.evaluate": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.evaluate",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "expression"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.get_current_url": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_current_url",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.get_element_html": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_element_html",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.get_html": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_html",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": "True",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "include_shadow_dom"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.get_page_source": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_page_source",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": "True",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "include_shadow_dom"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.get_title": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_title",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.gui_click_element": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.gui_click_element",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "0.27",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeframe"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.press_keys": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.press_keys",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.save_screenshot": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.save_screenshot",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "name"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "folder"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.solve_captcha": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.solve_captcha",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.type": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.type",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_driver.DriverMethods.get_page_source": {
+      "defined_in": "seleniumbase.core.sb_driver:DriverMethods.get_page_source",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "runtime_assignment"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.activate_cdp_mode": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.activate_cdp_mode",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "url"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.click": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.click",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "'css selector'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        },
+        {
+          "default": "0",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "delay"
+        },
+        {
+          "default": "True",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "scroll"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.execute_script": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.execute_script",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "script"
+        },
+        {
+          "default": null,
+          "kind": "VAR_POSITIONAL",
+          "name": "args"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.get_current_url": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.get_current_url",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.get_html": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.get_html",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "VAR_POSITIONAL",
+          "name": "args"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.get_page_source": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.get_page_source",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "VAR_POSITIONAL",
+          "name": "args"
+        },
+        {
+          "default": null,
+          "kind": "VAR_KEYWORD",
+          "name": "kwargs"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.get_title": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.get_title",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.press_keys": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.press_keys",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text"
+        },
+        {
+          "default": "'css selector'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.save_screenshot": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.save_screenshot",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "name"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "folder"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "'css selector'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.type": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.type",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "text"
+        },
+        {
+          "default": "'css selector'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        },
+        {
+          "default": "False",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "retry"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    }
+  },
+  "sb_version": "4.60.4"
+}

@@ -18,6 +18,25 @@ class NetworkBlockedError(RuntimeError):
     """Raised when a test attempts outbound network access."""
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    """Register project-specific pytest CLI options."""
+    parser.addoption(
+        "--update-snapshot",
+        action="store_true",
+        default=False,
+        help=(
+            "Update tests/compatibility/sb_api_snapshot.json "
+            "from installed SeleniumBase."
+        ),
+    )
+
+
+@pytest.fixture
+def update_snapshot(request: pytest.FixtureRequest) -> bool:
+    """Return True when ``--update-snapshot`` was passed to pytest."""
+    return bool(request.config.getoption("--update-snapshot"))
+
+
 def _is_allowed_host(host: object) -> bool:
     if isinstance(host, (bytes, bytearray)):
         host = host.decode("ascii", errors="replace")

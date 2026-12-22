@@ -251,3 +251,64 @@ The verify run exited 0: 6 contracts kept, 12 tests passed. `CHANGE_HISTORY.md` 
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22] | Konu: Faz 5 — API snapshot and decisions
+- **Görev / Amaç**: SeleniumBase API imza snapshot'ını (`tests/compatibility/sb_api_snapshot.json`), sözleşme/diff testlerini, `--update-snapshot` seçeneğini ve Phase 0 karar dokümanlarını (ADR 0001 `dom.read` + capability report, ADR 0002 PyPI paket adı kontrolü) ekleyerek Phase 0 kapısını tamamlamak.
+- **Snapshot Değişikliği (Rubric #4 — `tests/compatibility/sb_api_snapshot.json`)**:
+  - İlk baseline snapshot oluşturuldu (**SeleniumBase `4.60.4`**, kullanıcı onayı ile `uv run pytest tests/compatibility --update-snapshot`).
+  - Kapsanan 26 metot (`owner.candidate`):
+    - `seleniumbase.core.browser_launcher`: `uc_gui_click_captcha`, `uc_gui_handle_captcha`
+    - `seleniumbase.core.sb_cdp.CDPMethods`: `activate_cdp_mode`, `click`, `evaluate`, `get_current_url`, `get_element_html`, `get_html`, `get_page_source`, `get_title`, `gui_click_element`, `press_keys`, `save_screenshot`, `solve_captcha`, `type`
+    - `seleniumbase.core.sb_driver.DriverMethods`: `get_page_source`
+    - `seleniumbase.fixtures.base_case.BaseCase`: `activate_cdp_mode`, `click`, `execute_script`, `get_current_url`, `get_html`, `get_page_source`, `get_title`, `press_keys`, `save_screenshot`, `type`
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py` içine saf `api_snapshot(report)`, `diff_api_snapshots(old, new)` ve `format_snapshot_diff(diff)` fonksiyonları eklendi (`sb_version` değişikliği bilgilendirme amaçlı raporlanır, pass/fail'i etkilemez; parametre bazında added/removed/renamed/kind_changed/default_changed ayrıştırılır).
+  - `tests/conftest.py` içine `--update-snapshot` seçeneği (`pytest_addoption`) ve `update_snapshot` fixture'ı eklendi.
+  - `tests/compatibility/__init__.py`, `tests/compatibility/test_seleniumbase_contract.py` (`pytestmark = pytest.mark.compat`, eksik/uyumsuz snapshot durumunda `pytest.fail`, `sys.stdout.write`) ve `tests/compatibility/sb_api_snapshot.json` eklendi.
+  - `tests/unit/adapters/test_snapshot_diff.py` eklendi (`tmp_path` üzerinde özdeş snapshot, metot ekleme/silme, parametre yeniden adlandırma, varsayılan değer değişikliği, `kind_changed`, parametre ekleme/silme, alan değişikliği ve `sb_version` yoksayma testleri).
+  - `docs/decisions/0001-dom-read-capability.md` oluşturuldu: tüm oturum modları için `.reference/seleniumbase/` (`v4.60.4`) dosya yolu ve satır numaralı `dom.read` tablosu, kullanıcı onayı bekleyen öncelik zinciri önerisi (kod bağlanmadı), drift bulguları (`CDPMethods.activate_cdp_mode` + `SimpleNamespace` notu) ve `python -m stealth_verify doctor` metin raporu gömüldü.
+  - `docs/decisions/0002-package-name.md` oluşturuldu: `2026-12-22` tarihinde Python `httpx` ile `https://pypi.org/pypi/stealth-verify/json` (`404`) ve `https://pypi.org/pypi/stealth_verify/json` (`404`) sorgulandı, PEP 503 normalizasyon notu ile `stealth-verify` adının uygun olduğu kaydedildi.
+  - `.agents/memory/ledger.md` güncellendi (snapshot sürümü, `dom.read` önerisi, paket adı sonucu ve açık exception-boundary sorusu).
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `tests/conftest.py`
+  - `tests/compatibility/__init__.py`
+  - `tests/compatibility/sb_api_snapshot.json`
+  - `tests/compatibility/test_seleniumbase_contract.py`
+  - `tests/unit/adapters/test_snapshot_diff.py`
+  - `docs/decisions/0001-dom-read-capability.md`
+  - `docs/decisions/0002-package-name.md`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `AGENTS.md`, `docs/architecture.md`, `scripts/verify.py`, `.github/` ve politika kuralları değiştirilmedi; `dom.read` zinciri henüz adaptöre bağlanmadı (Phase 2).
+  - PyPI `404`/`404` sonucu anlık durumdur (`2026-12-22`); ilk yükleme öncesi ad rezerve değildir.
+  - `plugins`/`adapters`-to-`core` exception sınırı sorusu ve `adapters/seleniumbase/AGENTS.md:20` düzeltmesi kullanıcı onayı beklemektedir.
+- **Doğrulama / Test**:
+  - `uv run pytest tests/compatibility --update-snapshot` -> PASS (snapshot oluşturuldu)
+  - `uv run pytest tests/compatibility` -> PASS (bayraksız)
+  - `uv run python scripts/verify.py` -> çalıştırılacak
+
+### 🕒 [2026-12-22 11:02] | Konu: Faz 5 - API snapshot and decisions
+- **Görev / Amaç**: Meet the Phase 0 gate: commit tests/compatibility/sb_api_snapshot.json generated from the doctor introspection, a contract test that reports added/removed/changed signatures, an --update-snapshot option, a diff unit test, and ADRs for dom.read (with the doctor capability report embedded) and the PyPI package name.
+- **Yapılan Değişiklikler**:
+  - Step 5 meets the Phase 0 gate, and I found no blockers. The capabilities.py helpers are pure and live only in the adapter layer, which may import only contracts and seleniumbase; lint-imports kept all 6 contracts. The diff reports methods added or removed, field changes, and parameter changes: added, removed, renamed (matched by position), kind changed and default changed. A change in sb_version is only reported and does not fail the check. `--update-snapshot` is registered in the root tests/conftest.py, and it is the only path that writes the snapshot. The compat-marked contract test runs in the default pytest run, because addopts deselects only canary and live and `compat` is declared under --strict-markers. When the snapshot file is missing, the test fails with instructions instead of skipping. sb_api_snapshot.json is deterministic (sorted keys, indent 2, trailing newline) and covers 26 methods for SeleniumBase 4.60.4. CHANGE_HISTORY.md has the rubric #4 entry listing the methods. test_snapshot_diff.py covers the four required cases from tmp_path files, plus an identical snapshot (empty diff), kind changes and version changes. I checked every ADR 0001 line number against .reference/seleniumbase v4.60.4 and all match:
+- sb_cdp.py 1463/1714/1729/1739/1744/2004/192/4052
+- browser_launcher.py 301/783/784/851/905/911/912/921/923/1018
+- base_case.py 1339/1359/1362/1381/3547/5172
+- sb_driver.py 12/197/204/209
+
+ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, with no code wired to it. ADR 0002 records 404 for both PyPI names, the date and the PEP 503 note. scripts/verify.py is unchanged and exits 0 with 24 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `tests/conftest.py`
+  - `docs/decisions/`
+  - `tests/compatibility/`
+  - `tests/unit/adapters/test_snapshot_diff.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - ruff T20 bans print outside scripts/, so tests write output with sys.stdout.write.; pyproject addopts is '--strict-markers -m "not canary and not live"', so compat tests run in the default run and in verify.py.; AGENTS.md drift is still open: CDPMethods.activate_cdp_mode is not copied onto the sb.cdp SimpleNamespace (its actual reach is class_method), and doctor reports this as 1 drift entry by design.; ADR 0002's check used httpx rather than the web-fetch tool.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

@@ -319,7 +319,7 @@ PRECONDITION. The ledger says uv is not on PATH. If `uv --version` fails, the Wr
 - verify.py now also runs `doctor --json` and still exits 0. CHANGE_HISTORY.md cites the upstream file paths read.
 - Any ci.yml change was explicitly approved by the user and uses a SHA-pinned upload-artifact.
 
-### - [ ] Faz 5: API snapshot and decisions
+### - [x] Faz 5: API snapshot and decisions
 
 **Goal:** Meet the Phase 0 gate: commit tests/compatibility/sb_api_snapshot.json generated from the doctor introspection, a contract test that reports added/removed/changed signatures, an --update-snapshot option, a diff unit test, and ADRs for dom.read (with the doctor capability report embedded) and the PyPI package name.
 

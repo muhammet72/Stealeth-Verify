@@ -344,3 +344,222 @@ def static_report() -> dict[str, Any]:
         "methods": methods,
         "sb_version": sb_version,
     }
+
+
+def _copy_params(params: list[dict[str, Any]]) -> list[dict[str, str | None]]:
+    return [
+        {
+            "default": p.get("default"),
+            "kind": p.get("kind"),
+            "name": p.get("name"),
+        }
+        for p in params
+    ]
+
+
+def api_snapshot(report: dict[str, Any]) -> dict[str, Any]:
+    """Extract the stable API signature snapshot from a ``static_report()`` dict."""
+    methods: dict[str, dict[str, Any]] = {}
+    all_rows = [
+        *report.get("methods", []),
+        *report.get("dom_read_candidates", []),
+    ]
+    for row in all_rows:
+        key = f"{row['owner']}.{row['candidate']}"
+        methods[key] = {
+            "defined_in": row.get("defined_in"),
+            "parameters": _copy_params(row.get("parameters", [])),
+            "present": bool(row.get("present")),
+            "reach": row.get("reach"),
+        }
+    return {
+        "methods": dict(sorted(methods.items())),
+        "sb_version": report.get("sb_version"),
+    }
+
+
+def _diff_parameters(
+    old_params: list[dict[str, Any]],
+    new_params: list[dict[str, Any]],
+) -> dict[str, list[dict[str, Any]]]:
+    old_by_name = {p["name"]: (idx, p) for idx, p in enumerate(old_params)}
+    new_by_name = {p["name"]: (idx, p) for idx, p in enumerate(new_params)}
+
+    removed_by_pos: dict[int, dict[str, Any]] = {}
+    added_by_pos: dict[int, dict[str, Any]] = {}
+    kind_changed: list[dict[str, Any]] = []
+    default_changed: list[dict[str, Any]] = []
+
+    for idx, p in enumerate(old_params):
+        name = p["name"]
+        if name not in new_by_name:
+            removed_by_pos[idx] = p
+        else:
+            _, new_p = new_by_name[name]
+            if p.get("kind") != new_p.get("kind"):
+                kind_changed.append(
+                    {
+                        "name": name,
+                        "new": new_p.get("kind"),
+                        "old": p.get("kind"),
+                    }
+                )
+            if p.get("default") != new_p.get("default"):
+                default_changed.append(
+                    {
+                        "name": name,
+                        "new": new_p.get("default"),
+                        "old": p.get("default"),
+                    }
+                )
+
+    for idx, p in enumerate(new_params):
+        if p["name"] not in old_by_name:
+            added_by_pos[idx] = p
+
+    renamed: list[dict[str, Any]] = []
+    matched_positions = sorted(set(removed_by_pos) & set(added_by_pos))
+    for pos in matched_positions:
+        old_p = removed_by_pos.pop(pos)
+        new_p = added_by_pos.pop(pos)
+        renamed.append(
+            {
+                "new": new_p["name"],
+                "old": old_p["name"],
+                "position": pos,
+            }
+        )
+        if old_p.get("kind") != new_p.get("kind"):
+            kind_changed.append(
+                {
+                    "name": new_p["name"],
+                    "new": new_p.get("kind"),
+                    "old": old_p.get("kind"),
+                }
+            )
+        if old_p.get("default") != new_p.get("default"):
+            default_changed.append(
+                {
+                    "name": new_p["name"],
+                    "new": new_p.get("default"),
+                    "old": old_p.get("default"),
+                }
+            )
+
+    added = [added_by_pos[pos] for pos in sorted(added_by_pos)]
+    removed = [removed_by_pos[pos] for pos in sorted(removed_by_pos)]
+
+    return {
+        "added": added,
+        "default_changed": default_changed,
+        "kind_changed": kind_changed,
+        "removed": removed,
+        "renamed": renamed,
+    }
+
+
+def diff_api_snapshots(
+    old: dict[str, Any],
+    new: dict[str, Any],
+) -> dict[str, Any]:
+    """Compare two API snapshots, ignoring ``sb_version`` for pass/fail."""
+    old_methods: dict[str, dict[str, Any]] = old.get("methods", {})
+    new_methods: dict[str, dict[str, Any]] = new.get("methods", {})
+
+    old_keys = set(old_methods)
+    new_keys = set(new_methods)
+
+    added = {k: new_methods[k] for k in sorted(new_keys - old_keys)}
+    removed = {k: old_methods[k] for k in sorted(old_keys - new_keys)}
+    changed: dict[str, dict[str, Any]] = {}
+
+    for key in sorted(old_keys & new_keys):
+        old_entry = old_methods[key]
+        new_entry = new_methods[key]
+        field_changes: dict[str, dict[str, Any]] = {}
+        for field in ("defined_in", "present", "reach"):
+            if old_entry.get(field) != new_entry.get(field):
+                field_changes[field] = {
+                    "new": new_entry.get(field),
+                    "old": old_entry.get(field),
+                }
+        param_diff = _diff_parameters(
+            old_entry.get("parameters", []),
+            new_entry.get("parameters", []),
+        )
+        has_param_changes = any(param_diff.values())
+        if field_changes or has_param_changes:
+            changed[key] = {
+                "fields": field_changes,
+                "parameters": param_diff,
+            }
+
+    version_change: dict[str, str | None] | None = None
+    if old.get("sb_version") != new.get("sb_version"):
+        version_change = {
+            "new": new.get("sb_version"),
+            "old": old.get("sb_version"),
+        }
+
+    return {
+        "added": added,
+        "changed": changed,
+        "removed": removed,
+        "version_change": version_change,
+    }
+
+
+def _format_param(param: dict[str, Any]) -> str:
+    name = param.get("name")
+    kind = param.get("kind")
+    default = param.get("default")
+    if default is None:
+        return f"{name} ({kind})"
+    return f"{name}={default} ({kind})"
+
+
+def format_snapshot_diff(diff: dict[str, Any]) -> str:
+    """Render a ``diff_api_snapshots()`` result as human-readable text."""
+    lines: list[str] = []
+    version_change = diff.get("version_change")
+    if version_change is not None:
+        lines.append(
+            f"SeleniumBase version changed: {version_change['old']} -> "
+            f"{version_change['new']} (informational only)"
+        )
+
+    for key in sorted(diff.get("added", {})):
+        lines.append(f"+ added method: {key}")
+
+    for key in sorted(diff.get("removed", {})):
+        lines.append(f"- removed method: {key}")
+
+    for key in sorted(diff.get("changed", {})):
+        entry = diff["changed"][key]
+        lines.append(f"~ changed method: {key}")
+        for field, change in sorted(entry.get("fields", {}).items()):
+            lines.append(f"    field {field}: {change['old']!r} -> {change['new']!r}")
+        params = entry.get("parameters", {})
+        for param in params.get("added", []):
+            lines.append(f"    parameter added: {_format_param(param)}")
+        for param in params.get("removed", []):
+            lines.append(f"    parameter removed: {_format_param(param)}")
+        for item in params.get("renamed", []):
+            lines.append(
+                f"    parameter renamed (pos {item['position']}): "
+                f"{item['old']} -> {item['new']}"
+            )
+        for item in params.get("kind_changed", []):
+            lines.append(
+                f"    parameter kind changed: {item['name']} "
+                f"({item['old']} -> {item['new']})"
+            )
+        for item in params.get("default_changed", []):
+            lines.append(
+                f"    parameter default changed: {item['name']} "
+                f"({item['old']!r} -> {item['new']!r})"
+            )
+
+    if not lines:
+        return "No API snapshot differences."
+    return "\n".join(lines)
