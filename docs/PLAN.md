@@ -260,7 +260,7 @@ Settings has NO policy fields. Record in the ledger why `enabled_plugins` only c
 - The layering AST test passes. `.importlinter` and every `AGENTS.md` are unchanged.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 3: Policy, budget, redaction
+### - [x] Faz 3: Policy, budget, redaction
 
 **Goal:** Implement the default-deny `PolicyEngine`, the injected-clock `BudgetTracker`, and the pure redaction helpers. Each policy invariant in `core/AGENTS.md` gets its own unit test, including a test proving that no setting, flag or environment variable loosens the default.
 

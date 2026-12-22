@@ -352,3 +352,21 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 11:36] | Konu: Faz 3 - Policy, budget, redaction
+- **Görev / Amaç**: Implement the default-deny `PolicyEngine`, the injected-clock `BudgetTracker`, and the pure redaction helpers. Each policy invariant in `core/AGENTS.md` gets its own unit test, including a test proving that no setting, flag or environment variable loosens the default.
+- **Yapılan Değişiklikler**:
+  - Phase 3 (Policy, budget, redaction) meets every task and acceptance criterion. `PolicyEngine` denies by default. Its `__init__` takes only `(self, policy)`. It makes defensive `frozenset`/`MappingProxyType` copies, runs checks in the order domain → plugin → external_ai, and puts only the domain or plugin name in reasons, never a URL. Each policy invariant in core/AGENTS.md has a named passing test, including the env-var/settings non-loosening test, which also checks the `__init__` signature and that `Settings` has no policy-related fields. `BudgetTracker` gets time only from the injected clock: no `time` import, no `time.sleep`. It raises `SV_BUDGET_VISION` before the counter goes up, and `remaining_seconds` and `elapsed` are clamped so they never go negative. The redaction helpers are pure and use only stdlib (hashlib, unicodedata, urllib.parse). Every SV_ code used is registered in `core/exceptions.py`. The ledger Design Choices (Phase 1) section has all six required entries. `verify.py` exits 0: ruff, mypy strict, lint-imports (6 contracts kept) and 117 tests all pass. No new dependencies, no real-site access and no secrets handling were found.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `src/stealth_verify/core/budget.py`
+  - `src/stealth_verify/core/policy.py`
+  - `src/stealth_verify/core/redaction.py`
+  - `tests/unit/core/test_budget.py`
+  - `tests/unit/core/test_policy.py`
+  - `tests/unit/core/test_redaction.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `PolicyViolationError` and `BudgetExceededError` take `(message, *, code=...)` and reject codes not registered to their class.; `Settings` must never gain a field containing 'policy', 'allow', 'domain', 'debug', 'bypass', 'mode_switch', 'external_ai' or 'answer_format'. `test_no_setting_or_env_var_loosens_default` checks for these keywords.; `strip_query` can raise `ValueError` on an invalid port in a URL.; Outer layers still cannot import `stealth_verify.core` (the exceptions boundary is still an open user decision).
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
