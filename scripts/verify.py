@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -22,6 +23,10 @@ CHECKS: list[tuple[str, list[str]]] = [
     ("mypy src", [sys.executable, "-m", "mypy", "src"]),
     ("lint-imports", ["lint-imports"]),
     ("pytest", [sys.executable, "-m", "pytest"]),
+    (
+        "doctor --json",
+        [sys.executable, "-m", "stealth_verify", "doctor", "--json"],
+    ),
 ]
 
 
@@ -55,6 +60,41 @@ def main() -> int:
         resolved_cmd = _resolve_command(name, cmd)
         if resolved_cmd is None:
             return 1
+        if name == "doctor --json":
+            result = subprocess.run(
+                resolved_cmd,
+                cwd=ROOT,
+                env=env,
+                shell=False,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode != 0:
+                if result.stderr:
+                    print(result.stderr, file=sys.stderr, end="", flush=True)
+                print(
+                    f"FAILED: {name} (exit {result.returncode})",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return result.returncode
+            try:
+                payload = json.loads(result.stdout)
+            except json.JSONDecodeError as exc:
+                print(
+                    f"FAILED: {name} (invalid JSON: {exc})",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return 1
+            if not isinstance(payload, dict):
+                print(
+                    f"FAILED: {name} (expected JSON object)",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                return 1
+            continue
         result = subprocess.run(resolved_cmd, cwd=ROOT, env=env, shell=False)
         if result.returncode != 0:
             print(

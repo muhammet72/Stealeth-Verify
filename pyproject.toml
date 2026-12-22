@@ -65,6 +65,10 @@ exclude = ['^\.reference/']
 module = ["stealth_verify.contracts.*", "stealth_verify.core.*"]
 strict = true
 
+[[tool.mypy.overrides]]
+module = ["seleniumbase.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = [".reference", ".venv", "node_modules", ".git", "build", "dist", "*.egg-info"]

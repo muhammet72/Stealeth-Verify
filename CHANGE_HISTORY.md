@@ -190,3 +190,64 @@ The verify run exited 0: 6 contracts kept, 12 tests passed. `CHANGE_HISTORY.md` 
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22] | Konu: Faz 4 — doctor prototype
+- **Görev / Amaç**: Tarayıcı başlatmadan kurulu SeleniumBase paketini statik olarak inceleyen `python -m stealth_verify doctor` / `doctor --json` komutunu, yetenek strateji tablosunu, sapma (drift) raporunu, testlerini, `verify.py` kontrolünü ve onaylı CI artifact yükleme adımını eklemek.
+- **Okunan Upstream Referans Dosyaları (`.reference/seleniumbase/`, `v4.60.4`)**:
+  - `.reference/seleniumbase/seleniumbase/__init__.py` (`L1-L55`)
+  - `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` (`CDPMethods` L23, `activate_cdp_mode` L192, `click` L939, `press_keys` L1350, `type` L1361, `evaluate` L1463, `get_title` L1714, `get_current_url` L1729, `get_html` L1739, `get_page_source` L1744, `get_element_html` L2004, `gui_click_element` L2432, `solve_captcha` L2742, `save_screenshot` L3895, `Chrome(CDPMethods)` L4052)
+  - `.reference/seleniumbase/seleniumbase/core/browser_launcher.py` (`extend_driver` L152, `DM = sb_driver.DriverMethods(driver)` L164, `driver.get_page_source = DM.get_page_source` L301, `uc_open_with_cdp_mode` L661, `cdp = types.SimpleNamespace()` L783, `CDPM = sb_cdp.CDPMethods(...)` L784, kopyalamalar L830–L997 (`click` L830, `press_keys` L844, `type` L845, `evaluate` L851, `solve_captcha` L873, `gui_click_element` L879, `get_element_html` L905, `get_html` L911, `get_page_source` L912, `get_title` L921, `get_current_url` L923, `save_screenshot` L997), `driver.cdp` L1018, `driver.solve_captcha` L1019, `uc_gui_click_captcha` L1770, `uc_gui_handle_captcha` L2008, lambda atamaları L6027/L6042)
+  - `.reference/seleniumbase/seleniumbase/fixtures/base_case.py` (`BaseCase` L110, `click` L420, `type` L1113, `press_keys` L1151, `get_current_url` L1339, `get_html` L1359, `get_page_source` L1362, `get_title` L1381, `execute_script` L3547, `get_new_driver` L4118, `self.uc_gui_click_captcha` L4587, `self.uc_gui_handle_captcha` L4593, `save_screenshot` L4624, `activate_cdp_mode` L5148, `self.cdp = self.driver.cdp` L5172, `self.solve_captcha = self.cdp.solve_captcha` L5174)
+  - `.reference/seleniumbase/seleniumbase/core/sb_driver.py` (`DriverMethods` L12, `get_page_source` L204)
+  - `.reference/seleniumbase/help_docs/cdp_mode_methods.md` (`L1-L120`), `help_docs/method_summary.md` (`L1-L120`), `help_docs/uc_mode.md` (`L1-L120`), `examples/cdp_mode/ReadMe.md` (`L1-L120`)
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py` oluşturuldu: veri tabanlı `STRATEGY_TABLE` (14 metot + 12 `dom.read` adayı), `EXPECTED_TABLE` (`adapters/seleniumbase/AGENTS.md` tablosunu yansıtır), `CDP_NAMESPACE_NOTE`, `_ASSIGNMENT_CHECKS` (`inspect.getsource` ile `BaseCase.get_new_driver`, `BaseCase.activate_cdp_mode` ve `browser_launcher.extend_driver` doğrulaması) ve tembel `seleniumbase` importu kullanan `static_report()`.
+  - `src/stealth_verify/adapters/seleniumbase/__init__.py` içinden `EXPECTED_TABLE`, `STRATEGY_TABLE`, `static_report` dışa aktarıldı.
+  - `src/stealth_verify/__main__.py` oluşturuldu: `argparse` tabanlı `doctor [--json]`, `sys.stdout.write` (`print` yok), deterministik `json.dumps(sort_keys=True, indent=2)`, kuruluysa exit `0`, eksikse exit `2`.
+  - `pyproject.toml` içine yalnızca `seleniumbase.*` için hedefli `[[tool.mypy.overrides]]` (`ignore_missing_imports = true`) eklendi.
+  - `tests/unit/adapters/__init__.py`, `tests/unit/adapters/test_doctor_report.py` (kurulu paket, `gui_click_element` eksik sahte sahip/drift ve eksik `seleniumbase` testleri) ve `tests/unit/test_main_cli.py` (`doctor --json`, `doctor`, exit code `2`) eklendi.
+  - `scripts/verify.py` sonuna `doctor --json` JSON doğrulama kontrolü eklendi (mevcut 7 kontrol korundu).
+  - `.github/workflows/ci.yml` içine kullanıcı onaylı `Generate doctor report` ve `Upload doctor report` (`actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2`, `git ls-remote --tags` ile doğrulandı, izin değişikliği yok) adımları eklendi.
+  - Tespit edilen drift (`AGENTS.md` talimat gereği düzenlenmedi): `CDPMethods.activate_cdp_mode` `browser_launcher.uc_open_with_cdp_mode` içinde `driver.cdp` (`SimpleNamespace`) nesnesine kopyalanmıyor; yalnızca `CDPMethods` / `sb_cdp.Chrome` üzerinde `class_method` olarak bulunuyor (`AGENTS.md:20` ise `sb.cdp.*` altında listeliyor).
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `src/stealth_verify/adapters/seleniumbase/__init__.py`
+  - `src/stealth_verify/__main__.py`
+  - `pyproject.toml`
+  - `tests/unit/adapters/__init__.py`
+  - `tests/unit/adapters/test_doctor_report.py`
+  - `tests/unit/test_main_cli.py`
+  - `scripts/verify.py`
+  - `.github/workflows/ci.yml`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `AGENTS.md`, `docs/architecture.md` ve `tests/compatibility/sb_api_snapshot.json` değiştirilmedi; `.reference/seleniumbase/` yalnızca okundu.
+  - Tüm `seleniumbase` importları `src/stealth_verify/adapters/seleniumbase/` içinde kaldı (`lint-imports` 6/6 kept).
+  - `actionlint` yerelde kurulu olmadığı için CI YAML doğrulaması `yaml.safe_load` + SHA-40 kontrolü ile yapıldı.
+- **Doğrulama / Test**:
+  - `git ls-remote --tags https://github.com/actions/upload-artifact.git v7.0.2` -> PASS (`cf430e030ddbb5b0abf93d22962f4752f3646cd9`)
+  - `uv run python scripts/verify.py` -> PASS (8/8 check green, `mypy src` clean, 6/6 import contracts kept, 18 passed, `doctor --json` valid JSON)
+  - Determinizm ve sınır kontrolü (`doctor --json` iki çalıştırma byte-for-byte eşit, 20292 bayt; `src/` altında adaptör dışı `seleniumbase` importu yok) -> PASS
+  - `doctor` çıktısı -> `4.60.4`, 14 metot + 12 `dom.read` adayı present, tüm `assignment_confirmed=True`, 1 drift (`CDPMethods.activate_cdp_mode`: expected `via_sb_cdp_namespace`, actual `class_method`)
+
+### 🕒 [2026-12-22 10:58] | Konu: Faz 4 - doctor prototype
+- **Görev / Amaç**: Implement `python -m stealth_verify doctor` and `doctor --json`. The command statically introspects the installed seleniumbase without launching a browser and reports the version, each capability candidate method with its defining module, signature and how it reaches `sb`, the dom.read candidates, and any drift from the AGENTS.md 'Read upstream first' table.
+- **Yapılan Değişiklikler**:
+  - Phase 4 (doctor prototype) meets the acceptance criteria, and the verify command exited 0. `capabilities.py` keeps the strategy table as data, in frozen dataclass rows with a `Literal` reach type. It imports seleniumbase lazily and never starts a browser or driver. It never branches on `__version__`, never touches private `_` names and never calls `print`. All seleniumbase imports stay inside the adapter, and lint-imports kept all 6 contracts. `__main__.py` only calls `static_report()`. It writes output with `sys.stdout.write`, uses sorted-key JSON and returns exit 0 when seleniumbase is installed or 2 when it is missing. Every row in the report has `present`, `defined_in`, `signature`, `parameters` and `reach`. Rows that reach `sb` through `sb.cdp` carry the namespace note. Rows that depend on a runtime assignment have `assignment_confirmed=true`, checked with `inspect.getsource`. The fake-owner test shows a missing `gui_click_element` gives `present=false` plus a drift entry, with no exception. The `verify.py` check was appended and no existing check was removed. The `ci.yml` step pins upload-artifact to a full SHA and does not change permissions. The one drift the report shows is real. I checked it upstream: `browser_launcher.uc_open_with_cdp_mode` (lines 830–997) never copies `activate_cdp_mode` onto the `cdp` SimpleNamespace, so `AGENTS.md:20` is wrong about how it reaches `sb`. The report surfaces this and `AGENTS.md` was left unedited, which is the correct handling. `CHANGE_HISTORY.md` cites the upstream files and line numbers.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `.github/workflows/ci.yml`
+  - `CHANGE_HISTORY.md`
+  - `pyproject.toml`
+  - `scripts/verify.py`
+  - `src/stealth_verify/adapters/seleniumbase/__init__.py`
+  - `src/stealth_verify/__main__.py`
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `tests/unit/adapters/`
+  - `tests/unit/test_main_cli.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Real drift exists: CDPMethods.activate_cdp_mode is NOT copied onto the sb.cdp SimpleNamespace (browser_launcher.py:830-997). Its actual reach is class_method, but AGENTS.md:20 lists it under sb.cdp.*. The doctor report shows 1 drift entry by design. Fixing AGENTS.md needs user approval.; In UC mode, the driver's activate_cdp_mode is a lambda wrapping uc_activate_cdp_mode (browser_launcher.py about 5996-6001).; A cold import of seleniumbase on Windows/OneDrive can take 20-27s.; actionlint is not installed locally, so the first GitHub Actions run is the real syntax check for ci.yml.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

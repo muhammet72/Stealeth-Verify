@@ -276,7 +276,7 @@ PRECONDITION. The ledger says uv is not on PATH. If `uv --version` fails, the Wr
 - No canary, release, live-eval or Renovate files exist, and no secrets are referenced.
 - `uv run python scripts/verify.py` still exits 0 locally. No check was removed from it.
 
-### - [ ] Faz 4: doctor prototype
+### - [x] Faz 4: doctor prototype
 
 **Goal:** Implement `python -m stealth_verify doctor` and `doctor --json`. The command statically introspects the installed seleniumbase without launching a browser and reports the version, each capability candidate method with its defining module, signature and how it reaches `sb`, the dom.read candidates, and any drift from the AGENTS.md 'Read upstream first' table.
 
