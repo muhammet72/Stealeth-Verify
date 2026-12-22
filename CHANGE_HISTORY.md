@@ -334,3 +334,21 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 11:33] | Konu: Faz 2 - Exceptions and config
+- **Görev / Amaç**: Add the `core/exceptions.py` hierarchy with stable `SV_` codes and a code table that maps each code to a `Status`. Add a `Settings` class (pydantic-settings, `SV_` env prefix) whose Gemini API key is a `SecretStr` that never leaks through repr, str or dumps. Add a static layering test that keeps core free of pydantic and config imports.
+- **Yapılan Değişiklikler**:
+  - Phase 2 (Exceptions and config) meets every task and acceptance criterion; no blockers. `core/exceptions.py` imports only stdlib and `stealth_verify.contracts`. It defines the base class, the 5 subclasses with the required default codes, a frozen `ErrorCodeInfo`, all 18 `SV_` codes in a `MappingProxyType` with the required Status groups, `status_for`, a code table in the module docstring, and category validation through `isinstance(self, info.exception)`. `config.Settings` uses pydantic-settings with `env_prefix='SV_'` and `frozen=True`. It sets no `env_file` or `secrets_dir`, keeps the key as a `SecretStr`, has no model names and no policy fields. `pydantic-settings` was already in `pyproject.toml`, so there is no new dependency. Tests cover the exact code set, code format, uniqueness, the Status mapping, ValueError for unknown and wrong-category codes, secret hiding across repr, str and all three dump forms (with dummy values only), the frozen model, `.env` not being read, and JSON parsing of `enabled_plugins`. The AST layering test scans core and contracts with the required forbidden lists. `.importlinter` and the AGENTS.md files are unchanged. The CHANGELOG Public API and ledger Design Choices (Phase 1) entries are present. `verify.py` exited 0 with 93 tests passing on Python 3.10.22.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `src/stealth_verify/config.py`
+  - `src/stealth_verify/core/exceptions.py`
+  - `tests/unit/core/`
+  - `tests/unit/test_config.py`
+  - `tests/unit/test_layering.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `tests/unit/test_layering.py` scans every `.py` file under core and contracts with an AST walk, so imports inside `TYPE_CHECKING` blocks count too. Core must never import pydantic, even only for types.; Outer layers (adapters, providers, plugins) cannot import `stealth_verify.core` under `.importlinter`, so they cannot yet raise `SV_` errors such as `TerminalError(SV_SESSION_BUSY)` from the adapter or `RetryableError(SV_VISION_LOW_CONFIDENCE)` from a provider. This is an open user decision, recorded in the ledger, and must be settled before roadmap Phases 2–3.; The config tests remove every `SV_*` env var through an autouse fixture. New config tests must use the same pattern and only dummy secrets.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

@@ -208,7 +208,7 @@ A field validator on `allowed_domains`:
 - `tests/compatibility/sb_api_snapshot.json`, `.importlinter`, `docs/architecture.md`, `.github/`, `scripts/verify.py` and every `AGENTS.md` are untouched.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 2: Exceptions and config
+### - [x] Faz 2: Exceptions and config
 
 **Goal:** Add the `core/exceptions.py` hierarchy with stable `SV_` codes and a code table that maps each code to a `Status`. Add a `Settings` class (pydantic-settings, `SV_` env prefix) whose Gemini API key is a `SecretStr` that never leaks through repr, str or dumps. Add a static layering test that keeps core free of pydantic and config imports.
 
