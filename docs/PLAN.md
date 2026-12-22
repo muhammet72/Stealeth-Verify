@@ -164,7 +164,7 @@ Warnings only (never blockers): naming, docstring wording, small refactors, a Se
 - No `tomllib` import, no `print`, no `tests/__init__.py` created; ruff and ruff format are clean.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 2: Nightly canary workflow (.github/workflows/canary.yml) & tests/canary/
+### - [x] Faz 2: Nightly canary workflow (.github/workflows/canary.yml) & tests/canary/
 
 **Goal:** Add a nightly canary that runs the compat, E2E and Turnstile-test-sitekey suites against locked, latest-PyPI and GitHub-master SeleniumBase without changing the committed uv.lock. On failure it only opens or comments on a GitHub issue that carries the doctor output and capability diff.
 

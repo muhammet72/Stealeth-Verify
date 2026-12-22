@@ -1,0 +1,183 @@
+name: Nightly Canary
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - locked
+          - latest-pypi
+          - sb-master
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install Python 3.10
+        run: uv python install 3.10
+
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.10
+
+      - name: Upgrade SeleniumBase from PyPI (venv only)
+        if: matrix.target == 'latest-pypi'
+        run: uv pip install --upgrade seleniumbase
+
+      - name: Upgrade SeleniumBase from GitHub master (venv only)
+        if: matrix.target == 'sb-master'
+        run: uv pip install --upgrade "seleniumbase @ git+https://github.com/seleniumbase/SeleniumBase.git@master"
+
+      - name: Guard uv.lock and pyproject.toml are unchanged
+        run: git diff --exit-code -- uv.lock pyproject.toml
+
+      - name: Pre-fetch SeleniumBase drivers
+        run: |
+          uv run --no-sync sbase get chromedriver
+          uv run --no-sync sbase get uc_driver
+
+      - name: Generate doctor report
+        run: uv run --no-sync python -m stealth_verify doctor --json > doctor.json
+
+      - name: Generate capability diff
+        run: uv run --no-sync python scripts/capability_diff.py --output-json capability-diff.json --output-md capability-diff.md
+
+      - name: Run compat, E2E, and canary tests
+        run: uv run --no-sync pytest tests/compatibility tests/e2e tests/canary -m "compat or e2e or canary"
+
+      - name: Upload canary diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-${{ matrix.target }}
+          path: |
+            doctor.json
+            capability-diff.json
+            capability-diff.md
+
+  report-failure:
+    needs: canary
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Download canary artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: canary-*
+          path: canary-artifacts
+
+      - name: Open or comment on canary failure issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+
+            const title = 'Canary failure: SeleniumBase compatibility';
+            const label = 'canary';
+            const maxChars = 60000;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+
+            const readIfExists = (filePath) => {
+              try {
+                return fs.readFileSync(filePath, 'utf8');
+              } catch {
+                return null;
+              }
+            };
+
+            const sections = [`Nightly canary run failed: ${runUrl}`];
+            const artifactsDir = 'canary-artifacts';
+            if (fs.existsSync(artifactsDir)) {
+              const entries = fs.readdirSync(artifactsDir, { withFileTypes: true })
+                .filter((entry) => entry.isDirectory() && entry.name.startsWith('canary-'))
+                .map((entry) => entry.name)
+                .sort();
+
+              for (const dirName of entries) {
+                const targetDir = path.join(artifactsDir, dirName);
+                const doctorRaw = readIfExists(path.join(targetDir, 'doctor.json'));
+                const diffMd = readIfExists(path.join(targetDir, 'capability-diff.md'));
+
+                let sbVersion = 'unknown';
+                let driftCount = 'unknown';
+                if (doctorRaw !== null) {
+                  try {
+                    const doctor = JSON.parse(doctorRaw);
+                    sbVersion = doctor.sb_version ?? 'unknown';
+                    driftCount = Array.isArray(doctor.drift) ? doctor.drift.length : 'unknown';
+                  } catch {
+                    sbVersion = 'invalid-json';
+                  }
+                }
+
+                const lines = [
+                  `## ${dirName}`,
+                  `- SeleniumBase version: \`${sbVersion}\``,
+                  `- Drift entries: \`${driftCount}\``,
+                  '',
+                  '### Capability diff',
+                  '```',
+                  (diffMd ?? '(missing capability-diff.md)').trim(),
+                  '```',
+                ];
+                sections.push(lines.join('\n'));
+              }
+            }
+
+            let body = sections.join('\n\n');
+            if (body.length > maxChars) {
+              body = body.slice(0, maxChars) + '\n\n...(truncated)';
+            }
+
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: label,
+              per_page: 100,
+            });
+            const match = existing.data.find(
+              (item) => !item.pull_request && item.title === title,
+            );
+
+            if (match) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: match.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: [label],
+              });
+            }

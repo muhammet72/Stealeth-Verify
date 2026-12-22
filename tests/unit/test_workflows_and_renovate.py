@@ -44,7 +44,9 @@ CI_FORBIDDEN_TOKENS = (
 )
 
 # Per (workflow_filename, job_name) allowlist beyond default contents: read.
-JOB_PERMISSION_ALLOWLIST: dict[tuple[str, str], dict[str, str]] = {}
+JOB_PERMISSION_ALLOWLIST: dict[tuple[str, str], dict[str, str]] = {
+    ("canary.yml", "report-failure"): {"issues": "write"},
+}
 
 
 def _load_renovate() -> dict[str, Any]:
@@ -281,3 +283,56 @@ def test_pyproject_addopts_excludes_canary_and_live() -> None:
     assert match is not None, "addopts entry not found in pyproject.toml"
     addopts = match.group(1) if match.group(1) is not None else match.group(2)
     assert '-m "not canary and not live"' in addopts
+
+
+def test_canary_workflow_policy() -> None:
+    raw, doc = _load_workflow(WORKFLOWS_DIR / "canary.yml")
+
+    triggers = _triggers(doc)
+    assert isinstance(triggers, dict)
+    assert set(triggers.keys()) == {"schedule", "workflow_dispatch"}
+
+    assert "secrets." not in raw, "canary.yml must not reference secrets"
+
+    canary_job = doc["jobs"]["canary"]
+    assert canary_job["timeout-minutes"] == 30
+    assert canary_job["strategy"]["fail-fast"] is False
+    assert canary_job["strategy"]["matrix"]["target"] == [
+        "locked",
+        "latest-pypi",
+        "sb-master",
+    ]
+
+    run_commands = [
+        step["run"]
+        for step in canary_job.get("steps", [])
+        if isinstance(step, dict) and isinstance(step.get("run"), str)
+    ]
+    assert any(
+        "git diff --exit-code -- uv.lock pyproject.toml" in cmd for cmd in run_commands
+    ), "canary.yml must guard uv.lock and pyproject.toml against mutation"
+    assert any("pytest" in cmd and "tests/canary" in cmd for cmd in run_commands), (
+        "canary.yml pytest step must include tests/canary"
+    )
+
+    report_job = doc["jobs"]["report-failure"]
+    assert report_job.get("if") == "failure()"
+    assert report_job.get("permissions") == {
+        "contents": "read",
+        "issues": "write",
+    }
+
+    script_steps = [
+        step
+        for step in report_job.get("steps", [])
+        if isinstance(step, dict)
+        and isinstance(step.get("uses"), str)
+        and step["uses"].startswith("actions/github-script@")
+    ]
+    assert len(script_steps) == 1
+    script_text = script_steps[0]["with"]["script"]
+    assert "issues.create" in script_text
+    for forbidden in ("pulls.", "merge", "createPullRequest"):
+        assert forbidden not in script_text, (
+            f"canary report-failure script must not contain {forbidden!r}"
+        )

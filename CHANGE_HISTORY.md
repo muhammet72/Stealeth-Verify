@@ -968,3 +968,20 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 17:43] | Konu: Faz 2 - Nightly canary workflow (.github/workflows/canary.yml) & tests/canary/
+- **Görev / Amaç**: Add a nightly canary that runs the compat, E2E and Turnstile-test-sitekey suites against locked, latest-PyPI and GitHub-master SeleniumBase without changing the committed uv.lock. On failure it only opens or comments on a GitHub issue that carries the doctor output and capability diff.
+- **Yapılan Değişiklikler**:
+  - Step 2 meets every task and acceptance criterion. canary.yml triggers only on schedule and workflow_dispatch. Top-level permissions are contents: read and concurrency group is canary. The canary job uses the locked/latest-pypi/sb-master matrix with fail-fast false and timeout 30. The SeleniumBase upgrade installs into the venv only, the `git diff --exit-code -- uv.lock pyproject.toml` guard runs right after it, and every later command uses `uv run --no-sync`. All actions are pinned to the planned SHAs, the artifact upload runs with `if: always()`, and there is no continue-on-error and no `secrets.` reference. The report-failure job has `if: failure()` and permissions {contents: read, issues: write}; its github-script only lists, comments on or creates issues. scripts/capability_diff.py never writes the snapshot. It exits 0 on diffs and 2 on a missing or bad snapshot. Its unit tests cover the matching, removed, altered and missing cases and check that the committed snapshot's sha256 is unchanged. tests/canary has `pytestmark = canary`, and default addopts deselect it (`--strict-markers -m "not canary and not live"`; the marker is registered). The tests serve inline HTML from a 127.0.0.1:0 ThreadingHTTPServer and allow only the 3 documented sitekeys. They wait with bounded `cdp.wait_for_text(timeout=30)`, never `time.sleep`, and call quit in finally. The conftest socket guard skips canary-marked tests, so the tests can reach Cloudflare in CI. `Capability('captcha.auto')` resolves to `CAPTCHA_AUTO`, and `SeleniumBaseAdapter.run` accepts it. ci.yml is unchanged and has no canary/live references. Doctor `--json` exits 0 when SeleniumBase is installed, so the diff and pytest steps still run on drift. verify.py exits 0 (422 passed, 4 deselected).
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `tests/unit/test_workflows_and_renovate.py`
+  - `.github/workflows/canary.yml`
+  - `scripts/capability_diff.py`
+  - `tests/canary/`
+  - `tests/unit/test_capability_diff.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - The canary page title must not contain an ellipsis: sb_cdp.Chrome.__init__ (sb_cdp.py L4080-L4088) auto-solves otherwise, which would defeat the forced-interaction test.; CDPMethods has no get_value; the canary reads the cf-turnstile-response .value via cdp.evaluate.; The conftest socket guard is bypassed for canary/live markers; never run tests/canary locally.; Doctor exits 0 when SeleniumBase is installed, 2 otherwise; it does not fail on drift.; Default addopts: '--strict-markers -m "not canary and not live"'; collection shows 4 deselected (3 canary + 1 live).
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
