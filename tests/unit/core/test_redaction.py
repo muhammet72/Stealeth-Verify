@@ -6,6 +6,7 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
+from stealth_verify.contracts import masking as contract_masking
 from stealth_verify.core.redaction import (
     MaskRegion,
     clamp_regions,
@@ -82,3 +83,8 @@ def test_sanitize_text_strips_control_and_invisible_chars_and_truncates() -> Non
 
     with pytest.raises(ValueError, match="max_len"):
         sanitize_text("hello", max_len=-1)
+
+
+def test_masking_reexports_are_identical_contract_objects() -> None:
+    assert MaskRegion is contract_masking.MaskRegion
+    assert clamp_regions is contract_masking.clamp_regions

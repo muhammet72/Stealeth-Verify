@@ -97,13 +97,6 @@ STRATEGY_TABLE: tuple[StrategyRow, ...] = (
     StrategyRow("dom.read", "get_page_source", _DRIVER_METHODS, "runtime_assignment"),
 )
 
-# Mirrors the "Read upstream first" table in adapters/seleniumbase/AGENTS.md.
-# Note: AGENTS.md groups CDPMethods.activate_cdp_mode under "As sb.cdp.*",
-# so static_report() surfaces that drift rather than silently masking it.
-_EXPECTED_REACH_OVERRIDES: dict[tuple[str, str], Reach] = {
-    (_CDP_METHODS, "activate_cdp_mode"): "via_sb_cdp_namespace",
-}
-
 
 def _expected_defined_in(owner: str, candidate: str) -> str:
     if owner == _BROWSER_LAUNCHER:
@@ -118,7 +111,7 @@ EXPECTED_TABLE: tuple[ExpectedRow, ...] = tuple(
         candidate=row.candidate,
         owner=row.owner,
         defined_in=_expected_defined_in(row.owner, row.candidate),
-        reach=_EXPECTED_REACH_OVERRIDES.get((row.owner, row.candidate), row.reach),
+        reach=row.reach,
     )
     for row in STRATEGY_TABLE
 )

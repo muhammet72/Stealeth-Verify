@@ -144,3 +144,9 @@ def test_static_report_handles_missing_seleniumbase(
     assert all(row["present"] is False for row in report["methods"])
     assert all(row["present"] is False for row in report["dom_read_candidates"])
     assert len(report["drift"]) == len(capabilities.EXPECTED_TABLE)
+
+
+def test_static_report_has_no_drift_on_installed_package() -> None:
+    report = capabilities.static_report()
+    assert report["installed"] is True
+    assert report["drift"] == []

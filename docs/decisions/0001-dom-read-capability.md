@@ -1,6 +1,6 @@
 # ADR 0001: `dom.read` Capability and Phase 0 Capability Report
 
-- **Status:** Proposed (Phase 0 discovery complete; priority chain pending user approval)
+- **Status:** Accepted (user-approved)
 - **Date:** 2026-12-22
 - **SeleniumBase baseline:** `4.60.4` (`.reference/seleniumbase/` at tag `v4.60.4`)
 
@@ -40,9 +40,9 @@ Notes on upstream behavior:
 - `driver.cdp` is a `types.SimpleNamespace` created at `browser_launcher.py:783` from `CDPM = sb_cdp.CDPMethods(loop, page, driver)` (`browser_launcher.py:784`), attached at `browser_launcher.py:1018`, and copied onto `BaseCase` via `self.cdp = self.driver.cdp` (`base_case.py:5172`).
 - `DriverMethods` (`sb_driver.py:12`) also defines `get_current_url` (`L197`) and `get_title` (`L209`), assigned onto `driver` at `browser_launcher.py:300` and `L302`.
 
-## Proposed `dom.read` Priority Chain (Proposal — Pending User Approval)
+## Approved `dom.read` Priority Chain
 
-> **Status:** Proposal only. No adapter code is wired to this chain in Phase 0 (wiring belongs to Phase 2).
+> **Status:** Accepted (user-approved). Adapter wiring belongs to Phase 2.
 
 For full-page DOM reads (`dom.read`):
 1. **`CDPMethods.get_page_source(include_shadow_dom=True)`** (via `sb.cdp.get_page_source` in `CDP` mode, or `sb.get_page_source` in `PURE_CDP` mode) — returns shadow-DOM-aware HTML when available without extra aliases.

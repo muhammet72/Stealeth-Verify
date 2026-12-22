@@ -408,3 +408,53 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### [2026-12-22] | Konu: Phase 2 Faz 1 - Resolve open Phase 1 items
+- **Görev / Amaç**: Move exceptions and masking geometry to `contracts/`, allow `PIL` in adapters only, accept ADR 0001, fix upstream table drift so `doctor` reports 0 drift, and advance active phase to Phase 2.
+- **Yapılan Değişiklikler**:
+  - Moved exception hierarchy and `SV_` registry into `src/stealth_verify/contracts/errors.py` (imports only stdlib + `stealth_verify.contracts.models.Status`); rewrote `src/stealth_verify/core/exceptions.py` as pure re-export keeping `__all__` and code table docstring.
+  - Moved `MaskRegion` and `clamp_regions` into `src/stealth_verify/contracts/masking.py` (stdlib only); `src/stealth_verify/core/redaction.py` re-exports both.
+  - Removed only `PIL` from `adapters-layer` `forbidden_modules` in `.importlinter`.
+  - Updated `src/stealth_verify/contracts/AGENTS.md` file table and `docs/architecture.md` tree.
+  - Accepted ADR 0001 (`docs/decisions/0001-dom-read-capability.md`) and updated `dom.read` row and "Read upstream first" table in `src/stealth_verify/adapters/seleniumbase/AGENTS.md` citing SeleniumBase `4.60.4` paths in `.reference/seleniumbase/`:
+    - `seleniumbase/core/sb_cdp.py` L192 (`CDPMethods.activate_cdp_mode`), L4052 (`class Chrome(CDPMethods)`)
+    - `seleniumbase/core/browser_launcher.py` L152 (`extend_driver`), L244-L302 (`DriverMethods` assignments), L783-L1018 (`sb.cdp` `SimpleNamespace` without `activate_cdp_mode`), L844 (`press_keys`), L873 (`solve_captcha`), L879 (`gui_click_element`), L997 (`save_screenshot`), L1770 (`uc_gui_click_captcha`), L2008 (`uc_gui_handle_captcha`), L6027/L6042 (lambda attachments)
+    - `seleniumbase/fixtures/base_case.py` L4587/L4593 (copying lambda wrappers), L5172/L5174 (`self.cdp` and `self.solve_captcha`)
+  - Removed `_EXPECTED_REACH_OVERRIDES` from `src/stealth_verify/adapters/seleniumbase/capabilities.py` (leaving `STRATEGY_TABLE` and `tests/compatibility/sb_api_snapshot.json` untouched).
+  - Updated `AGENTS.md` active phase line to `**Active phase: Phase 2 — SeleniumBase adapter.**`.
+  - Added tests: `tests/unit/contracts/test_errors.py`, re-export identity checks in `tests/unit/core/test_exceptions.py` and `tests/unit/core/test_redaction.py`, and `test_static_report_has_no_drift_on_installed_package` in `tests/unit/adapters/test_doctor_report.py`.
+  - Updated `.agents/memory/ledger.md` (`Design Choices (Phase 2)`) and `CHANGELOG.md`.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS (182 passed, 6 import-linter contracts kept, mypy/ruff/sync_agent_config/sync_sb_reference/doctor all green, `drift == []`).
+
+### 🕒 [2026-12-22 12:18] | Konu: Faz 1 - Resolve open Phase 1 items
+- **Görev / Amaç**: Settle the exceptions and mask-region boundary so adapters can raise SV_ errors and use MaskRegion without importing core. Accept ADR 0001. Correct the drifted upstream table so doctor reports 0 drift. Make Phase 2 the active phase.
+- **Yapılan Değişiklikler**:
+  - PASS. Every task and acceptance criterion for Phase 2, step 1 checks out. contracts/errors.py imports only stdlib plus contracts.models.Status, and contracts/masking.py imports only stdlib. core/exceptions.py is now a pure re-export: it keeps the same __all__ and the code-table docstring, and a test checks each object is identical. core/redaction.py re-exports MaskRegion and clamp_regions and keeps strip_query, hash_answer and sanitize_text, with an identity test. .importlinter drops PIL from adapters-layer only; contracts-layer and core-layer still forbid it, and all 6 contracts are kept. ADR 0001 is Accepted. The adapter AGENTS.md dom.read row and the 'Read upstream first' table cite the exact 4.60.4 file paths and line numbers, and there is a new Driver() row. In capabilities.py the _EXPECTED_REACH_OVERRIDES entry is removed and STRATEGY_TABLE rows are unchanged. sb_api_snapshot.json and the contracts snapshot JSON files are unmodified, and the compat test passes. A new test asserts drift == []. The AGENTS.md active-phase line matches exactly. The ledger has a Design Choices (Phase 2) section, CHANGE_HISTORY cites upstream lines, and contracts/AGENTS.md and docs/architecture.md are updated. verify.py exited 0 with 182 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/plan.json`
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `.importlinter`
+  - `AGENTS.md`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+  - `docs/PLAN.md`
+  - `docs/architecture.md`
+  - `docs/decisions/0001-dom-read-capability.md`
+  - `src/stealth_verify/adapters/seleniumbase/AGENTS.md`
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `src/stealth_verify/contracts/AGENTS.md`
+  - `src/stealth_verify/core/exceptions.py`
+  - `src/stealth_verify/core/redaction.py`
+  - `tests/unit/adapters/test_doctor_report.py`
+  - `tests/unit/core/test_exceptions.py`
+  - `tests/unit/core/test_redaction.py`
+  - `src/stealth_verify/contracts/errors.py`
+  - `src/stealth_verify/contracts/masking.py`
+  - `tests/unit/contracts/test_errors.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Adapters must import SV_ errors from stealth_verify.contracts.errors, never from core.exceptions; import-linter forbids the core import.; activate_cdp_mode is NOT on the sb.cdp SimpleNamespace (browser_launcher.py L783-L1018). Use sb.activate_cdp_mode (BaseCase) or the CDPMethods method on sb_cdp.Chrome.; contracts/__init__.py does not export ErrorCodeInfo or MaskRegion. If they are ever added there, they must stay dataclasses so the Pydantic schema snapshot is unaffected.; On Windows, running pytest directly needs PYTHONPATH=src. verify.py handles this.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

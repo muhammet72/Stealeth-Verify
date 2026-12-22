@@ -17,9 +17,11 @@ Before adding or changing any call into SeleniumBase, read the implementation in
 
 | Method | Defined in | Reaches `sb` how |
 | --- | --- | --- |
-| `solve_captcha`, `gui_click_element`, `press_keys`, `save_screenshot`, `activate_cdp_mode` | `seleniumbase/core/sb_cdp.py` (`CDPMethods`; `sb_cdp.Chrome` subclasses it) | As `sb.cdp.*`; `base_case.py` also assigns `self.solve_captcha = self.cdp.solve_captcha` once CDP mode is active |
-| `uc_gui_click_captcha`, `uc_gui_handle_captcha` | `seleniumbase/core/browser_launcher.py` (module functions taking `driver`) | Attached to the driver, then copied onto `sb` in `base_case.py` |
+| `solve_captcha`, `gui_click_element`, `press_keys`, `save_screenshot` | `seleniumbase/core/sb_cdp.py` (`CDPMethods`; `sb_cdp.Chrome` subclasses it at L4052) | `sb.cdp` is a `types.SimpleNamespace` (`browser_launcher.py` L783-L1018) that copies `solve_captcha` (L873), `gui_click_element` (L879), `press_keys` (L844), `save_screenshot` (L997), and others; `base_case.py` L5174 also assigns `self.solve_captcha = self.cdp.solve_captcha` once CDP mode is active |
+| `activate_cdp_mode` (CDP side) | `seleniumbase/core/sb_cdp.py` L192 (`CDPMethods`) | Class method reachable on `sb_cdp.Chrome` (L4052); NOT copied onto the `sb.cdp` `SimpleNamespace` (`browser_launcher.py` L783-L1018) |
+| `uc_gui_click_captcha`, `uc_gui_handle_captcha` | `seleniumbase/core/browser_launcher.py` (L1770, L2008; module functions taking `driver`) | Attached as lambdas on `driver` at `browser_launcher.py` L6027/L6042 and copied onto `sb` at `base_case.py` L4587/L4593 |
 | `activate_cdp_mode`, `press_keys`, `save_screenshot` (WebDriver side) | `seleniumbase/fixtures/base_case.py` | Regular `BaseCase` methods |
+| `Driver()` methods (e.g. `click`, `get_current_url`, `get_page_source`, `get_title`) | `seleniumbase/core/sb_driver.py` (`DriverMethods`) | Assigned onto `driver` inside `extend_driver` (`browser_launcher.py` L152, L244-L302) |
 
 So `probe()` checks the live object with `hasattr`, and the static `doctor` report reads the defining modules. Re-check this table against the reference whenever SeleniumBase moves to a new minor version.
 
@@ -43,7 +45,7 @@ Each capability is a list of methods tried in priority order. The table is kept 
 | `click.physical` | `cdp.gui_click_element` |
 | `click.plain` | `cdp.click`, WebDriver `click` |
 | `screenshot.element` | `cdp.save_screenshot(..., selector=)`, WebDriver element screenshot |
-| `dom.read` | To be finalized from the Phase 0 `doctor` report |
+| `dom.read` | `cdp.get_page_source(include_shadow_dom=True)` (CDP) / `get_page_source(include_shadow_dom=True)` on `sb_cdp.Chrome` (PURE_CDP); then `BaseCase.get_page_source()` (WEBDRIVER/UC); then `DriverMethods.get_page_source()` (`Driver()`). Targeted helpers (separate): `get_element_html`, `get_title`/`get_current_url`, `evaluate`/`execute_script`. |
 
 When you change this table, update `tests/compatibility/sb_api_snapshot.json` and follow the steps in the `add-capability` skill.
 

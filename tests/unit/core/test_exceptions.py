@@ -10,6 +10,8 @@ from types import MappingProxyType
 import pytest
 
 from stealth_verify.contracts import Status
+from stealth_verify.contracts import errors as contract_errors
+from stealth_verify.core import exceptions as core_exceptions
 from stealth_verify.core.exceptions import (
     ERROR_CODES,
     BudgetExceededError,
@@ -50,8 +52,8 @@ def test_error_codes_are_unique_in_source_definition() -> None:
         Path(__file__).resolve().parents[3]
         / "src"
         / "stealth_verify"
-        / "core"
-        / "exceptions.py"
+        / "contracts"
+        / "errors.py"
     )
     tree = ast.parse(src.read_text(encoding="utf-8"))
     keys: list[str] = []
@@ -145,3 +147,9 @@ def test_status_for_covers_every_code_and_rejects_unknown() -> None:
         assert status_for(code) is expected_status
     with pytest.raises(ValueError, match="Unknown error code"):
         status_for("SV_UNKNOWN")
+
+
+def test_core_exceptions_reexports_identical_contract_objects() -> None:
+    assert set(core_exceptions.__all__) == set(contract_errors.__all__)
+    for name in contract_errors.__all__:
+        assert getattr(core_exceptions, name) is getattr(contract_errors, name)

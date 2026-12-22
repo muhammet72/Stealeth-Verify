@@ -10,6 +10,8 @@ This folder is the SDK's stable surface: models, protocols, enums. It must not c
 | `adapter.py` | `BrowserAdapter` protocol, `Capability`, `SessionMode` |
 | `plugin.py` | `BasePlugin`, `Detection`, `SolveContext` |
 | `providers.py` | `VisionProvider`, `AudioProvider` protocols |
+| `errors.py` | `StealthVerifyError`, `RetryableError`, `TerminalError`, `CapabilityMissingError`, `PolicyViolationError`, `BudgetExceededError`, `ErrorCodeInfo`, `ERROR_CODES`, `status_for` (`core/exceptions.py` re-exports these) |
+| `masking.py` | `MaskRegion`, `clamp_regions` (stdlib-only geometry; `core/redaction.py` re-exports these) |
 | `_compat.py` | Python 3.10 compatibility definitions such as `StrEnum` |
 
 ## Import rule

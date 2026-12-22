@@ -43,7 +43,6 @@ forbidden_modules =
     stealth_verify.providers
     stealth_verify.plugins
     google
-    PIL
     httpx
 
 [importlinter:contract:providers-layer]

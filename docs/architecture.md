@@ -170,9 +170,11 @@ stealth-verify/
 │   │   │                          # FieldAnswer, Budget, VerificationResult, DebugArtifact
 │   │   ├── adapter.py             # BrowserAdapter, Capability, SessionMode
 │   │   ├── plugin.py              # BasePlugin, Detection, SolveContext
-│   │   └── providers.py           # VisionProvider, AudioProvider
+│   │   ├── providers.py           # VisionProvider, AudioProvider
+│   │   ├── errors.py              # error hierarchy + stable error codes (re-exported by core/exceptions.py)
+│   │   └── masking.py             # MaskRegion, clamp_regions (re-exported by core/redaction.py)
 │   ├── core/
-│   │   ├── exceptions.py          # error hierarchy + stable error codes
+│   │   ├── exceptions.py          # re-exports contracts/errors.py
 │   │   ├── policy.py              # PolicyEngine (default-deny)
 │   │   ├── audit.py               # JSONL audit record, pluggable sink
 │   │   ├── budget.py              # time / attempt / Vision call counter
