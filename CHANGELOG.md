@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Public API
+## [0.1.0] - 2026-12-22
+
+### Added
 
 - Added `stealth_verify.contracts` stable surface:
   - Python 3.10-compatible `StrEnum` in `_compat.py`.
@@ -34,3 +36,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Declared `[project.entry-points."stealth_verify.plugins"]` for `turnstile` (`TurnstilePlugin`) and `visual_qa` (`VisualQAPlugin`), and exported `TurnstilePlugin`, `VisualQAPlugin`, and `default_plugins()` from `stealth_verify.plugins`.
 - Updated `StealthVerifier(plugins=None, ...)`: `None` registers fresh `default_plugins()` (`('turnstile', 'visual_qa')`) while remaining default-deny under `Policy()`; passing an explicit iterable (including `()`) registers exactly what is provided.
 - Wired lazy `GeminiVisionProvider.from_settings(settings)` auto-construction inside `StealthVerifier.__init__` when `vision_provider is None` and both `Settings.gemini_api_key` and `Settings.vision_model_primary` are set (no client or heavy library is imported at construction).
+- Added initial PyPI release metadata in `pyproject.toml` (`version = "0.1.0"`, `authors`, `keywords`, and `classifiers` including `Typing :: Typed`), with `uv.lock` updated to match and no dependency changes.
+- Added `renovate.json` with daily updates and auto-merge restricted to `seleniumbase` and `google-genai` minor/patch updates when CI passes.
+- Added GitHub Actions update and release pipeline workflows:
+  - `.github/workflows/canary.yml` (nightly SeleniumBase matrix across `locked`, `latest-pypi`, and `sb-master`, with read-only `scripts/capability_diff.py` and issue-only failure reporting, plus `tests/canary/`).
+  - `.github/workflows/live-eval.yml` (weekly protected-environment `live` Vision evaluation with `tests/live/test_vision_eval.py` and accuracy-only report artifacts).
+  - `.github/workflows/release.yml` (tag-triggered `v*` verification, build, and OIDC PyPI Trusted Publishing).
+- Rewrote `README.md` for `v0.1.0` covering installation, all four SeleniumBase session quickstarts, default-deny `Policy()`, `ChallengeHint`, `GeminiVisionProvider` environment variables, `doctor --json`, supported challenges, update pipeline, maintainer setup, and authorized-use boundaries.

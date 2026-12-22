@@ -244,7 +244,7 @@ Warnings only (never blockers): naming, docstring wording, small refactors, a Se
 - No push, no git tag created, nothing committed to main.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 5: Production README.md, CHANGELOG.md (v0.1.0), & final Phase 4 verification
+### - [x] Faz 5: Production README.md, CHANGELOG.md (v0.1.0), & final Phase 4 verification
 
 **Goal:** Publish user-facing v0.1.0 docs that match the real API, cut the 0.1.0 changelog section, record the Phase 4 design choices and open questions in the engineering logs, and leave the full verification green.
 

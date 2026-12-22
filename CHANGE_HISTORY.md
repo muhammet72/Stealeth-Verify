@@ -1020,3 +1020,40 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### 🕒 [2026-12-22] | Konu: Phase 4 (Faz 5) — Production README.md, CHANGELOG.md (v0.1.0), & final Phase 4 verification
+- **Görev / Amaç**: Gerçek kaynak API'siyle birebir uyumlu `v0.1.0` kullanıcı dokümantasyonunu (`README.md`), `CHANGELOG.md` `0.1.0` sürüm bölümünü ve `tests/unit/test_docs.py` testlerini eklemek; Phase 4 tasarım kararlarını, bilinen tuzakları ve açık kullanıcı sorularını mühendislik kayıtlarına işleyerek tüm doğrulamayı yeşil bırakmak.
+- **Yapılan Değişiklikler**:
+  - `README.md` `v0.1.0` (alpha) için yeniden yazıldı: kurulum (`uv add stealth-verify`, `cv`/`audio`/`audio-local` Phase 5 yer tutucuları), dört SeleniumBase oturum türü için ayrı `python` kod blokları (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`), varsayılan red (`Policy()` → `BLOCKED`) ve açık alan adı allowlist örneği, `ExternalAIPolicy` + `ChallengeHint(image_selector=..., input_selectors=..., submit_selector=...)` ile `VisualQAPlugin` örneği, `SV_GEMINI_API_KEY`/`SV_VISION_MODEL_PRIMARY`/`SV_VISION_MODEL_FALLBACK` ortam değişkenleri (anahtar veya sabit model adı yok), `python -m stealth_verify doctor [--json]`, desteklenen challenge tablosu, otomatik güncelleme hattı (`renovate.json`, `canary.yml`, `live-eval.yml`, `release.yml`), tek seferlik maintainer kurulumu, yetkili kullanım/güvenlik sınırları, geliştirme komutları ve SeleniumBase referansı.
+  - `CHANGELOG.md`: üstte boş `## [Unreleased]` korundu, altına `## [0.1.0] - 2026-12-22` eklendi, tüm önceki `Unreleased` maddeleri `### Added` altına taşındı; `0.1.0` paketleme metadatası, `renovate.json`, `canary.yml`/`live-eval.yml`/`release.yml` ve `README.md` maddeleri eklendi (depo URL'si henüz tanımlı olmadığı için compare-link eklenmedi).
+  - `tests/unit/test_docs.py` oluşturuldu: `README.md` zorunlu ifadeler, tüm `` ```python `` bloklarının `ast.parse` doğrulaması, `AIza`/`sk-`/`pypi-` belirteç deseni yasağı, `CHANGELOG.md` başlık sırası/tekilliği ve `importlib.metadata.version("stealth-verify")` eşleşmesi kontrol ediliyor.
+  - `.agents/memory/ledger.md` içine Phase 4 milestone ve `Design Choices (Phase 4)`, `Known Gotchas`, `Open User Questions` ve `Next Actions` kayıtları eklendi.
+  - **Korunan Dosyalar ve Sınırlar**: `tests/compatibility/sb_api_snapshot.json`, `.importlinter`, `.github/workflows/ci.yml`, `src/`, `.reference/` ve bağımlılık listeleri (`pyproject.toml` / `uv.lock`) değiştirilmedi. Hiçbir canlı (`tests/live/`), canary (`tests/canary/`) veya Gemini API çağrısı yapılmadı; hiçbir git push veya tag oluşturulmadı.
+- **Değiştirilen Dosyalar**:
+  - `README.md`
+  - `CHANGELOG.md`
+  - `tests/unit/test_docs.py`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Yalnızca kullanıcı dokümantasyonu, doküman testleri ve mühendislik belleği güncellendi; çalışma zamanı davranışı ve paket bağımlılıkları değişmedi.
+  - `v0.1.0` etiketlemesinden önce kullanıcının maintainer kurulumunu, `LICENSE` dosyasını ve `[project.urls]` alanlarını tamamlaması gerekir.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> **PASS** (`436 passed, 5 deselected`, `ruff`, `mypy`, `lint-imports` 6/6, `sync_agent_config`, `sync_sb_reference`, `doctor --json`; canlı/canary/Gemini çalıştırılmadı)
+
+### 🕒 [2026-12-22 18:08] | Konu: Faz 5 - Production README.md, CHANGELOG.md (v0.1.0), & final Phase 4 verification
+- **Görev / Amaç**: Publish user-facing v0.1.0 docs that match the real API, cut the 0.1.0 changelog section, record the Phase 4 design choices and open questions in the engineering logs, and leave the full verification green.
+- **Yapılan Değişiklikler**:
+  - Phase 5 (step 5 of roadmap Phase 4) passes. I checked the README against the source and every name it uses is real. The package exports `StealthVerifier`, `Policy`, `ExternalAIPolicy`, `ChallengeHint`, `Settings` and `Status` from `src/stealth_verify/__init__.py`. `StealthVerifier.__init__` takes `(settings, policy, *, plugins, vision_provider, ...)` and `verify(session, hint=None)` (`verifier.py:63`, `verifier.py:129`). The fields `Policy.allowed_domains`, `Policy.plugins`, `Policy.external_ai`, `ExternalAIPolicy.enabled`, `ExternalAIPolicy.provider` and `ExternalAIPolicy.send='crop_only'`, and `ChallengeHint.image_selector`, `ChallengeHint.input_selectors` and `ChallengeHint.submit_selector` all exist in `contracts/models.py`. `Settings` uses `env_prefix='SV_'` with `gemini_api_key` as a `SecretStr`, plus `vision_model_primary` and `vision_model_fallback`. The `SV_POLICY_DOMAIN` error code exists, and the doctor exit codes 0 and 2 match `__main__.py`. CHANGELOG has an empty `## [Unreleased]` followed by `## [0.1.0] - 2026-12-22` holding the moved entries under `### Added`, with no compare links. `test_docs.py` covers the required snippets, `ast.parse` on each python block, the token patterns, heading order and uniqueness, and the version match against `importlib.metadata`. The ledger has `Design Choices (Phase 4)`, Known Gotchas, Open User Questions and Next Actions, and CHANGE_HISTORY has the Phase 4 entry with the list of unchanged files. The step touched nothing under `src/`, `.importlinter`, the snapshot, `ci.yml` or the dependency files; the only other change is loop bookkeeping in `state.json`. The `verify.py` run reported exit 0 with 436 tests passed, the `lint-imports` contracts 6/6 kept, and mypy and ruff clean. No hard boundary or import rule is broken.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+  - `README.md`
+  - `tests/unit/test_docs.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Renaming any public name used in the README breaks the docs only if test_docs.py checks it; ast.parse does not validate names, so update the README by hand when the API changes.; Bumping the version in pyproject requires a new CHANGELOG heading, otherwise test_docs fails. The test hardcodes the date 2026-12-22 and the 0.1.0 heading, so it has to be generalized at the next release.; PyYAML parses the `on:` key as True; TurnstilePlugin.verify() needs the widget to vanish, but real Cloudflare widgets persist after passing.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

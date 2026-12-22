@@ -1,40 +1,216 @@
 # stealth-verify
 
-**Status:** Phase 3 (core plugins implemented; pre-alpha).
+**Status:** `v0.1.0` (alpha)
 
-`stealth-verify` is a thin Python (`>=3.10`) SDK that detects verification challenges in an existing SeleniumBase session, solves them only when policy allows, verifies that they cleared, and returns a typed result.
+`stealth-verify` is a thin Python (`>=3.10`) SDK that detects verification challenges in a host-owned SeleniumBase session, solves them only when policy allows, verifies that they cleared, and returns a typed `VerificationResult`.
+
+## Installation
+
+```bash
+uv add stealth-verify
+```
+
+Optional extras (`cv`, `audio`, `audio-local`, and `all`) are declared as empty placeholders reserved for Phase 5.
+
+## Quickstart
+
+Every session is passed directly to `StealthVerifier.verify(session, hint=...)`. The default `Policy()` is **default-deny**: calling `StealthVerifier().verify(session)` returns `VerificationResult` with `status == Status.BLOCKED` (`error_code == "SV_POLICY_DOMAIN"`) for any challenge until you explicitly allowlist your authorized domain and enable the plugin.
+
+```python
+from seleniumbase import SB
+from stealth_verify import Status, StealthVerifier
+
+with SB(uc=True, headless=True) as sb:
+    sb.open("https://portal.your-org.example")
+    # Default-deny Policy(): no domain is allowlisted and no plugin is enabled.
+    result = StealthVerifier().verify(sb)
+    assert result.status in (Status.NOT_DETECTED, Status.BLOCKED)
+```
+
+### `SB()` context manager (explicit allowlist)
+
+```python
+from seleniumbase import SB
+from stealth_verify import Policy, StealthVerifier
+
+policy = Policy(
+    allowed_domains=("portal.your-org.example",),
+    plugins={"turnstile": True},
+)
+verifier = StealthVerifier(policy=policy)
+
+with SB(uc=True, headless=True) as sb:
+    sb.open("https://portal.your-org.example")
+    result = verifier.verify(sb)
+```
+
+### `BaseCase`
+
+```python
+from seleniumbase import BaseCase
+from stealth_verify import Policy, StealthVerifier
+
+
+class PortalVerificationTest(BaseCase):
+    def test_authorized_portal(self) -> None:
+        self.open("https://portal.your-org.example")
+        policy = Policy(
+            allowed_domains=("portal.your-org.example",),
+            plugins={"turnstile": True},
+        )
+        result = StealthVerifier(policy=policy).verify(self)
+        assert result.status is not None
+```
+
+### `Driver()`
+
+```python
+from seleniumbase import Driver
+from stealth_verify import Policy, StealthVerifier
+
+policy = Policy(
+    allowed_domains=("portal.your-org.example",),
+    plugins={"turnstile": True},
+)
+driver = Driver(headless=True)
+try:
+    driver.get("https://portal.your-org.example")
+    result = StealthVerifier(policy=policy).verify(driver)
+finally:
+    driver.quit()
+```
+
+### `sb_cdp.Chrome()`
+
+```python
+from seleniumbase import sb_cdp
+from stealth_verify import Policy, StealthVerifier
+
+policy = Policy(
+    allowed_domains=("portal.your-org.example",),
+    plugins={"turnstile": True},
+)
+cdp = sb_cdp.Chrome("https://portal.your-org.example", headless=True)
+try:
+    result = StealthVerifier(policy=policy).verify(cdp)
+finally:
+    cdp.quit()
+```
+
+### Visual Q&A with `GeminiVisionProvider`
+
+`VisualQAPlugin` is opt-in and requires:
+
+1. `Policy.plugins["visual_qa"] = True` and an allowlisted domain.
+2. `ExternalAIPolicy(enabled=True, provider="gemini")` (only the cropped challenge element and sanitized field context leave the host).
+3. `ChallengeHint` with `image_selector`, `input_selectors`, and `submit_selector` (`PageSnapshot` does not collect image or button elements automatically).
+4. `Settings` environment variables (`.env` files and secrets directories are never loaded automatically; supply them via the process environment or explicit `Settings(...)` kwargs):
+   - `SV_GEMINI_API_KEY`: API key stored as a Pydantic `SecretStr`
+   - `SV_VISION_MODEL_PRIMARY`: primary Vision model identifier (no hard-coded default)
+   - `SV_VISION_MODEL_FALLBACK`: optional fallback model identifier used on retry attempt `>= 2`
+
+```python
+from seleniumbase import SB
+from stealth_verify import (
+    ChallengeHint,
+    ExternalAIPolicy,
+    Policy,
+    Settings,
+    StealthVerifier,
+)
+
+# Reads SV_GEMINI_API_KEY, SV_VISION_MODEL_PRIMARY, and optional SV_VISION_MODEL_FALLBACK
+# from the process environment (never from a .env file).
+settings = Settings()
+policy = Policy(
+    allowed_domains=("portal.your-org.example",),
+    plugins={"visual_qa": True},
+    external_ai=ExternalAIPolicy(enabled=True, provider="gemini"),
+)
+hint = ChallengeHint(
+    image_selector="#captchaImage",
+    input_selectors=("#captchaInput",),
+    submit_selector="#submitBtn",
+)
+verifier = StealthVerifier(settings=settings, policy=policy)
+
+with SB(uc=True, headless=True) as sb:
+    sb.open("https://portal.your-org.example")
+    result = verifier.verify(sb, hint=hint)
+```
+
+`StealthVerifier` constructs `GeminiVisionProvider` lazily only when `vision_provider` is `None` and both `Settings.gemini_api_key` and `Settings.vision_model_primary` are set.
+
+## Diagnostics (`doctor`)
+
+Inspect the installed SeleniumBase version, capability strategy table, and any drift against expected upstream definitions without launching a browser:
+
+```bash
+python -m stealth_verify doctor
+python -m stealth_verify doctor --json
+```
+
+Exits `0` when SeleniumBase is installed (even if drift is reported) and `2` if it is missing.
 
 ## Supported challenges
 
-Both built-in plugins are registered by default on `StealthVerifier()` (and declared under the `stealth_verify.plugins` entry-point group), yet **disabled by default** under the default-deny `Policy()`:
+Built-in plugins are registered by default on `StealthVerifier()` (via `[project.entry-points."stealth_verify.plugins"]`) and **disabled by default** under `Policy()`:
 
 | Challenge | Plugin | Status | Notes |
 | --- | --- | --- | --- |
-| Cloudflare Turnstile | `turnstile` | Implemented | Delegates to SeleniumBase capabilities (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`). Disabled by default (`Policy.plugins["turnstile"] = True` required). |
-| Visual Q&A | `visual_qa` | Implemented (opt-in) | Crops only the target element and sends sanitized field context to Gemini (`GeminiVisionProvider`). Disabled by default; requires `Policy.plugins["visual_qa"] = True`, `Policy.external_ai.enabled = True`, and `ChallengeHint.image_selector` / `ChallengeHint.submit_selector`. |
+| Cloudflare Turnstile | `turnstile` | Implemented | Delegates to SeleniumBase capabilities (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`). Requires `Policy.plugins["turnstile"] = True`. |
+| Visual Q&A | `visual_qa` | Implemented (opt-in) | Crops only the target element and sends sanitized field context to `GeminiVisionProvider`. Requires `Policy.plugins["visual_qa"] = True`, `Policy.external_ai.enabled = True`, and `ChallengeHint(image_selector=..., input_selectors=..., submit_selector=...)`. |
 | Grid / Slider / Audio | — | Deferred (Phase 5) | Pending user decision. |
 
-`GeminiVisionProvider` is constructed lazily only when both `Settings.gemini_api_key` and `Settings.vision_model_primary` are configured (and no explicit `vision_provider` is passed).
+## Automated update pipeline
 
-## Built on SeleniumBase
+- **Renovate (`renovate.json`)**: Runs daily (`before 6am`, `Europe/Istanbul`) over `pep621` (`rangeStrategy: update-lockfile`) and `github-actions` (`pinDigests: true`). Auto-merge via PR (`automergeType: pr`) is enabled **only** for `seleniumbase` and `google-genai` `minor`/`patch` updates when CI passes; majors, all other packages, and actions require manual review.
+- **Nightly canary (`.github/workflows/canary.yml`)**: Runs daily and on `workflow_dispatch` against `locked`, `latest-pypi`, and `sb-master` SeleniumBase. Upgrades happen in the virtualenv only (guarded by `git diff --exit-code -- uv.lock pyproject.toml` and `uv run --no-sync`), running `tests/compatibility`, `tests/e2e`, and `tests/canary`. On failure, `report-failure` only creates or comments on a GitHub issue labeled `canary` with `doctor.json` and `capability-diff.md` (no PRs or merges).
+- **Weekly live Vision eval (`.github/workflows/live-eval.yml`)**: Runs weekly and on `workflow_dispatch` strictly inside the protected `live` GitHub environment. Executes `tests/live/test_vision_eval.py -m live` using an in-memory synthetic generator and uploads an accuracy-only `eval-report.json` artifact containing no answers, images, prompts, or secrets.
+- **Release (`.github/workflows/release.yml`)**: Triggered only on `push` of tags matching `v*`. Runs full verification on Python 3.10, verifies the tag equals `v<package-version>`, builds with `uv build`, and publishes to PyPI using OIDC Trusted Publishing (`permissions: {id-token: write}`, `environment: pypi`) with no stored tokens or passwords.
 
-This package is built on [SeleniumBase](https://github.com/seleniumbase/SeleniumBase), consumed as a PyPI dependency (`seleniumbase>=4.60,<5`). SeleniumBase is not forked, vendored, or copied, and this project does not implement its own stealth, fingerprinting, or humanizer code.
+## Maintainer setup (one-time, user-run)
 
-## Authorized use only
+1. Install the **Renovate** GitHub App on the repository.
+2. Protect `main` with required CI status checks from `.github/workflows/ci.yml`.
+3. Create GitHub Environments named `pypi` and `live`, ideally configured with required reviewers.
+4. Register a **PyPI pending trusted publisher** for `stealth-verify` bound to workflow `release.yml` and environment `pypi`.
+5. Configure repository / environment settings for `live-eval.yml`:
+   - Secret `GEMINI_API_KEY` (scoped to the `live` environment)
+   - Variable `SV_VISION_MODEL_PRIMARY`
+   - Optional variable `SV_EVAL_MIN_ACCURACY` (when unset, live eval is report-only)
 
-`stealth-verify` is intended strictly for **authorized use only** — on systems you own or are explicitly contracted to test.
+## Authorized use & security boundaries
 
-- **Default-deny policy:** `PolicyEngine` denies all solving actions by default. Nothing is solved on a domain unless it is explicitly allowlisted and the plugin is enabled.
-- **External AI opt-in:** Vision analysis is disabled by default; when enabled, only cropped challenge images and sanitized field context are sent.
+`stealth-verify` is strictly for **authorized use only** — on systems you own or are explicitly contracted to test.
+
+- **Default-deny policy:** `PolicyEngine` denies all solving actions by default. No domain is solved without explicit allowlisting and explicit per-plugin opt-in.
+- **No own stealth code:** No fingerprint spoofing, user-agent rotation, proxy rotation, or custom mouse/keyboard humanizer is implemented.
+- **SeleniumBase not forked:** Upstream SeleniumBase is used strictly as a PyPI dependency (`seleniumbase>=4.60,<5`).
+- **Minimal external AI data:** External Vision analysis is disabled by default (`ExternalAIPolicy.enabled = False`, `send = "crop_only"`). When enabled, only the cropped challenge element and sanitized field context are transmitted, and answers are never logged or stored in plain text in audit records.
 
 ## Development
 
 Development uses `uv` and Python `3.10+`:
 
 ```bash
-uv sync
-uv run python scripts/sync_sb_reference.py
-uv run python scripts/verify.py
+uv sync                                   # install, including the dev group
+uv sync --all-extras                      # include [cv] and [audio]
+uv run pytest -m "not e2e and not live"   # fast tests (unit, golden, lazy import)
+uv run pytest -m e2e                      # real SeleniumBase + local fixture pages
+uv run pytest tests/compatibility         # SeleniumBase contract tests
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src
+uv run lint-imports
+uv run python -m stealth_verify doctor    # SB version, mode, capability report
+uv run python scripts/sync_agent_config.py --check
+uv run python scripts/verify.py           # full local verification suite
+uv run python scripts/sync_sb_reference.py          # reference checkout on installed SB version
+uv run python scripts/sync_sb_reference.py --check  # exit 1 if missing, modified, or wrong tag
 ```
 
 See `docs/architecture.md` and `AGENTS.md` for architecture, layer boundaries, and contributor rules.
+
+## Built on SeleniumBase
+
+This package is built on [SeleniumBase](https://github.com/seleniumbase/SeleniumBase), consumed as a PyPI dependency (`seleniumbase>=4.60,<5`). SeleniumBase is not forked, vendored, or copied.
