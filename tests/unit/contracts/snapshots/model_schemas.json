@@ -36,7 +36,8 @@
           "none",
           "unknown",
           "turnstile",
-          "visual_qa"
+          "visual_qa",
+          "grid"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -91,6 +92,15 @@
         "default": null,
         "description": "CSS selector for the form submit control.",
         "title": "Submit Selector"
+      },
+      "tile_selectors": {
+        "default": [],
+        "description": "Ordered CSS selectors for clickable grid challenge tiles (1-based index order).",
+        "items": {
+          "type": "string"
+        },
+        "title": "Tile Selectors",
+        "type": "array"
       }
     },
     "title": "ChallengeHint",
@@ -194,7 +204,8 @@
           "none",
           "unknown",
           "turnstile",
-          "visual_qa"
+          "visual_qa",
+          "grid"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -926,7 +937,8 @@
           "none",
           "unknown",
           "turnstile",
-          "visual_qa"
+          "visual_qa",
+          "grid"
         ],
         "title": "ChallengeType",
         "type": "string"

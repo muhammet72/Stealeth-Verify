@@ -79,6 +79,7 @@ class ChallengeType(StrEnum):
     UNKNOWN = "unknown"
     TURNSTILE = "turnstile"
     VISUAL_QA = "visual_qa"
+    GRID = "grid"
 
 
 class InputField(BaseModel):
@@ -369,6 +370,13 @@ class ChallengeHint(BaseModel):
     submit_selector: str | None = Field(
         default=None,
         description="CSS selector for the form submit control.",
+    )
+    tile_selectors: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Ordered CSS selectors for clickable grid challenge tiles "
+            "(1-based index order)."
+        ),
     )
     challenge_type: ChallengeType | None = Field(
         default=None,

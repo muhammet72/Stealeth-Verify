@@ -13,7 +13,8 @@
     "none",
     "unknown",
     "turnstile",
-    "visual_qa"
+    "visual_qa",
+    "grid"
   ],
   "SessionMode": [
     "webdriver",

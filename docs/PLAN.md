@@ -156,7 +156,7 @@ Each plugin's row in `plugins/AGENTS.md` changes from "Deferred" to "Implemented
 - Importing `stealth_verify.async_verifier` and constructing GeminiVisionProvider loads none of google, PIL or httpx (lazy-import test still green).
 - No 3.11+ syntax; no new dependency.
 
-### - [ ] Faz 2: GridPlugin (core, no extra)
+### - [x] Faz 2: GridPlugin (core, no extra)
 
 **Goal:** Add an additive GRID contract and a policy-gated, Vision-backed GridPlugin. It detects purely, solves through the adapter and vision protocols only, and verifies on a fresh snapshot.
 

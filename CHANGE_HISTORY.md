@@ -1122,3 +1122,22 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 20:14] | Konu: Faz 2 - GridPlugin (core, no extra)
+- **Görev / Amaç**: Add an additive GRID contract and a policy-gated, Vision-backed GridPlugin. It detects purely, solves through the adapter and vision protocols only, and verifies on a fresh snapshot.
+- **Yapılan Değişiklikler**:
+  - Phase 2 (GridPlugin, core, no extra) meets every task and acceptance criterion. ChallengeType.GRID and ChallengeHint.tile_selectors are additive (frozen, extra=forbid), and both snapshots changed only additively. grid.py imports only stdlib, stealth_verify.contracts and the same-layer plugins._text helper; lint-imports is green. detect() is pure, and a hint is authoritative over heuristics. solve() checks vision and the hint first, crops through the adapter, sends a sanitized context with one strict 'tiles' field, rejects empty, out-of-range, non-ASCII or refused answers with RetryableError(SV_VISION_LOW_CONFIDENCE), clicks tiles in order and then the optional submit, has no retry loop and logs nothing. verify() takes a fresh snapshot and fails closed. Tests prove the default Policy() blocks solve(), external-AI-disabled gives BLOCKED, and a missing capability gives UNSUPPORTED/SV_CAP_MISSING. verify.py exits 0 with 506 passed. The task's CHANGE_HISTORY and ledger entries are written by the loop at checkpoint, as was done for Phase 1, so their absence is not a blocker. No rubric violations.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `CHANGELOG.md`
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `tests/unit/contracts/snapshots/enum_values.json`
+  - `tests/unit/contracts/snapshots/model_schemas.json`
+  - `tests/unit/contracts/test_models.py`
+  - `src/stealth_verify/plugins/grid.py`
+  - `tests/unit/plugins/test_grid.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Through the orchestrator, verify() gets the post-solve snapshot in ctx.snapshot, so the plugin cannot compare against pre-solve state; hint-path grid verify is effectively always False unless detect records an iframe_selector.; GridPlugin is not in plugins/__init__.py builtin_plugins().; solve() checks ctx.vision before the hint, so a missing vision provider gives SV_CONFIG_INVALID even when the hint is also invalid.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

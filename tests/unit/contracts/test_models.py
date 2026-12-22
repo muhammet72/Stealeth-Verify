@@ -380,3 +380,30 @@ def test_debug_artifact_sanitizes_url_and_defaults() -> None:
     minimal = DebugArtifact(size_bytes=0, redacted=True)
     assert minimal.url is None
     assert minimal.screenshot_png is None
+
+
+def test_challenge_type_grid_and_hint_tile_selectors() -> None:
+    assert ChallengeType.GRID == "grid"
+    assert ChallengeType.GRID.value == "grid"
+
+    default_hint = ChallengeHint()
+    assert default_hint.tile_selectors == ()
+
+    hint = ChallengeHint(
+        image_selector="#grid",
+        tile_selectors=("#t1", "#t2", "#t3"),
+        submit_selector="#submit",
+        challenge_type=ChallengeType.GRID,
+    )
+    assert hint.tile_selectors == ("#t1", "#t2", "#t3")
+    with pytest.raises(ValidationError):
+        hint.tile_selectors = ()  # type: ignore[misc]
+
+    schema_props = set(ChallengeHint.model_json_schema()["properties"])
+    assert {
+        "challenge_type",
+        "image_selector",
+        "input_selectors",
+        "submit_selector",
+        "tile_selectors",
+    }.issubset(schema_props)
