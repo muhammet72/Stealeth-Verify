@@ -1,0 +1,61 @@
+name: Weekly Live Vision Eval
+
+on:
+  schedule:
+    - cron: "23 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      model:
+        description: "Vision model override (optional)"
+        type: string
+        required: false
+      samples:
+        description: "Number of synthetic eval samples"
+        type: string
+        required: false
+        default: "50"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-eval
+  cancel-in-progress: false
+
+jobs:
+  live-eval:
+    runs-on: ubuntu-latest
+    environment: live
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Run live Vision eval
+        env:
+          SV_LIVE: "1"
+          SV_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SV_VISION_MODEL_PRIMARY: ${{ inputs.model || vars.SV_VISION_MODEL_PRIMARY }}
+          SV_EVAL_SAMPLES: ${{ inputs.samples || '50' }}
+          SV_EVAL_REPORT_PATH: eval-report.json
+          SV_EVAL_MIN_ACCURACY: ${{ vars.SV_EVAL_MIN_ACCURACY }}
+        run: uv run pytest tests/live/test_vision_eval.py -m live
+
+      - name: Upload Vision eval report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vision-eval-report
+          path: eval-report.json

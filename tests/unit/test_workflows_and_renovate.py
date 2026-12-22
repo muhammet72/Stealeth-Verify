@@ -249,12 +249,25 @@ def test_workflow_policy(workflow_path: Path) -> None:
                 "actions/checkout must set persist-credentials: false"
             )
 
-    # (i) GEMINI_API_KEY may be referenced only in live-eval.yml.
+    # (i) GEMINI_API_KEY is allowed only in live-eval.yml inside environment: live.
     if workflow_path.name != "live-eval.yml":
-        assert re.search(r"secrets\.GEMINI_API_KEY\b", raw) is None, (
-            f"{workflow_path.name}: "
-            "secrets.GEMINI_API_KEY is allowed only in live-eval.yml"
+        assert "GEMINI_API_KEY" not in raw, (
+            f"{workflow_path.name}: GEMINI_API_KEY is allowed only in live-eval.yml"
         )
+    else:
+        assert "GEMINI_API_KEY" not in yaml.safe_dump(doc.get("env") or {}), (
+            f"{workflow_path.name}: GEMINI_API_KEY must not be set at workflow scope"
+        )
+        for job_name, job in _iter_jobs(doc):
+            env_value = job.get("environment")
+            env_name = (
+                env_value.get("name") if isinstance(env_value, dict) else env_value
+            )
+            if "GEMINI_API_KEY" in yaml.safe_dump(job):
+                assert env_name == "live", (
+                    f"{workflow_path.name}:{job_name}: "
+                    "GEMINI_API_KEY requires environment: live"
+                )
 
 
 def test_ci_workflow_excludes_canary_and_live_and_uses_verify_script() -> None:
@@ -336,3 +349,72 @@ def test_canary_workflow_policy() -> None:
         assert forbidden not in script_text, (
             f"canary report-failure script must not contain {forbidden!r}"
         )
+
+
+def test_live_eval_workflow_policy() -> None:
+    raw, doc = _load_workflow(WORKFLOWS_DIR / "live-eval.yml")
+
+    triggers = _triggers(doc)
+    assert isinstance(triggers, dict)
+    assert set(triggers.keys()) == {"schedule", "workflow_dispatch"}
+
+    jobs = _iter_jobs(doc)
+    assert jobs, "live-eval.yml must define at least one job"
+    for job_name, job in jobs:
+        env_value = job.get("environment")
+        env_name = env_value.get("name") if isinstance(env_value, dict) else env_value
+        assert env_name == "live", (
+            f"live-eval.yml:{job_name}: environment must be 'live'"
+        )
+        assert "GEMINI_API_KEY" not in yaml.safe_dump(job.get("env") or {}), (
+            f"live-eval.yml:{job_name}: GEMINI_API_KEY must be in step env only"
+        )
+
+    assert "test_record_golden.py" not in raw, (
+        "live-eval.yml must not run tests/live/test_record_golden.py"
+    )
+
+    secret_refs = 0
+    pytest_targets: list[str] = []
+    artifact_paths: list[str] = []
+    sv_live_values: list[Any] = []
+    for step in _iter_steps(doc):
+        step_env = step.get("env") if isinstance(step.get("env"), dict) else {}
+        for key, value in step_env.items():
+            if "GEMINI_API_KEY" in str(value):
+                assert key == "SV_GEMINI_API_KEY", (
+                    f"secrets.GEMINI_API_KEY must map to SV_GEMINI_API_KEY, got {key!r}"
+                )
+                assert SECRET_EXPR_RE.fullmatch(str(value)) and (
+                    "secrets.GEMINI_API_KEY" in str(value)
+                )
+                secret_refs += 1
+        if "SV_LIVE" in step_env:
+            sv_live_values.append(step_env["SV_LIVE"])
+
+        run_script = step.get("run")
+        if isinstance(run_script, str):
+            assert "GEMINI_API_KEY" not in run_script
+            match = re.search(r"\bpytest\s+(\S+)", run_script)
+            if match:
+                pytest_targets.append(match.group(1))
+
+        uses = step.get("uses")
+        if isinstance(uses, str) and uses.startswith("actions/upload-artifact@"):
+            step_with = step.get("with") or {}
+            if isinstance(step_with, dict) and isinstance(step_with.get("path"), str):
+                artifact_paths.append(step_with["path"].strip())
+
+    assert secret_refs == 1, "Expected exactly one SV_GEMINI_API_KEY step env mapping"
+    assert raw.count("secrets.GEMINI_API_KEY") == 1, (
+        "secrets.GEMINI_API_KEY must appear exactly once in live-eval.yml"
+    )
+    assert sv_live_values == ["1"], (
+        f"Expected SV_LIVE == '1' on eval step, got {sv_live_values!r}"
+    )
+    assert pytest_targets == ["tests/live/test_vision_eval.py"], (
+        f"Unexpected pytest targets in live-eval.yml: {pytest_targets!r}"
+    )
+    assert artifact_paths == ["eval-report.json"], (
+        f"Unexpected artifact paths in live-eval.yml: {artifact_paths!r}"
+    )

@@ -191,7 +191,7 @@ Warnings only (never blockers): naming, docstring wording, small refactors, a Se
 - ci.yml is unchanged and still has no canary/live references.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 3: Weekly live Vision eval workflow (.github/workflows/live-eval.yml) & multi-sample eval runner
+### - [x] Faz 3: Weekly live Vision eval workflow (.github/workflows/live-eval.yml) & multi-sample eval runner
 
 **Goal:** Add a deterministic in-memory generator of N seeded VisualQA cases, a live eval test gated on SV_LIVE=1 that writes an accuracy-only JSON report, and a weekly/manual workflow that runs it only inside the protected `live` environment.
 

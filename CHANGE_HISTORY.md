@@ -985,3 +985,20 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 17:53] | Konu: Faz 3 - Weekly live Vision eval workflow (.github/workflows/live-eval.yml) & multi-sample eval runner
+- **Görev / Amaç**: Add a deterministic in-memory generator of N seeded VisualQA cases, a live eval test gated on SV_LIVE=1 that writes an accuracy-only JSON report, and a weekly/manual workflow that runs it only inside the protected `live` environment.
+- **Yapılan Değişiklikler**:
+  - Step 3 of Roadmap Phase 4 meets every acceptance criterion. `tests/fixtures/generate.py` moves the drawing code into `_render_color_number`, and the committed color_plus_number PNG and meta still regenerate byte for byte (`test_fixtures_deterministic` passes). `generate_visual_qa_eval_cases` is seeded, works in memory, raises ValueError for n<1 and is not added to GENERATORS. `tests/unit/test_eval_generator.py` covers determinism, the default of 50, consecutive seeds, answer/parts invariants, a 460x120 RGB PNG, rejection of n<=0, and an unchanged mtime snapshot of PAGES_ROOT. `tests/live/test_vision_eval.py` is marked live, so default addopts deselect it. It fails fast without SV_LIVE=1 or key/model from `Settings()` (env_prefix SV_, no .env file). It uses the real contract fields (`InputField.field_id`/`selector`, `VisionRequest.context_text`/`expected_fields`, `VisionResponse.fields`/`refused`) and records only `StealthVerifyError.code`. It writes the 10-key report listed in its docstring, with no answers, images or secrets. `live-eval.yml` runs only on schedule and workflow_dispatch, with `permissions: contents: read`, `environment: live`, SHA-pinned actions, `persist-credentials: false`, and inputs and the secret passed only through step env. It runs only `test_vision_eval.py` and uploads `eval-report.json` with `if: always()`. The policy tests are tightened: GEMINI_API_KEY may appear only in live-eval.yml, inside a job with environment live. pyproject.toml and uv.lock are unchanged. verify.py exits 0 (429 passed, 5 deselected). No rubric item is violated.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `tests/fixtures/generate.py`
+  - `tests/unit/test_workflows_and_renovate.py`
+  - `.github/workflows/live-eval.yml`
+  - `tests/live/test_vision_eval.py`
+  - `tests/unit/test_eval_generator.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - GitHub Actions passes '' for unset `vars.*`. The live eval treats empty SV_EVAL_SAMPLES, SV_EVAL_MIN_ACCURACY and SV_EVAL_REPORT_PATH as unset.; EVAL_COLORS and EVAL_NAMES must stay ASCII because Pillow's `load_default` font may lack Turkish glyphs.; Long color/name pairs can overlap the divider at x≈318 in some seeds.; The accuracy target (SV_EVAL_MIN_ACCURACY) is still an open question. The eval only reports until the user sets the repository variable.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

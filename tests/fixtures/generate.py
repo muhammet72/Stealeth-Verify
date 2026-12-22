@@ -11,6 +11,7 @@ import io
 import json
 import random
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,42 @@ VISUAL_QA_SEED = 1042
 VISUAL_QA_QUESTION = "Hangisi bir renktir? Derya, Mavi"
 VISUAL_QA_COLOR = "Mavi"
 VISUAL_QA_NUMBER = "99214"
+
+EVAL_BASE_SEED = 5000
+EVAL_DEFAULT_SAMPLES = 50
+EVAL_COLORS: tuple[str, ...] = (
+    "Mavi",
+    "Mor",
+    "Pembe",
+    "Gri",
+    "Siyah",
+    "Beyaz",
+    "Turuncu",
+    "Lacivert",
+    "Bordo",
+    "Kahverengi",
+)
+EVAL_NAMES: tuple[str, ...] = (
+    "Derya",
+    "Ahmet",
+    "Elif",
+    "Mehmet",
+    "Zeynep",
+    "Burak",
+    "Deniz",
+    "Can",
+)
+
+
+@dataclass(frozen=True)
+class EvalCase:
+    """In-memory synthetic VisualQA evaluation sample."""
+
+    index: int
+    seed: int
+    png: bytes
+    answer: str
+    parts: tuple[str, str]
 
 
 def render_form_image(seed: int = FORM_IMAGE_SEED) -> tuple[bytes, dict[str, Any]]:
@@ -79,11 +116,8 @@ def generate_form_image() -> Path:
     return png_path
 
 
-def render_visual_qa_color_plus_number(
-    seed: int = VISUAL_QA_SEED,
-) -> tuple[bytes, dict[str, Any]]:
-    """Render deterministic Turkish question + 5-digit number using Pillow font."""
-    rng = random.Random(seed)
+def _render_color_number(rng: random.Random, question: str, number: str) -> bytes:
+    """Render a Turkish question + 5-digit number onto a 460x120 RGB PNG."""
     width, height = 460, 120
     bg = (242 + rng.randint(-6, 6), 245 + rng.randint(-6, 6), 248 + rng.randint(-6, 6))
     img = Image.new("RGB", (width, height), color=bg)
@@ -114,14 +148,23 @@ def render_visual_qa_color_plus_number(
 
     q_x = 18 + rng.randint(-3, 4)
     q_y = 48 + rng.randint(-5, 5)
-    draw.text((q_x, q_y), VISUAL_QA_QUESTION, fill=q_color, font=q_font)
+    draw.text((q_x, q_y), question, fill=q_color, font=q_font)
 
     n_x = divider_x + 16 + rng.randint(-3, 4)
     n_y = 38 + rng.randint(-5, 5)
-    draw.text((n_x, n_y), VISUAL_QA_NUMBER, fill=n_color, font=n_font)
+    draw.text((n_x, n_y), number, fill=n_color, font=n_font)
 
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=False)
+    return buf.getvalue()
+
+
+def render_visual_qa_color_plus_number(
+    seed: int = VISUAL_QA_SEED,
+) -> tuple[bytes, dict[str, Any]]:
+    """Render deterministic Turkish question + 5-digit number using Pillow font."""
+    rng = random.Random(seed)
+    png_bytes = _render_color_number(rng, VISUAL_QA_QUESTION, VISUAL_QA_NUMBER)
     meta: dict[str, Any] = {
         "case": "visual_qa_color_plus_number",
         "plugin": "visual_qa",
@@ -135,7 +178,45 @@ def render_visual_qa_color_plus_number(
         "generator": {"script": "tests/fixtures/generate.py", "seed": seed},
         "refresh": "?fail=1 always rejects; wrong answer reloads with error",
     }
-    return buf.getvalue(), meta
+    return png_bytes, meta
+
+
+def render_visual_qa_eval_case(seed: int) -> tuple[bytes, str, tuple[str, str]]:
+    """Render one seeded VisualQA eval case in memory."""
+    rng = random.Random(seed)
+    color = rng.choice(EVAL_COLORS)
+    name = rng.choice(EVAL_NAMES)
+    if rng.randrange(2) == 0:
+        first, second = color, name
+    else:
+        first, second = name, color
+    question = f"Hangisi bir renktir? {first}, {second}"
+    number = str(rng.randint(10000, 99999))
+    png_bytes = _render_color_number(rng, question, number)
+    return png_bytes, f"{color}{number}", (color, number)
+
+
+def generate_visual_qa_eval_cases(
+    n: int = EVAL_DEFAULT_SAMPLES,
+    base_seed: int = EVAL_BASE_SEED,
+) -> list[EvalCase]:
+    """Generate ``n`` deterministic in-memory VisualQA evaluation cases."""
+    if n < 1:
+        raise ValueError(f"n must be >= 1, got {n}")
+    cases: list[EvalCase] = []
+    for index in range(n):
+        seed = base_seed + index
+        png_bytes, answer, parts = render_visual_qa_eval_case(seed)
+        cases.append(
+            EvalCase(
+                index=index,
+                seed=seed,
+                png=png_bytes,
+                answer=answer,
+                parts=parts,
+            )
+        )
+    return cases
 
 
 def generate_visual_qa_color_plus_number() -> Path:
