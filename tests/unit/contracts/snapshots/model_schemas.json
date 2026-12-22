@@ -1157,6 +1157,13 @@
     "additionalProperties": false,
     "description": "Payload sent to a VisionProvider for a single challenge crop.",
     "properties": {
+      "attempt": {
+        "default": 1,
+        "description": "1-based solve attempt number within one verify() call; providers may use it to select a fallback model.",
+        "minimum": 1,
+        "title": "Attempt",
+        "type": "integer"
+      },
       "context_text": {
         "default": [],
         "description": "Short form context strings (placeholder, aria-label, label); each at most 200 characters.",

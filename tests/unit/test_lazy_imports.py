@@ -50,3 +50,28 @@ def test_import_adapter_and_session_load_no_heavy_deps() -> None:
     assert completed.returncode == 0, (
         f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
     )
+
+
+def test_import_and_construct_gemini_provider_load_no_heavy_deps() -> None:
+    code = (
+        "import sys\n"
+        "from pydantic import SecretStr\n"
+        "import stealth_verify.providers.gemini_vision as gv\n"
+        "provider = gv.GeminiVisionProvider(\n"
+        "    SecretStr('dummy-not-a-key'), 'test-model'\n"
+        ")\n"
+        "assert 'dummy-not-a-key' not in repr(provider)\n"
+        f"forbidden = {FORBIDDEN_MODULES!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )

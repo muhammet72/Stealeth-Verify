@@ -170,6 +170,19 @@ def test_vision_request_context_text_length() -> None:
         VisionRequest(image=b"x", mime="image/png", context_text=("a" * 201,))
 
 
+def test_vision_request_attempt_default_bounds_and_round_trip() -> None:
+    default_req = VisionRequest(image=b"x", mime="image/png")
+    assert default_req.attempt == 1
+
+    with pytest.raises(ValidationError):
+        VisionRequest(image=b"x", mime="image/png", attempt=0)
+
+    req = VisionRequest(image=b"x", mime="image/png", attempt=2)
+    restored = VisionRequest.model_validate_json(req.model_dump_json())
+    assert restored.attempt == 2
+    assert restored == req
+
+
 def test_budget_defaults_and_bounds() -> None:
     default = Budget()
     assert default.max_attempts == 3

@@ -664,3 +664,68 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+
+### 🕒 [2026-12-22] | Konu: Phase 3 Faz 1 — GeminiVisionProvider (`providers/gemini_vision.py`)
+- **Görev / Amaç**: `VisionRequest.attempt` alanını geriye dönük uyumlu şekilde eklemek ve `google.genai`, `PIL`, `httpx` bağımlılıklarını yalnızca fonksiyon içinde (lazy) import eden, sıkı JSON şema/alan doğrulamalı `GeminiVisionProvider` sınıfını birim testleriyle uygulamak.
+- **Okunan Kurulu `google-genai` Kaynakları (`2.33.0`, `.venv/lib/site-packages/google/genai/`)**:
+  - `types.py`: `Part.from_bytes` (`L2512`), `HttpOptions` (`L2712`, `timeout: Optional[int]` ms `L2730`), `GenerateContentConfig` (`L6545`: `system_instruction` `L6559`, `temperature` `L6566`, `response_mime_type` `L6639`, `response_schema` `L6649`, `response_json_schema` `L6662`), `GenerateContentResponse.text` (`L8754`, `L8867`).
+  - `errors.py`: `APIError` (`L56`, `code: int` `L58`), `ClientError(APIError)` (`L308`), `ServerError(APIError)` (`L313`).
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/contracts/models.py`: `VisionRequest` üzerine opsiyonel `attempt: int = Field(default=1, ge=1, ...)` eklendi (`frozen=True`, `extra="forbid"` korundu).
+  - `tests/unit/contracts/snapshots/model_schemas.json`: yalnızca yeni opsiyonel `attempt` özelliği eklendi (`required: ["image", "mime"]` değişmedi).
+  - `tests/unit/contracts/test_models.py`: `attempt` varsayılan `1`, `0` reddi ve JSON round-trip testleri eklendi.
+  - `src/stealth_verify/providers/gemini_vision.py` ve `src/stealth_verify/providers/__init__.py`: modül düzeyinde ağır import olmadan `GeminiVisionProvider`, `SYSTEM_INSTRUCTION`, `sanitize_context`, `build_response_schema`, `build_prompt`, `prompt_sha256` eklendi. `response_json_schema` kullanıldı (`additionalProperties: false` desteği).
+  - `tests/unit/providers/__init__.py` ve `tests/unit/providers/test_gemini_vision.py`: mock istemciyle sıfır-ağ birim testleri (yapılandırma hataları, anahtar gizleme, sabit system instruction, şema/prompt/hash determinizmi, LANCZOS downscale + mod dönüşümleri, model seçimi ve LRU önbellek, sıkı parsing ve alan doğrulama, 429/5xx/timeout vs 4xx hata eşlemesi, `threading.local` iş parçacığı başına ayrı istemci, `caplog` sızıntı kontrolü).
+  - `tests/unit/test_lazy_imports.py`: `GeminiVisionProvider` import + kurulumunda `google`, `google.genai`, `PIL`, `httpx`, `seleniumbase` yüklenmediğini doğrulayan subprocess testi eklendi.
+  - `CHANGELOG.md` (`### Public API`) ve `.agents/memory/ledger.md` (`Design Choices (Phase 3)`) güncellendi.
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/providers/gemini_vision.py`
+  - `src/stealth_verify/providers/__init__.py`
+  - `tests/unit/contracts/snapshots/model_schemas.json`
+  - `tests/unit/contracts/test_models.py`
+  - `tests/unit/providers/__init__.py`
+  - `tests/unit/providers/test_gemini_vision.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `CHANGELOG.md`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Yeni bağımlılık eklenmedi, `tests/live/` çalıştırılmadı, `sb_api_snapshot.json`, `.importlinter` ve `.github/workflows/ci.yml` değiştirilmedi.
+  - `providers/gemini_vision.py` içindeki `_sanitize_text` `core/redaction.py` ile kasıtlı olarak ayrı tutulmuştur (katman kuralı: `providers` -> `core` yasak).
+- **Doğrulama / Test**:
+  - `uv run python scripts/verify.py` -> PASS (8/8 checks green, `mypy src` clean on 30 files, 6/6 `import-linter` contracts kept, 317 passed in 110.03s, `doctor --json` OK)
+
+### 🕒 [2026-12-22 13:45] | Konu: Faz 1 - GeminiVisionProvider (providers/gemini_vision.py)
+- **Görev / Amaç**: Implement the only external-AI module: a hardened, lazily-importing Gemini Vision provider that implements the VisionProvider protocol, plus an additive VisionRequest.attempt field so the provider can switch to the fallback model on attempt >= 2. All of it is unit-tested against a mocked client with zero network.
+- **Yapılan Değişiklikler**:
+  - Phase 3, step 1 (GeminiVisionProvider plus the additive VisionRequest.attempt field) meets all acceptance criteria.
+- **Lazy imports:** google.genai, PIL and httpx are imported only inside functions (_client, _call, _downscale, _classify_call_error). providers/__init__.py stays light, and the new subprocess lazy-import test asserts that google, google.genai, PIL and httpx stay unloaded after import and construction.
+- **No hard-coded model names:** a grep of src/ finds no model-name literals. Model names come from the constructor or from from_settings.
+- **No key leaks:** the key does not appear in repr/str, exception messages (all mapped errors use `raise ... from None`, and tests assert `__cause__` is None) or caplog output.
+- **Strict parsing:** extra or missing fields, wrong types, low confidence, max_length or pattern violations and refused=True all raise RetryableError(SV_VISION_LOW_CONFIDENCE). No partial answers are returned, and failed responses are not cached.
+- **Error mapping:** timeouts, 429 and 5xx map to SV_VISION_UPSTREAM. 400, 401, 403 and 404 map to SV_VISION_REQUEST. An empty key or primary model maps to SV_CONFIG_INVALID, and the message names the setting.
+- **Fallback and cache:** fallback is used when attempt >= 2. The cache key includes the resolved model, and a test confirms that a fallback attempt misses the primary model's cache entry.
+- **Schema snapshot:** the change only adds the optional `attempt` property (default 1, minimum 1).
+- **Other checks:** threading.local gives each thread its own client (tested with a Barrier). CHANGE_HISTORY cites the google-genai 2.33.0 source paths that were read. verify.py exits 0: 317 tests passed and all 6 import-linter contracts are kept.
+- **Hard boundaries and scope:** no live calls, no new dependencies, no rubric violations.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/plan.json`
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+  - `docs/PLAN.md`
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/providers/__init__.py`
+  - `tests/unit/contracts/snapshots/model_schemas.json`
+  - `tests/unit/contracts/test_models.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `src/stealth_verify/providers/gemini_vision.py`
+  - `tests/unit/providers/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Constructing GeminiVisionProvider calls api_key.get_secret_value() to validate it is non-empty, but never stores or logs the plain value.; from_settings duck-types `settings` (gemini_api_key, vision_model_primary, vision_model_fallback); it does not import stealth_verify.config.; Duplicate field_id values in expected_fields raise TerminalError(SV_VISION_REQUEST). An uncompilable pattern also raises SV_VISION_REQUEST, before any client call.; Tests in tests/unit/providers import httpx, google.genai.errors and PIL at module level. That is allowed in tests, but these imports must never move into src modules at import time.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

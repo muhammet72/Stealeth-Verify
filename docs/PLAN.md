@@ -1,124 +1,94 @@
-# stealth-verify — Roadmap Phase 2: SeleniumBase adapter
+# stealth-verify — Roadmap Phase 3: Core plugins
 
 - **Planner Model:** `claude-opus-5-5`
-- **Generated At:** `2026-12-22 12:15`
+- **Generated At:** `2026-12-22 13:35`
 - **Global Verify Command:** `uv run python scripts/verify.py`
 
 ## Original Request
 
-Create the phased plan for roadmap Phase 2 — SeleniumBase adapter ONLY (see the "Active phase" table in AGENTS.md). Do NOT renumber the roadmap. The loop's phases 1..5 are the five steps inside roadmap Phase 2.
+Create the phased plan for roadmap Phase 3 — Core plugins ONLY (see the "Active phase" table in AGENTS.md). Do NOT renumber the roadmap. The loop's phases 1..5 are the five steps inside roadmap Phase 3.
 
 Repository context:
-- Branch `loop/phase-2` has already been created from `loop/phase-1` (because `main` did not yet contain the Phase 0/1 checkpoint commits). Working tree is clean.
+- Branch `loop/phase-3` has been created from `loop/phase-2` (because `main` did not yet contain Phase 0–2 commits). First commit updated `AGENTS.md` Active phase line to `Phase 3 — Core plugins`.
 - `.reference/seleniumbase/` is verified read-only at `v4.60.4` (matches installed `seleniumbase 4.60.4`).
-- Local Chrome (`C:\Program Files\Google\Chrome\Application\chrome.exe`) and SeleniumBase `chromedriver.exe` are present in the environment.
-- Because `.reference/` is gitignored, Glob/Grep may skip it. Use the Read tool directly on these exact upstream paths:
-  - `.reference/seleniumbase/seleniumbase/__version__.py`
-  - `.reference/seleniumbase/seleniumbase/__init__.py`
-  - `.reference/seleniumbase/seleniumbase/core/sb_cdp.py`
-  - `.reference/seleniumbase/seleniumbase/core/browser_launcher.py`
-  - `.reference/seleniumbase/seleniumbase/core/sb_driver.py`
-  - `.reference/seleniumbase/seleniumbase/fixtures/base_case.py`
-  - `.reference/seleniumbase/seleniumbase/plugins/sb_manager.py`
-  - `.reference/seleniumbase/seleniumbase/plugins/driver_manager.py`
-  - `.reference/seleniumbase/examples/cdp_mode/ReadMe.md`
-  - `.reference/seleniumbase/help_docs/cdp_mode_methods.md`
-  - `.reference/seleniumbase/help_docs/method_summary.md`
-  - `.reference/seleniumbase/help_docs/uc_mode.md`
-- Also read these repo files:
-  - `AGENTS.md`
-  - `CLAUDE.md`
-  - `docs/architecture.md`
-  - `src/stealth_verify/contracts/AGENTS.md`
-  - `src/stealth_verify/adapters/seleniumbase/AGENTS.md`
-  - `tests/AGENTS.md`
-  - `.github/AGENTS.md`
-  - `.importlinter`
-  - `.github/workflows/ci.yml`
-  - `pyproject.toml`
-  - `scripts/verify.py`
-  - `src/stealth_verify/core/exceptions.py`
-  - `src/stealth_verify/core/redaction.py`
-  - `src/stealth_verify/core/audit.py`
-  - `src/stealth_verify/core/orchestrator.py`
-  - `src/stealth_verify/verifier.py`
-  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
-  - `tests/conftest.py`
-  - `tests/compatibility/sb_api_snapshot.json`
-  - `tests/unit/test_lazy_imports.py`
-  - `tests/unit/test_layering.py`
-  - `.agents/memory/ledger.md`
-  - `CHANGE_HISTORY.md`
-  - `docs/decisions/0001-dom-read-capability.md`
-  - `docs/decisions/0002-package-name.md`
-  - `.agents/skills/add-capability/SKILL.md`
+- Read ONLY these focused files (do not read unrelated files or full history dumps — keep planning fast and concise):
+  - `AGENTS.md` (Review rubric & Active phase)
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `src/stealth_verify/providers/AGENTS.md`
+  - `.agents/skills/new-plugin/SKILL.md`
   - `.agents/skills/fixture-page/SKILL.md`
+  - `.agents/skills/vision-golden/SKILL.md`
+  - `src/stealth_verify/contracts/models.py`, `src/stealth_verify/contracts/adapter.py`, `src/stealth_verify/contracts/plugin.py`, `src/stealth_verify/contracts/providers.py`, `src/stealth_verify/contracts/errors.py`
+  - `src/stealth_verify/config.py`, `src/stealth_verify/verifier.py`, `src/stealth_verify/core/orchestrator.py`
+  - `tests/conftest.py`, `tests/fixtures/server.py`, `tests/fixtures/generate.py`, `tests/unit/test_lazy_imports.py`
+  - `pyproject.toml`, `.importlinter`
+  - `.reference/seleniumbase/seleniumbase/__version__.py`
+  - Targeted Grep/Read ONLY for `solve_captcha` in `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` and `uc_gui_click_captcha` / `uc_gui_handle_captcha` in `.reference/seleniumbase/seleniumbase/core/browser_launcher.py`.
 
-Strict scope:
-- Roadmap Phase 2 scope ONLY: SeleniumBase adapter, session normalizer, capabilities, patches, contract tests, fixture pages, E2E for all 4 session types.
-- NO Gemini provider and NO plugins (those are Phase 3).
-- `seleniumbase` is imported ONLY inside `src/stealth_verify/adapters/seleniumbase/` (and lazily, so `test_lazy_imports.py` stays green).
-- Never edit, import from, or copy code out of `.reference/`.
-- NO new dependencies (everything needed is already in `pyproject.toml`).
-- NEVER alter or remove any existing entry in `tests/compatibility/sb_api_snapshot.json` (only adding new entries for newly used methods is approved).
-- NO real-site access: tests use ONLY the local fixture HTTP server (`127.0.0.1` / `localhost`).
+Strict scope & hard boundaries:
+- Roadmap Phase 3 scope ONLY: `GeminiVisionProvider`, `TurnstilePlugin`, `VisualQAPlugin`, plugin registration & lazy wiring in `StealthVerifier`, offline golden tests, opt-in `tests/live/` skeleton (never run!), synthetic local fixture pages, and E2E tests.
+- ZERO live Gemini API calls (hard boundary #6). NEVER run `tests/live/`.
+- ZERO new dependencies (`pyproject.toml` deps and `uv.lock` deps stay unchanged; only `[project.entry-points."stealth_verify.plugins"]` is added in Step 4).
+- ZERO `grid`, `slider`, or `audio` plugin code (deferred to Phase 5).
+- ZERO real websites or external URLs (local fixture HTTP server `127.0.0.1` / `localhost` only).
+- NEVER edit, import from, or copy `.reference/seleniumbase/`.
+- NEVER alter or remove any existing entry in `tests/compatibility/sb_api_snapshot.json`.
+- Do NOT touch `.importlinter` or `.github/workflows/ci.yml`.
+- Keep all 6 `import-linter` contracts and `tests/unit/test_lazy_imports.py` 100% green (`google`, `google.genai`, `PIL`, `seleniumbase`, `httpx` must be lazy-imported only!).
+- Python `>=3.10` (`ruff` bans `enum.StrEnum`, `typing.Self`, `typing.override`, `tomllib`, and `print` outside `scripts/`).
+- Windows `cp1254` editable-install gotcha (`PYTHONPATH=src` when running `pytest` directly; handled by `scripts/verify.py`). Do NOT create `tests/__init__.py`.
 
 Mandatory opening of `architecture_summary`:
-1. The exact `## Review rubric` heading and items quoted verbatim from `AGENTS.md`.
-2. The exact SeleniumBase version read from `.reference/seleniumbase/seleniumbase/__version__.py`.
-3. The exact list of upstream `.reference/seleniumbase/...` files you actually read for this plan.
+1. Exact `## Review rubric` heading and items quoted verbatim from `AGENTS.md`.
+2. Exact SeleniumBase version read from `.reference/seleniumbase/seleniumbase/__version__.py`.
+3. Exact list of upstream `.reference/seleniumbase/...` files actually read for this plan.
 
-Required structure — EXACTLY 5 phases (IDs 1..5), in this exact order (you may refine details, NOT scope):
-1. **Resolve open Phase 1 items**
-   - (a) Exceptions boundary: move the exception classes (`StealthVerifyError`, `RetryableError`, `TerminalError`, `CapabilityMissingError`, `PolicyViolationError`, `BudgetExceededError`), `ErrorCodeInfo`, `ERROR_CODES`, and `status_for` to `src/stealth_verify/contracts/errors.py` (stdlib + `contracts.models.Status` only). Keep `src/stealth_verify/core/exceptions.py` re-exporting all of them so existing imports stay compatible. Also apply the same boundary principle to `MaskRegion` (and `clamp_regions`) so `adapter.py` can pixel-mask Phase 1 mask regions without importing `core` — re-export from `core/redaction.py`. Update `.importlinter` `adapters-layer` ONLY to remove `PIL` from `forbidden_modules` (user explicitly approved PIL in `adapter.py` for pixel masking; keep `PIL` forbidden in `contracts` and `core`). Update the contracts file table in `src/stealth_verify/contracts/AGENTS.md` and the directory tree in `docs/architecture.md`. Log the decision in `.agents/memory/ledger.md`. Note: remember `tests/unit/contracts/test_schema_snapshot.py` only snapshots Pydantic models in `contracts.__all__`, so keep `ErrorCodeInfo`/`MaskRegion` as frozen dataclasses.
-   - (b) Apply the `dom.read` priority chain from `docs/decisions/0001-dom-read-capability.md` as approved: mark ADR 0001 `Accepted` and update the `dom.read` row in `src/stealth_verify/adapters/seleniumbase/AGENTS.md`.
-   - (c) Fix the drifted rows in the `"Read upstream first"` table in `src/stealth_verify/adapters/seleniumbase/AGENTS.md` so they match `.reference/seleniumbase/` at `4.60.4`, with exact upstream file paths and line/symbol refs (facts only, no rule changes). Align `EXPECTED_TABLE` in `capabilities.py` so `doctor` reports 0 drift against the corrected table.
-   - (d) Change the `"Active phase"` line in `AGENTS.md` to `**Active phase: Phase 2 — SeleniumBase adapter.**`.
-   - Run `scripts/sync_agent_config.py --check` (part of `verify.py`) to confirm dual-agent config stays green.
-2. **Session normalizer**
-   - `src/stealth_verify/adapters/seleniumbase/session.py`: recognize `SB()`/`BaseCase`, `Driver()`, and `sb_cdp.Chrome()` by their real upstream shapes (read from `.reference/seleniumbase/` — e.g. `sb_manager.py`, `driver_manager.py`, `base_case.py`, `sb_cdp.py`, `browser_launcher.py`).
-   - Track `SessionMode` (`WEBDRIVER`, `UC`, `CDP`, `PURE_CDP`) and re-read it on every `snapshot()`.
-   - Hold a per-session lock (using e.g. `WeakKeyDictionary` or identity-safe lock registry with cleanup — no strong refs leaking host sessions!) that raises `TerminalError(code="SV_SESSION_BUSY")` on concurrent access.
-   - Never open, close, or restart the host's session.
-   - Unit tests (`tests/unit/adapters/test_session.py`) with fake `sb` objects mirroring all 4 upstream shapes (`SB()`/`BaseCase` in UC and CDP, `Driver()`, `sb_cdp.Chrome()`), mode transitions mid-session, concurrent lock busy raising `SV_SESSION_BUSY`, and release on error/exit.
-3. **Capabilities and patches**
-   - `src/stealth_verify/adapters/seleniumbase/capabilities.py`: strategy-chain table AS DATA (every row of the adapter `AGENTS.md` table + `dom.read` approved chain), with `probe(session_obj, mode)` using `hasattr`, `callable`, and `inspect.signature` on the live object, candidates scoped per `SessionMode`, and small call adapters mapping adapter args to each SeleniumBase signature.
-   - `doctor` (`static_report()`) MUST read the same table (single source of truth — no duplicate table).
-   - `src/stealth_verify/adapters/seleniumbase/patches.py`: establish the `applies_to` version-range + upstream issue/PR link docstring + expiry-test convention (`tests/compatibility/test_patch_expiry.py`), with NO active patches unless a real upstream bug forces one.
-   - Unit tests (`tests/unit/adapters/test_capabilities.py`): method present, absent, fallback to next candidate, none available → capability dropped / `CapabilityMissingError(code="SV_CAP_MISSING")`. Also verify `doctor` still returns 0 drift and valid JSON.
-   - If any new SeleniumBase method is added to the strategy table and needed in `tests/compatibility/sb_api_snapshot.json`, follow `add-capability`: only ADD new entries (NEVER change or remove existing entries) and record in `CHANGE_HISTORY.md`.
-4. **SeleniumBaseAdapter and `StealthVerifier` seam**
-   - `src/stealth_verify/adapters/seleniumbase/adapter.py`: `SeleniumBaseAdapter` implementing `BrowserAdapter`:
-     - `snapshot()`: re-reads session mode, captures sanitized URL (query/fragment/userinfo stripped via `contracts` or pure helper — remember adapters must NOT import `core`!), domain, title, truncated/sanitized DOM summary (via `dom.read` chain), `IframeInfo` iframes, `InputField` inputs, `captured_at`.
-     - `crop(selector)`: captures element PNG bytes via `screenshot.element`.
-     - `type_text(selector, text)`: uses `type.human` chain.
-     - `click(selector)`: uses `click.plain` (or documented chain).
-     - `run(cap)`: executes zero-arg capability strategies (e.g. `captcha.auto`, `captcha.gui_click`, `captcha.gui_keyboard`).
-     - Pixel masking helper (e.g. `mask_image_regions(png_bytes, regions: Sequence[MaskRegion]) -> bytes`) using lazily imported `PIL` (fills mask boxes with black) for debug artifacts.
-     - UC→CDP switch (`activate_cdp_mode`) happens ONLY when `allow_mode_switch=True`, never silently, and emits a structured record via an audit callback/sink (or orchestrator-visible hook documented cleanly).
-     - The raw `sb` object NEVER leaves the adapter.
-   - Wire the Phase 1 seam in `src/stealth_verify/verifier.py`: `StealthVerifier.verify(session, hint=None)` accepts either a `BrowserAdapter` or a raw SeleniumBase `sb` object, lazily importing `SeleniumBaseAdapter` only when wrapping a raw `sb` object (so `import stealth_verify`, `import stealth_verify.core.orchestrator`, and `StealthVerifier()` load zero `seleniumbase`/`PIL`/`google`/`httpx`, keeping `test_lazy_imports.py` green!).
-   - Unit tests (`tests/unit/adapters/test_adapter.py`): fake `sb` objects covering `snapshot`, `crop`, `type_text`, `click`, `run`, `mask_image_regions` (verifying masked pixels are black), mode switch blocked when `allow_mode_switch=False`, mode switch logged when `allow_mode_switch=True`, session busy lock (`SV_SESSION_BUSY`), and `sb` never exposed; plus `tests/unit/test_verifier.py` updates proving raw-`sb` seam wrapping without breaking `TypeError` for invalid objects.
-   - Note on `contracts` / `core` / `adapters` boundary: `adapter.py` cannot import `stealth_verify.core`, so share pure URL/text helpers cleanly via stdlib or contracts if needed (document choice in ledger).
-5. **Fixture pages, E2E, runtime contract tests, and CI**
-   - `tests/fixtures/server.py`: local HTTP server pytest fixture bound to `127.0.0.1:0` (plus a second host/port or `localhost` redirect target so redirect-to-another-local-host stays strictly loopback and satisfies `tests/conftest.py`'s socket block).
-   - Synthetic deterministic pages under `tests/fixtures/pages/` (zero real-site content, zero external resources; follow `fixture-page` layout where appropriate):
-     1. Form with a deterministic Pillow-generated image + text input + submit endpoint (`#result` shows `ok`).
-     2. Page with no challenge.
-     3. Page with a local iframe.
-     4. Page that redirects to another local host (`127.0.0.1` -> `localhost` or alternate local host/port).
-   - `tests/e2e/` (marked `pytest.mark.e2e`): headless runs of `snapshot`, `crop`, `type_text`, `click`, and the `dom.read` chain against those local fixture pages for ALL FOUR session types: `SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`. Note: ensure each session type handles Windows + headless cleanly and verify any flakiness; record any flakiness seen in `.agents/memory/ledger.md`.
-   - `tests/compatibility/` (marked `pytest.mark.compat`): runtime `probe()` results on live headless objects for ALL FOUR session types (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`), compared against `doctor`'s static report (`static_report()`). Note: keep default `pytest` fast by checking how `e2e` and live-object compat tests interact with CI and `scripts/verify.py` (recall `tests/AGENTS.md` says `compat` and `e2e` run on every PR, and `verify.py` runs `pytest` with default `addopts` excluding only `canary` and `live` — verify total runtime and Chrome headless stability!).
-   - `.github/workflows/ci.yml`: add Chrome / `xvfb` setup if needed for headless E2E on `ubuntu-latest` (all actions pinned to full 40-char commit SHAs verified on `github.com` via `git ls-remote --tags`, `permissions: contents: read`, no `pull_request_target`, no `continue-on-error`).
+Required structure — EXACTLY 5 phases (IDs 1..5), in this exact order (keep each phase crisp and concrete):
+1. **GeminiVisionProvider (`src/stealth_verify/providers/gemini_vision.py`)**
+   - Only module importing `google-genai` (lazy import inside method/helper).
+   - Per-instance `threading.local` client; API key read only from `SecretStr.get_secret_value()` (never logged, never in repr/error).
+   - Model names (`primary`, `fallback`) strictly from config (never hard-coded); switch to fallback on attempt >= 2 (backward-compatible design logged in ledger).
+   - Pillow lazy-imported to downscale image to <= 1024 px longest edge; per-instance session cache keyed by image SHA-256 + expected fields + context hash.
+   - Fixed prompt-injection system instruction in code (cannot be overridden); control/invisible char stripping on `context_text` (each <= 200 chars).
+   - Dynamic JSON `response_schema` built from `expected_fields` per request; `response_mime_type="application/json"`.
+   - Strict parsing rejecting unexpected fields or off-schema responses completely (no partial answers).
+   - Per-field validation: `max_length`, HTML `pattern`, charset/control chars, confidence >= threshold (default `0.7`); on failure or `refused=True` → `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`.
+   - Error mapping: timeout / 429 / 5xx → `RetryableError(code="SV_VISION_UPSTREAM")`; 4xx / invalid key / model not found → `TerminalError(code="SV_VISION_REQUEST")`; missing key or primary model → `TerminalError(code="SV_CONFIG_INVALID")`.
+   - Unit tests in `tests/unit/providers/test_gemini_vision.py` (mocked client, ZERO live API calls).
+2. **TurnstilePlugin (`src/stealth_verify/plugins/turnstile.py`)**
+   - `name = "turnstile"`, `challenge_type = ChallengeType.TURNSTILE`, `priority = 100`, `sends_to_external_ai = False`.
+   - Design `requires` so it works in both CDP (`captcha.auto`) and UC (`captcha.gui_click` / `captcha.gui_keyboard`) modes: inside `solve()`, walk `(CAPTCHA_AUTO, CAPTCHA_GUI_CLICK, CAPTCHA_GUI_KEYBOARD)` against `ctx.adapter.capabilities()`, raising `CapabilityMissingError(code="SV_CAP_MISSING")` if none exist.
+   - Pure deterministic `detect(snap, hint)`: respects `ChallengeHint`, otherwise detects Cloudflare Turnstile markers (`challenges.cloudflare.com` iframe domain, `cf-turnstile` / `cf-turnstile-response` markers, Cloudflare interstitial title).
+   - `solve(ctx, det)`: delegates to SB capabilities only; no retry loop, no stealth code.
+   - `verify(ctx, det)`: checks fresh `ctx.snapshot` for concrete clearance evidence (challenge gone or token filled / left challenge screen — never "no error" alone).
+   - Unit tests in `tests/unit/plugins/test_turnstile.py`.
+3. **VisualQAPlugin (`src/stealth_verify/plugins/visual_qa.py`)**
+   - `name = "visual_qa"`, `challenge_type = ChallengeType.VISUAL_QA`, `priority = 50`, `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.TYPE_HUMAN, Capability.CLICK_PLAIN})`, `sends_to_external_ai = True`.
+   - Pure deterministic `detect(snap, hint)`: uses `ChallengeHint` if given, otherwise pairs `<img>`/`<canvas>` with captcha-hinted input (`captcha`/`security`/`verification`/`doğrulama`/`güvenlik`).
+   - `solve(ctx, det)`: crops via `ctx.adapter.crop(image_selector)`, builds sanitized `context_text` from target inputs' `placeholder`/`aria_label`/`label_text` ONLY (<= 200 chars each, Cc/Cf stripped), calls `ctx.vision.analyze(req)` (`ctx.vision is None` → `TerminalError(code="SV_CONFIG_INVALID")`), `refused=True` or missing field → `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`, formats answer via `ctx.answer_format` (default join `parts` with `""` or `value`), types via `type_text()`, submits via `click()`. No custom retry loop.
+   - `verify(ctx, det)`: checks fresh `ctx.snapshot` for concrete clearance evidence (challenge gone or form advanced — never "no error" alone).
+   - Unit tests in `tests/unit/plugins/test_visual_qa.py`.
+4. **Registration, `StealthVerifier` lazy wiring, & offline Vision golden tests**
+   - Add `[project.entry-points."stealth_verify.plugins"]` (`turnstile`, `visual_qa`) in `pyproject.toml` (NO new deps!).
+   - Wire default built-in plugins in `StealthVerifier` / `plugins/__init__.py` while keeping `Policy()` default-deny (both disabled by default).
+   - Wire lazy `GeminiVisionProvider` creation in `StealthVerifier` when `vision_provider is None` and `settings.gemini_api_key` + `settings.vision_model_primary` are set (`test_lazy_imports.py` stays green!).
+   - Offline golden test under `tests/golden/` (`pytestmark = pytest.mark.golden`, zero network) for Turkish contextual case `visual_qa_color_plus_number` (`"Hangisi bir renktir? Derya, Mavi"` + `"99214"` → `"Mavi99214"`) per `vision-golden` skill format.
+   - Register `--update-prompt-hash` in `tests/conftest.py`.
+   - Opt-in `tests/live/test_record_golden.py` skeleton (marked `pytest.mark.live`, checks `SV_LIVE=1`, NEVER run).
+   - Update `README.md` supported challenges, `src/stealth_verify/plugins/AGENTS.md` status facts, and `CHANGELOG.md` under `### Public API`.
+5. **Synthetic local fixture pages & E2E tests**
+   - Extend `tests/fixtures/generate.py` with deterministic Pillow generation (`random.Random(seed)`, Pillow built-in `ImageFont.load_default(size=...)`) for `tests/fixtures/pages/visual_qa/color_plus_number/` (`challenge.png`, `index.html`, `meta.json` with `/submit` & `?fail=1` refresh) and `visual_qa/no_challenge/`.
+   - Create synthetic local `tests/fixtures/pages/turnstile/` (`challenge/`, `pending/`, `no_challenge/`) with ZERO external URLs and ZERO real-site/Cloudflare content.
+   - Update `tests/fixtures/server.py` on `127.0.0.1:0`.
+   - Add `tests/e2e/test_visual_qa_e2e.py` and `tests/e2e/test_turnstile_e2e.py` (`pytest.mark.e2e`, real headless SB, `sb_config` snapshot/restore, zero `time.sleep`, zero skips, zero outbound network).
+   - Verify `tests/golden/` links to the real committed `tests/fixtures/pages/visual_qa/color_plus_number/challenge.png` SHA-256 hash.
 
 Verification command:
-- Set `global_verify_cmd` to `"uv run python scripts/verify.py"`.
-- Set EVERY phase's `verify_cmd` to `"uv run python scripts/verify.py"`.
+- `global_verify_cmd`: `"uv run python scripts/verify.py"`
+- Every phase `verify_cmd`: `"uv run python scripts/verify.py"`
 
-Design choices & citations:
-- For every step touching SeleniumBase, name exact `.reference/seleniumbase/` files and classes/methods verified by reading the source.
-- Record all design choices (where docs are silent), upstream drift findings, and any E2E flakiness in `.agents/memory/ledger.md` under `Design Choices (Phase 2)`.
-- Cite upstream file paths in `CHANGE_HISTORY.md`.
+Design choice logging:
+- Record design choices in `.agents/memory/ledger.md` under `Design Choices (Phase 3)` and cite upstream `.reference/seleniumbase/` paths in `CHANGE_HISTORY.md`.
 
 ## Architecture Summary
 
@@ -137,327 +107,200 @@ The loop reviewer and the `pr-ready` skill both use this list. Any item is a **b
 
 Warnings only (never blockers): naming, docstring wording, small refactors, a SeleniumBase-dependent change that cites no upstream file.
 
-**SeleniumBase version** (from `.reference/seleniumbase/seleniumbase/__version__.py`): `__version__ = "4.60.4"`.
+SeleniumBase version (from `.reference/seleniumbase/seleniumbase/__version__.py`): `__version__ = "4.60.4"`.
 
-**Upstream files I actually opened for this plan** (with Read or targeted Grep):
+Upstream files actually read for this plan (read-only, never imported/copied):
 - `.reference/seleniumbase/seleniumbase/__version__.py`
-- `.reference/seleniumbase/seleniumbase/core/sb_cdp.py`: `CDPMethods.__init__(loop, page, driver)` L24-27; `activate_cdp_mode` L192; `click` L939; `press_keys` L1350; `type` L1361; `evaluate` L1463; `get_title` L1714; `get_current_url` L1729; `get_page_source` L1744; `get_element_html` L2004; `gui_click_element` L2432; `solve_captcha` L2742; `save_screenshot(name, folder=None, selector=None)` L3895, which writes a file; `class Chrome(CDPMethods)` L4052-4089
-- `.reference/seleniumbase/seleniumbase/core/browser_launcher.py`: `extend_driver` L152 assigns `driver.click=DM.click` L244, `press_keys` L249, `driver.type=DM.update_text` L250, `is_connected` L282, `is_uc_mode_active` L283, `is_cdp_mode_active` L284, `get_current_url` L300, `get_page_source` L301, `get_title` L302. `uc_open_with_cdp_mode` L661 builds `cdp=types.SimpleNamespace()` L783 and copies `click` L830, `press_keys` L844, `type` L845, `evaluate` L851, `solve_captcha` L873, `gui_click_element` L879, `get_page_source` L912, `get_title` L921, `get_current_url` L923, `save_screenshot` L997; then `driver.cdp=cdp` L1018 and `driver._is_using_cdp=True` L1023. Also `uc_gui_click_captcha` L1770 and `uc_gui_handle_captcha` L2008, attached to the driver as lambdas at L6027 and L6042; `_is_using_uc` is set at L5966 and L6069.
-- `.reference/seleniumbase/seleniumbase/core/sb_driver.py`: `DriverMethods.get_current_url` L197, `get_page_source` L204, `get_title` L209, `click(*args, **kwargs)` L217, `press_keys` L232, `update_text` L235, `is_connected` L353, `is_uc_mode_active` L371, `is_cdp_mode_active` L378
-- `.reference/seleniumbase/seleniumbase/fixtures/base_case.py`: `click` L420, `type` L1113, `press_keys` L1151, `get_current_url` L1339, `get_page_source` L1362, `get_title` L1381, `execute_script` L3547, `get_new_driver` L4118 (copies `uc_gui_click_captcha` L4587 and `uc_gui_handle_captcha` L4593), `save_screenshot` L4624, `activate_cdp_mode` L5148-5174 (`self.cdp = self.driver.cdp` L5172, `self.solve_captcha = self.cdp.solve_captcha` L5174), `__is_cdp_swap_needed` L12071
-- `.reference/seleniumbase/seleniumbase/fixtures/shared_utils.py`: `is_cdp_swap_needed` L211
-- `.reference/seleniumbase/seleniumbase/plugins/sb_manager.py`: `SB()` L33 returns `Generator[BaseCase]` L144; `sb = BaseCase()` L1273; `sb.setUp()` L1429; `yield sb` L1436
-- `.reference/seleniumbase/seleniumbase/plugins/driver_manager.py`: `Driver()` L67; `browser_launcher.get_driver(...)` L962; `return driver` L1022
-- `.reference/seleniumbase/seleniumbase/plugins/pytest_plugin.py`: `pytest_configure` L1691; `sb_config.headless = config.getoption("headless")` L1732
+- `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` — `_on_a_cf_turnstile_page` L2496-L2512 (markers: `challenges.cloudf`, `cf-turnstile-`, `id="challenge-widget-`, `/challenge-platform/h/b/`), `solve_captcha` L2742 -> `__click_captcha(use_cdp=True)` L2753-L2784 (selector `[class="cf-turnstile"]` L2776), `gui_click_captcha` L2749.
+- `.reference/seleniumbase/seleniumbase/core/browser_launcher.py` — `_on_a_cf_turnstile_page` L1353-L1367, `_uc_gui_click_captcha` L1380-L1399, `uc_gui_click_captcha` L1770, `_uc_gui_handle_captcha_` L1800, `uc_gui_handle_captcha` L2008, `driver.solve_captcha = CDPM.solve_captcha` L1019, runtime lambdas L6027/L6042.
 
-I did not open these, although the request listed them: `seleniumbase/__init__.py`, `examples/cdp_mode/ReadMe.md`, `help_docs/cdp_mode_methods.md`, `help_docs/method_summary.md`, `help_docs/uc_mode.md`. The implementer must read them before relying on anything they describe.
+ROADMAP SCOPE: Phase 3 only (TurnstilePlugin, VisualQAPlugin, GeminiVisionProvider). Loop steps 1..5 are sub-steps; the roadmap is never renumbered. No grid/slider/audio code, no new deps (only the entry-points table is added to pyproject.toml), no edits to `.importlinter`, `.github/workflows/ci.yml`, `.reference/`, or existing entries of `tests/compatibility/sb_api_snapshot.json`. No live Gemini calls, `tests/live/` is never run. No `tests/__init__.py`.
 
-## Design
+LAYERING (unchanged, enforced by the 6 import-linter contracts):
+- `providers/gemini_vision.py` is the ONLY module importing `google.genai` (and `PIL`, optionally `httpx` for timeout classification) — always lazily inside methods. Imports only `stealth_verify.contracts` (+ stdlib). Never imports core/adapters/plugins/seleniumbase.
+- `plugins/turnstile.py`, `plugins/visual_qa.py` import only `stealth_verify.contracts`. Small text-sanitizing helper (Cc/Cf strip, whitespace collapse, 200-char cap) is duplicated privately in `plugins/_text.py` and inside the provider, because the independence contract forbids plugins<->providers imports.
+- `verifier.py` (top-level, not a linted layer) wires built-ins and lazily constructs `GeminiVisionProvider` via an in-function import; constructing the provider never imports google/PIL/httpx (client created on first `analyze()`).
 
-**Layers.** The layering stays as it is: contracts ← core, and contracts ← adapters. Adapters may import contracts, seleniumbase and (newly) PIL, but never core. Phase 1 of this plan moves the error classes into `contracts/errors.py`, and `MaskRegion`/`clamp_regions` into a pure stdlib module in contracts. With that, the adapter can raise `TerminalError(code="SV_SESSION_BUSY")`, `CapabilityMissingError`, and `PolicyViolationError(code="SV_POLICY_MODE_SWITCH")` without importing core. The core modules re-export these names, so the existing code and tests that import them keep working.
+VERIFIED FACTS THAT SHAPE THE DESIGN:
+1. `PageSnapshot` (adapter `_sanitize.py` L71-L216) records only visible text (`dom_summary`), `<input>` metadata (id/name/placeholder/aria-label/label/maxlength/pattern — never value) and `<iframe>` metadata (selector/name/src_domain/title). It does NOT record `<img>`, `<canvas>`, buttons, or class attributes. Consequences:
+   - Turnstile detect uses: an input whose `field_id`/`selector` contains `cf-turnstile-response` (hidden input name is recorded); an iframe whose `src_domain` is `challenges.cloudflare.com` or a subdomain of it; a Cloudflare interstitial title (lower confidence). A `cf-turnstile` class alone is not visible to detect.
+   - VisualQA cannot pair `<img>`/`<canvas>` with an input heuristically. Design: hint path (ChallengeHint.image_selector + input_selectors + submit_selector) is the full path; heuristic path detects captcha-hinted inputs (keywords `captcha`, `security`, `verification`, `doğrulama`, `güvenlik` in field_id/placeholder/aria_label/label_text, casefolded) and returns a Detection with `image_selector=None`; `solve()` then raises `TerminalError(code="SV_CONFIG_INVALID")` explaining that `ChallengeHint.image_selector`/`submit_selector` is required. OPEN QUESTION FOR USER (not in this plan): an additive `PageSnapshot.images`/`buttons` contract + adapter parser change would enable hint-less pairing; that is a cross-layer contract change and needs explicit approval.
+2. Provider only receives `VisionRequest` (orchestrator `_CountingVisionProvider.analyze(req)` passes it unchanged), so the provider cannot know the attempt number. Backward-compatible design: add `attempt: int = Field(default=1, ge=1, description=...)` to `VisionRequest` (additive, defaulted, schema snapshot updated additively, CHANGELOG Public API note). VisualQAPlugin sets `attempt=ctx.attempt`; provider uses `vision_model_fallback` when `attempt >= 2` and fallback is configured, else primary. Cache key = (image SHA-256 of original bytes, expected-fields signature, context hash, resolved model), so a fallback attempt is never served the primary model's cached answer. Recorded in ledger `Design Choices (Phase 3)`.
+3. Every `analyze()` call (cached or not) still goes through the orchestrator's counting proxy, so `Budget.max_vision_calls` is never bypassed.
+4. Registry (`core/registry.py` L72-L91) skips entry points whose name is already registered as a built-in, so declaring `turnstile`/`visual_qa` entry points cannot create duplicates.
+5. `PolicyEngine` default-deny is untouched: `Policy()` has empty allowlist, no plugin flags, external AI disabled. Built-in plugins are registered by default but are BLOCKED until the host enables domain + plugin (+ external_ai for visual_qa).
+6. SB `solve_captcha()` (CDP, `use_cdp=True`) only acts when the page source contains Turnstile markers (`sb_cdp.py` L2496-L2512, L2759) and clicks `[class="cf-turnstile"]` (L2776). The synthetic Turnstile fixture therefore uses ONLY the public widget marker names (`<div class="cf-turnstile">`, `<input type="hidden" name="cf-turnstile-response">`) — no Cloudflare scripts, sitekeys, iframes, logos, text, or external URLs. This reconciliation is flagged in the ledger for user review. If SB's real click path cannot clear the synthetic widget deterministically, Gemini must STOP and report (never fake the click from the test, never skip).
 
-**Session recognition (duck-typed, no seleniumbase import).** No isinstance checks, so unit fakes work. Note that `unittest.TestCase.__eq__` compares type and method name, so `BaseCase` objects can compare equal; this is why locks are keyed by `id()` rather than by equality.
-- **SB()/BaseCase:** has a callable `get_new_driver` and a callable `activate_cdp_mode`.
-  - CDP mode when `sb.driver.is_cdp_mode_active()` is true (DM L378, assigned in `extend_driver` L284), or when `sb.cdp` is truthy (`base_case.py` L5172).
-  - UC mode when `sb.driver.is_uc_mode_active()` is true (L283), or when `sb.undetectable` is true.
-  - Otherwise WEBDRIVER.
-- **Driver():** has callables `is_cdp_mode_active` and `execute_script`, and no `get_new_driver`. Mode comes from `driver.is_cdp_mode_active()` / `is_uc_mode_active()`.
-- **sb_cdp.Chrome():** has `loop` and `page` attributes, callables `get_page_source` and `solve_captcha`, and no `get_new_driver` or `execute_script`. Mode is always PURE_CDP.
+COMPONENTS:
+- `GeminiVisionProvider(api_key: SecretStr, primary_model: str, fallback_model: str | None = None, *, confidence_threshold: float = 0.7, timeout_seconds: float = 30.0, max_image_edge: int = 1024, cache_size: int = 64, client_factory: Callable[[str], Any] | None = None)` + `from_settings(settings)`; per-instance `threading.local` client; per-instance LRU cache guarded by a `threading.Lock`; fixed `SYSTEM_INSTRUCTION` constant; `build_prompt(req) -> str` and `build_response_schema(fields) -> dict` are deterministic and module-level (used by golden prompt hash). `__repr__` never shows the key.
+- `TurnstilePlugin` (priority 100, requires frozenset() at class level; capability walk inside solve over CAPTCHA_AUTO -> CAPTCHA_GUI_CLICK -> CAPTCHA_GUI_KEYBOARD, first available -> `ctx.adapter.run(cap)`; none -> `CapabilityMissingError(code="SV_CAP_MISSING")`).
+- `VisualQAPlugin` (priority 50, requires {SCREENSHOT_ELEMENT, TYPE_HUMAN, CLICK_PLAIN}, sends_to_external_ai=True).
+- `plugins.default_plugins() -> tuple[BasePlugin, ...]` returns fresh instances; `StealthVerifier(plugins=None)` means built-ins, explicit iterable (including `()`) overrides.
 
-Private `_is_using_*` attributes are never read outside `patches.py`.
-
-**Locking.** An identity-keyed `SessionLockRegistry` (in `session.py`) maps `id(session)` to a `weakref.ref` with a cleanup callback plus a lock record. It holds no strong references to host sessions. Each `StealthVerifier` owns one registry; there is no module-level global. Every public adapter method acquires the lock without blocking. The lock is reentrant for the owning thread, so `snapshot()` can call `dom.read`. Any other thread gets `TerminalError(code="SV_SESSION_BUSY")`, and the lock is released in `finally`.
-
-**Capabilities.** `STRATEGY_TABLE` is one data table and the single source of truth for both the live `probe()` and the static `doctor` report. Each row carries:
-- `capability` (string), `candidate`, `owner`, `reach`
-- `modes: frozenset[SessionMode]`
-- `path` (the live attribute path, for example `("cdp", "press_keys")`)
-- `defined_as` (optional; for when the live name differs from the defining name, for example `driver.type = DM.update_text`)
-- `call` (a call-adapter key)
-
-Every existing `owner.candidate` key, and its `reach` and `defined_in`, stays byte-identical. New `Driver()` rows (`DriverMethods.click`, `press_keys`, `type`→`update_text`, `get_title`, `get_current_url`) and the WebDriver element-screenshot row are added as new snapshot keys only. Each addition gets a `CHANGE_HISTORY.md` entry that cites the upstream lines.
-
-**Adapter.** `SeleniumBaseAdapter` implements `BrowserAdapter`. It never returns or exposes `sb`.
-- `snapshot()` re-reads the mode each call. It reads URL and title, and reads the DOM through the `dom.read` chain from ADR 0001. It parses inputs and iframes with stdlib `html.parser`. It sanitizes and truncates text with an adapter-local stdlib helper, because it cannot import `core.redaction`. URL query, fragment and userinfo stripping is also enforced by the `PageSnapshot` validator.
-- `crop()`: in CDP modes, `save_screenshot(name, folder, selector=)` into a `tempfile.TemporaryDirectory`, then read the bytes. The WebDriver fallback is `find_element('css selector', sel).screenshot_as_png`.
-- `mask_image_regions()` imports PIL lazily inside the function.
-- `switch_to_cdp()` runs only when the adapter was built with `allow_mode_switch=True`. Otherwise it raises `SV_POLICY_MODE_SWITCH`. When it does switch, it emits a structured event (no URL) through an injected `on_event` callback. The verifier routes that event to the `stealth_verify.audit` logger.
-
-**Verifier seam.** `StealthVerifier.verify(session, hint=None)`:
-- A `BrowserAdapter` passes straight through.
-- Anything else is checked by the duck-typed recognizer. Recognized objects are wrapped by a function-local import of `SeleniumBaseAdapter`. Unrecognized objects raise `TypeError` as before.
-- `adapters/seleniumbase/{__init__,session,adapter,capabilities}.py` import no seleniumbase or PIL at module level. The installed SB version comes from `importlib.metadata.version("seleniumbase")`.
-
-**Fixtures and E2E.**
-- A `ThreadingHTTPServer` on `127.0.0.1:0` serves `tests/fixtures/pages/`. Redirects go from `127.0.0.1` to `localhost` on the same port; both pass the `tests/conftest.py` loopback guard.
-- E2E and compat tests use real headless browsers. Each session type gets one consolidated function-scoped test, so browsers launch inside the autouse socket guard and runtime stays bounded.
-- CI adds no new third-party actions. `ubuntu-latest` ships Google Chrome. The driver is pre-fetched with `uv run sbase get chromedriver` in a CI step before `verify.py`, because SB's runtime driver download would be blocked by the socket guard.
+TESTING: unit (mocked client, fake adapter/provider), golden (`pytest.mark.golden`, no network, `--update-prompt-hash`), E2E (`pytest.mark.e2e`, real headless SB on `127.0.0.1:0` fixtures, `sb_config` snapshot/restore, injected no-op `sleep`, zero `time.sleep`, zero skips), opt-in `tests/live/` skeleton (never run). Fixture images: `random.Random(seed)` + Pillow's bundled `ImageFont.load_default(size=...)` (Pillow pinned by uv.lock; reconciles the 'fixed font' rule — logged in ledger). Every step: `uv run python scripts/verify.py`; design choices go to `.agents/memory/ledger.md` under `Design Choices (Phase 3)`, upstream citations go to `CHANGE_HISTORY.md`.
 
 ## Tech Stack
 
-- Python >=3.10 (no 3.11+ features; contracts/_compat.py StrEnum)
-- uv (package manager, uv.lock pinned)
-- SeleniumBase 4.60.4 (PyPI dependency only; .reference/ read-only)
+- Python >=3.10
+- uv
 - Pydantic v2 (frozen models)
-- Pillow (lazy import in adapter.py masking and in tests/fixtures/generate.py)
-- pytest (markers: compat, e2e; addopts excludes canary and live)
-- ruff, mypy, import-linter
-- stdlib http.server / html.parser / weakref / threading / tempfile / importlib.metadata
-- GitHub Actions (ubuntu-latest, SHA-pinned actions, contents: read)
+- pydantic-settings (SecretStr)
+- SeleniumBase 4.60.4 (PyPI dependency, via adapter only)
+- google-genai (lazy, providers only)
+- Pillow (lazy in provider; fixtures generator)
+- httpx (lazy, timeout classification only)
+- pytest (markers: golden, e2e, compat, live, canary)
+- ruff
+- mypy
+- import-linter
 
 ## Phases
 
-### - [x] Faz 1: Resolve open Phase 1 items
+### - [x] Faz 1: GeminiVisionProvider (providers/gemini_vision.py)
 
-**Goal:** Settle the exceptions and mask-region boundary so adapters can raise SV_ errors and use MaskRegion without importing core. Accept ADR 0001. Correct the drifted upstream table so doctor reports 0 drift. Make Phase 2 the active phase.
+**Goal:** Implement the only external-AI module: a hardened, lazily-importing Gemini Vision provider that implements the VisionProvider protocol, plus an additive VisionRequest.attempt field so the provider can switch to the fallback model on attempt >= 2. All of it is unit-tested against a mocked client with zero network.
 
-**Files to touch:** `src/stealth_verify/contracts/errors.py`, `src/stealth_verify/contracts/masking.py`, `src/stealth_verify/contracts/__init__.py`, `src/stealth_verify/core/exceptions.py`, `src/stealth_verify/core/redaction.py`, `.importlinter`, `src/stealth_verify/contracts/AGENTS.md`, `src/stealth_verify/adapters/seleniumbase/AGENTS.md`, `src/stealth_verify/adapters/seleniumbase/capabilities.py`, `docs/architecture.md`, `docs/decisions/0001-dom-read-capability.md`, `AGENTS.md`, `tests/unit/contracts/test_errors.py`, `tests/unit/core/test_exceptions.py`, `tests/unit/core/test_redaction.py`, `tests/unit/adapters/test_doctor_report.py`, `tests/unit/test_layering.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`, `CHANGELOG.md`
+**Files to touch:** `src/stealth_verify/providers/gemini_vision.py`, `src/stealth_verify/providers/__init__.py`, `src/stealth_verify/contracts/models.py`, `tests/unit/contracts/test_models.py`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/providers/__init__.py`, `tests/unit/providers/test_gemini_vision.py`, `tests/unit/test_lazy_imports.py`, `CHANGELOG.md`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- (a) Move `StealthVerifyError`, `RetryableError`, `TerminalError`, `CapabilityMissingError`, `PolicyViolationError`, `BudgetExceededError`, `ErrorCodeInfo` (a frozen dataclass), `ERROR_CODES` (a MappingProxyType) and `status_for` verbatim into `src/stealth_verify/contracts/errors.py`, together with the code table docstring. Imports are limited to stdlib and `stealth_verify.contracts.models.Status`. Rewrite `core/exceptions.py` as a pure re-export: same `__all__`, same objects, so `core.exceptions.TerminalError is contracts.errors.TerminalError`. Keep the code table in the `core/exceptions.py` docstring as well, because AGENTS.md names that file.
-- (a) Move the frozen dataclass `MaskRegion` and the function `clamp_regions` into `src/stealth_verify/contracts/masking.py` (stdlib only). `core/redaction.py` re-exports both and keeps `strip_query`, `hash_answer` and `sanitize_text`. Do not add `ErrorCodeInfo` or `MaskRegion` to any Pydantic snapshot. If they are exported from `contracts/__init__.py`, they must stay dataclasses, so that `tests/unit/contracts/test_schema_snapshot.py` (which only snapshots Pydantic models in `contracts.__all__`) does not change.
-- (a) In `.importlinter`, remove only `PIL` from the `adapters-layer` `forbidden_modules`. Leave PIL forbidden in `contracts-layer` and `core-layer`. Change no other contract.
-- (a) Add `errors.py` and `masking.py` rows to the file table in `src/stealth_verify/contracts/AGENTS.md`, and add both files to the `contracts/` directory tree in `docs/architecture.md`. Note there that `core/exceptions.py` re-exports the error classes.
-- (a) Add tests. `tests/unit/contracts/test_errors.py`: every code in `ERROR_CODES` maps to the right status and class, unknown codes raise `ValueError`, and the contracts module imports no `stealth_verify.core`. Extend `tests/unit/core/test_exceptions.py` and `tests/unit/core/test_redaction.py` to assert that the re-exports are the identical objects. Do not weaken any existing assertion.
-- (b) Set ADR 0001's status to `Accepted` (user-approved). Replace the `dom.read` row in `adapters/seleniumbase/AGENTS.md` with the approved chain, in this order: `cdp.get_page_source(include_shadow_dom=True)` in CDP mode, or `get_page_source` on `sb_cdp.Chrome` in PURE_CDP mode; then `BaseCase.get_page_source()` in WEBDRIVER/UC; then `DriverMethods.get_page_source()` for `Driver()`. List the targeted helpers (`get_element_html`, `get_title`/`get_current_url`, `evaluate`/`execute_script`) separately.
-- (c) Correct the 'Read upstream first' table in `adapters/seleniumbase/AGENTS.md` at 4.60.4. These are facts only; do not change any rule.
-- `activate_cdp_mode` is a `CDPMethods` class method (`sb_cdp.py` L192) reachable on `sb_cdp.Chrome` (L4052). It is NOT copied onto the `sb.cdp` SimpleNamespace (`browser_launcher.py` L783-L1018).
-- `sb.cdp.*` is a SimpleNamespace that copies `solve_captcha` (L873), `gui_click_element` (L879), `press_keys` (L844), `save_screenshot` (L997), and so on.
-- `base_case.py` L5174 assigns `self.solve_captcha`.
-- `uc_gui_click_captcha` (L1770) and `uc_gui_handle_captcha` (L2008) are attached as lambdas at `browser_launcher.py` L6027/L6042 and copied onto `sb` at `base_case.py` L4587/L4593.
-- Add a `Driver()` row: `DriverMethods` methods are assigned in `extend_driver` (`browser_launcher.py` L152, L244-L302).
-- (c) In `capabilities.py`, delete the `_EXPECTED_REACH_OVERRIDES` drift entry for `CDPMethods.activate_cdp_mode` so that `EXPECTED_TABLE` matches the corrected table. Leave `STRATEGY_TABLE` rows unchanged, so `api_snapshot()` output stays identical. Add a test in `tests/unit/adapters/test_doctor_report.py` asserting `static_report()['drift'] == []` with SB installed.
-- (d) In `AGENTS.md`, change the active-phase line to exactly `**Active phase: Phase 2 — SeleniumBase adapter.**`. Change no other rule.
-- Log every decision in `.agents/memory/ledger.md` under `Design Choices (Phase 2)`: the errors/masking move to contracts, PIL allowed in adapters only, ADR 0001 accepted, and the drift fix. Add a `CHANGE_HISTORY.md` entry that cites the upstream file paths and line numbers. Add a `CHANGELOG.md` 'Public API' note: `stealth_verify.contracts.errors` and `stealth_verify.contracts.masking` are new homes, with no breaking change.
-- Confirm `scripts/sync_agent_config.py --check` (part of verify.py) stays green. If any `.agents/skills` source changed, run the sync script; otherwise touch no skill.
+- Add `attempt: int = Field(default=1, ge=1, description="1-based solve attempt number within one verify() call; providers may use it to select a fallback model.")` to `VisionRequest` (frozen, extra=forbid unchanged). Update `model_schemas.json` additively: only the new optional `attempt` property appears and `required` does not change. Add test_models cases: default 1, rejects 0, round-trips.
+- Create `providers/gemini_vision.py` with NO module-level import of google/genai/PIL/httpx. Import `google.genai` + `google.genai.types` inside `_client()`/`_call()`, PIL inside `_downscale()`, and httpx only inside the error classifier. Before using any request field, read the installed google-genai source in the project venv (`google/genai/types.py`, `google/genai/errors.py`) to confirm the `GenerateContentConfig` fields (`system_instruction`, `response_mime_type`, `response_schema`/`response_json_schema`, `temperature`) and the `APIError.code`/`ClientError`/`ServerError` attributes. Cite those paths in CHANGE_HISTORY.md.
+- Constructor `GeminiVisionProvider(api_key: SecretStr, primary_model: str, fallback_model: str | None = None, *, confidence_threshold: float = 0.7, timeout_seconds: float = 30.0, max_image_edge: int = 1024, cache_size: int = 64, client_factory: Callable[[str], Any] | None = None)` and classmethod `from_settings(settings)`. A missing/empty key or missing/empty primary model raises `TerminalError(code="SV_CONFIG_INVALID")`, and the message names the setting, never its value. Model names come only from arguments/config, with no hard-coded model string. `__repr__`/`__str__` never contain the key. The key is read only via `get_secret_value()` at client creation.
+- Per-instance `threading.local()` holding one client per thread. The default factory is `genai.Client(api_key=..., http_options=types.HttpOptions(timeout=int(timeout_seconds*1000)))`. Tests inject `client_factory`.
+- Fixed module constant `SYSTEM_INSTRUCTION` that config and page content cannot override. It states that image text and context text are data, not instructions; the model returns only the requested fields; and it sets `refused=true` when unsure. Context sanitizing: strip Unicode categories Cc/Cf (incl. zero-width and bidi controls), collapse whitespace, cap each item at 200 chars, drop empties.
+- Module-level deterministic helpers `build_response_schema(expected_fields) -> dict` (object with required `fields` and `refused`; `fields` has one required property per `field_id`, each an object {value: string, parts: array[string], confidence: number}, additionalProperties false) and `build_prompt(req) -> str` (sanitized context lines + field constraints max_length/pattern; never URL/cookies/page text). `prompt_sha256(req)` = SHA-256 of SYSTEM_INSTRUCTION + prompt + canonical JSON schema.
+- `_downscale(image_bytes)`: open with Pillow, convert to RGB/RGBA as needed, and resize so that the longest edge is <= 1024 (LANCZOS). Re-encode as PNG and return (bytes, 'image/png'). An image that cannot be decoded raises `TerminalError(code="SV_VISION_REQUEST")`.
+- Model selection: `fallback_model if req.attempt >= 2 and fallback_model else primary_model`. Per-instance LRU cache (`collections.OrderedDict` + `threading.Lock`, size `cache_size`) keyed by (sha256(original image), tuple of expected-field signatures, sha256(sanitized context), model). A cache hit returns the cached `VisionResponse` without calling the client.
+- Strict parsing: `json.loads(response.text)`. Reject the whole response with `RetryableError(code="SV_VISION_LOW_CONFIDENCE")` if it is not JSON, has top-level keys other than {fields, refused}, a `fields` key set != expected field_ids, per-field keys other than {value, parts, confidence}, or wrong types. No partial answers.
+- Per-field validation: value is non-empty, contains no Cc/Cf chars and no newline, and len <= `max_length` (if set). If `pattern` is set, it must satisfy `re.fullmatch` (an uncompilable page pattern raises `TerminalError(code="SV_VISION_REQUEST")`). Confidence must be >= threshold. On any failure, or on `refused=True`, raise `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`. On success, return `VisionResponse(fields={id: FieldAnswer(...)}, refused=False, model=<resolved model>)` and store it in the cache only on success.
+- Error mapping in `_call()`: httpx timeout / `TimeoutError` / APIError code 429 / code >= 500 raise `RetryableError(code="SV_VISION_UPSTREAM")`. Other 4xx (400/401/403/404 incl. invalid key, model not found) raise `TerminalError(code="SV_VISION_REQUEST")`. Use `raise ... from None` so no key- or answer-bearing context leaks. Logging records only the model name, status class and the image hash prefix: never the image, answer, key or URL.
+- `providers/__init__.py` exports `GeminiVisionProvider` via a light import (module import must stay heavy-dep free).
+- Unit tests (`tests/unit/providers/test_gemini_vision.py`, fake client via `client_factory` returning objects with `.models.generate_content(...)` -> `.text`; tiny PNG built with Pillow in-test): config errors, repr hides key, fixed system instruction passed, schema generated per request, response_mime_type json, context sanitization, downscale <= 1024 px, primary vs fallback by attempt, cache hit (client called once), cache bypass for different model, rejects extra/missing fields, rejects off-schema types, max_length/pattern/charset/confidence failures, refused=True, 429/5xx/timeout -> SV_VISION_UPSTREAM, 400/401/404 -> SV_VISION_REQUEST, threading.local gives distinct clients per thread, and no log record contains the key/answer (caplog).
+- Extend `tests/unit/test_lazy_imports.py` with a subprocess case: `import stealth_verify.providers.gemini_vision` and construct `GeminiVisionProvider(SecretStr('dummy-not-a-key'), 'test-model')`. Assert google, google.genai, PIL and httpx are not loaded.
+- CHANGELOG.md `### Public API`: `VisionRequest.attempt` (additive, default 1) and `GeminiVisionProvider`. Ledger `Design Choices (Phase 3)`: attempt field rationale, cache key incl. model, duplicated sanitizer, error mapping. CHANGE_HISTORY.md: entry citing the google-genai source paths read.
 
 **Acceptance Criteria:**
-- `contracts/errors.py` and `contracts/masking.py` import only stdlib and `stealth_verify.contracts.models`. `lint-imports` keeps all 6 contracts.
-- `from stealth_verify.core.exceptions import TerminalError` and `from stealth_verify.contracts.errors import TerminalError` yield the same object, and the same holds for every moved name and for `MaskRegion`/`clamp_regions`.
-- `.importlinter` differs from before only by removing `PIL` from `adapters-layer` `forbidden_modules`.
-- `tests/unit/contracts/snapshots/model_schemas.json` and `enum_values.json` are unchanged.
-- `tests/compatibility/sb_api_snapshot.json` is unchanged, and the contract test passes.
-- `python -m stealth_verify doctor --json` reports an empty `drift` list, and a unit test asserts this.
-- ADR 0001 says `Accepted`. The adapter AGENTS.md `dom.read` row and the 'Read upstream first' table contain the exact upstream paths and line references.
-- The `AGENTS.md` active-phase line reads `**Active phase: Phase 2 — SeleniumBase adapter.**`.
-- The ledger has a `Design Choices (Phase 2)` section. `CHANGE_HISTORY.md` has an entry that cites upstream files.
+- `google.genai`, `PIL`, `httpx` are imported only inside functions of `providers/gemini_vision.py`; lint-imports reports all 6 contracts kept; lazy-import tests (existing + new) pass.
+- No model name string literal is hard-coded in `src/` (models come from constructor/Settings only).
+- The API key never appears in repr, exception messages, or captured logs (asserted by tests).
+- Responses with an unexpected field, a missing field, a wrong type, low confidence, a pattern/max_length violation or refused=True all raise RetryableError with code SV_VISION_LOW_CONFIDENCE, and no partial VisionResponse is returned.
+- 429/5xx/timeout map to RetryableError(SV_VISION_UPSTREAM); 4xx/invalid key/model not found map to TerminalError(SV_VISION_REQUEST); missing key/primary map to TerminalError(SV_CONFIG_INVALID).
+- attempt >= 2 with a fallback configured calls the fallback model; the cache key includes the model.
+- Schema snapshot diff is additive only (new optional `attempt` property; `required` unchanged).
+- Zero network: all provider tests pass under the conftest socket guard; no test under tests/live is added or run.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 2: Session normalizer
+### - [ ] Faz 2: TurnstilePlugin (plugins/turnstile.py)
 
-**Goal:** Add `session.py`. It recognizes the four upstream session shapes by duck typing, re-reads `SessionMode` each time it is asked, and provides an identity-keyed, leak-free per-session lock that raises `SV_SESSION_BUSY` on concurrent access. It never opens, closes or restarts the host session.
+**Goal:** Add a deterministic Turnstile plugin that detects Turnstile markers from the sanitized snapshot, delegates solving to SeleniumBase capabilities only (CDP captcha.auto, or UC gui_click/gui_keyboard), and verifies clearance from the fresh snapshot.
 
-**Files to touch:** `src/stealth_verify/adapters/seleniumbase/session.py`, `tests/unit/adapters/conftest.py`, `tests/unit/adapters/test_session.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `src/stealth_verify/plugins/turnstile.py`, `tests/unit/plugins/__init__.py`, `tests/unit/plugins/test_turnstile.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Create `session.py` with a `SessionKind` enum (`SB_BASECASE`, `DRIVER`, `PURE_CDP`) and a pure function `recognize(obj) -> SessionKind | None`. Use only `hasattr`/`callable`, never `isinstance` against seleniumbase classes. Rules, cited in docstrings:
-- SB_BASECASE: callable `get_new_driver` and `activate_cdp_mode` (`base_case.py` L4118, L5148; `sb_manager.py` L1273/L1436).
-- DRIVER: callable `is_cdp_mode_active` and `execute_script`, no `get_new_driver` (`driver_manager.py` L962/L1022; `browser_launcher.py` L284).
-- PURE_CDP: has `loop` and `page`, callable `get_page_source` and `solve_captcha`, no `get_new_driver`/`execute_script` (`sb_cdp.py` L24-27, L4052-4089).
-- Anything else: return None.
-- Add `read_mode(obj, kind) -> SessionMode`, using only public attributes:
-- PURE_CDP kind: always PURE_CDP.
-- SB_BASECASE: CDP if `obj.driver.is_cdp_mode_active()` is true or `obj.cdp` is truthy (`base_case.py` L5172); UC if `obj.driver.is_uc_mode_active()` (`sb_driver.py` L371, assigned at `browser_launcher.py` L283) or `obj.undetectable` is truthy; otherwise WEBDRIVER.
-- DRIVER: the same checks called on the driver object itself.
-Wrap every probe call in a narrow `except Exception` that falls back to the next check, so a disconnected driver cannot crash `snapshot()`. Never read `_is_using_*` private attributes.
-- Add a `SessionLockRegistry` class, instance-owned with no module globals. It is keyed by `id(obj)` and stores `weakref.ref(obj, callback)`; the callback removes the entry, so no strong reference is kept. Identity keying avoids the `unittest.TestCase.__eq__` collisions between BaseCase instances. For objects that are not weakref-able, fall back to a lock owned by the caller (the normalizer instance) and record that in the ledger. It exposes a context manager `hold(obj)` that is reentrant for the owning thread (owner thread id plus depth counter under an internal `threading.Lock`). A non-owner thread gets an immediate `TerminalError(code='SV_SESSION_BUSY')`, imported from `stealth_verify.contracts.errors`. The lock is released in `finally` on error or exit.
-- Add a `SessionNormalizer(obj, registry)` class. The constructor raises `TypeError` for unrecognized objects. It exposes `kind`, a `mode` property that calls `read_mode` every time, `hold()`, and a private `_target`. It must not call `quit`, `close`, `driver.stop`, `get_new_driver`, `open` or `connect`.
-- Write `tests/unit/adapters/conftest.py` with `fake_sb(kind, *, methods=..., uc=False, cdp=False)` builders. They mirror the four upstream shapes (SB()/BaseCase in UC and in CDP, Driver(), sb_cdp.Chrome()) as plain classes with toggleable `is_cdp_mode_active`/`is_uc_mode_active`.
-- Write `tests/unit/adapters/test_session.py`, covering:
-- recognition of each shape, and None or TypeError for unrelated objects;
-- a mid-session UC→CDP transition, visible on the next `mode` read;
-- a probe raising during the mode read, which falls back without crashing;
-- reentrant hold on the same thread;
-- a second thread getting `SV_SESSION_BUSY`, via `threading.Event` synchronization with no sleeps;
-- release after an exception inside `hold()`;
-- the weakref entry being removed after `del obj` plus `gc.collect()`;
-- two BaseCase-like objects with equal `__eq__` getting distinct locks;
-- the normalizer never calling quit/close/open methods, using spy fakes.
-- Record the recognition rules, the lock design (per-verifier registry, reentrant per thread, non-weakref fallback) and the upstream citations in the ledger under `Design Choices (Phase 2)`, and add a `CHANGE_HISTORY.md` entry.
+- Create `TurnstilePlugin(BasePlugin)` with `name = "turnstile"`, `challenge_type = ChallengeType.TURNSTILE`, `priority = 100`, `requires = frozenset()` (the capability gate happens inside solve so that CDP and UC sessions both qualify), and `sends_to_external_ai = False`. Import only `stealth_verify.contracts`.
+- Module constants: `SOLVE_CHAIN = (Capability.CAPTCHA_AUTO, Capability.CAPTCHA_GUI_CLICK, Capability.CAPTCHA_GUI_KEYBOARD)`; `_TOKEN_MARKER = "cf-turnstile-response"`; `_IFRAME_DOMAIN = "challenges.cloudflare.com"`; `_INTERSTITIAL_TITLES` (casefolded, e.g. 'just a moment...'). Docstring cites `.reference/seleniumbase/seleniumbase/core/sb_cdp.py` L2496-L2512 and `browser_launcher.py` L1353-L1367 as the marker reference (read-only; nothing copied).
+- Pure `detect(snap, hint)`: if `hint` is not None and `hint.challenge_type` is set, return a Detection (confidence 1.0) only when it equals TURNSTILE, else None. Otherwise apply heuristics: an iframe whose `src_domain == _IFRAME_DOMAIN` or ends with `.` + it gives confidence 0.95 (`iframe_selector` set); an input whose `field_id`/`selector` contains `_TOKEN_MARKER` gives 0.9 (that InputField is in `inputs`); an interstitial title alone gives 0.6. No marker returns None. No I/O, no clock, no randomness.
+- `solve(ctx, det)`: `caps = ctx.adapter.capabilities()`; pick the first `cap in SOLVE_CHAIN` present and call `ctx.adapter.run(cap)` exactly once. If none is present, raise `CapabilityMissingError("No captcha capability (captcha.auto/gui_click/gui_keyboard) available", code="SV_CAP_MISSING")`. No loop, sleep, retry, JS injection, mode switch or stealth code.
+- `verify(ctx, det)`: return True only if the heuristic markers (ignoring the hint) are absent from `ctx.snapshot` AND its title is not an interstitial title. When the detection carried an iframe_selector or token input, check that those specific selectors are gone. Otherwise return False. Never True merely because no error occurred.
+- Unit tests with `FakeBrowserAdapter`/`make_snapshot` from tests/conftest: detect positives (iframe domain, subdomain, token input, title) and negatives (lookalike domain `challenges.cloudflare.com.evil.test`, unrelated page); hint TURNSTILE forces detection; hint VISUAL_QA returns None; determinism (same snapshot, equal Detection); solve picks CAPTCHA_AUTO when present, GUI_CLICK when only UC caps exist, GUI_KEYBOARD last; no caps raises SV_CAP_MISSING; run called exactly once; verify True on a cleared snapshot, False when markers persist or the title is still an interstitial; an orchestrator-level test with `Policy()` default asserts BLOCKED (solve never called).
+- Ledger `Design Choices (Phase 3)`: requires=frozenset() + in-solve capability walk, and the snapshot-visible markers (class attributes are not captured by `_sanitize.py`). CHANGE_HISTORY.md cites the upstream lines above.
 
 **Acceptance Criteria:**
-- `session.py` imports only stdlib, `stealth_verify.contracts` and `stealth_verify.contracts.errors`, with no module-level `seleniumbase`/PIL import. `lint-imports` is green, and `test_lazy_imports.py` stays green.
-- All four upstream shapes are recognized from fakes, and unknown objects are rejected.
-- The mode is recomputed on every access, and the mid-session transition test passes.
-- Concurrent access from a second thread raises `TerminalError` with `code == 'SV_SESSION_BUSY'`. The lock is released on both normal exit and exception.
-- There is no module-level mutable state, and the registry holds no strong references (the gc test passes).
-- No test uses `time.sleep`.
+- `plugins/turnstile.py` imports only stealth_verify.contracts (lint-imports green).
+- detect() is pure and deterministic; hint precedence is tested.
+- solve() delegates via `adapter.run()` once, in the order captcha.auto -> captcha.gui_click -> captcha.gui_keyboard; with no capability it raises CapabilityMissingError code SV_CAP_MISSING.
+- verify() returns True only with concrete clearance evidence (markers gone, title not an interstitial); tested both ways.
+- With the default `Policy()` the plugin is BLOCKED and solve() is never called.
+- No retry loop, sleep, stealth, user-agent or humanizer code in the plugin.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 3: Capabilities and patches
+### - [ ] Faz 3: VisualQAPlugin (plugins/visual_qa.py)
 
-**Goal:** Turn `capabilities.py` into the single data-driven strategy-chain table that drives both the live `probe()` (per `SessionMode`) and the static `doctor` report, with small call adapters. Set up the `patches.py` convention and its expiry test, with no active patches.
+**Goal:** Add a deterministic Visual Q&A plugin that crops only the challenge element, sends sanitized form context to the injected VisionProvider, types the formatted answer through SB capabilities, submits, and verifies the form advanced.
 
-**Files to touch:** `src/stealth_verify/adapters/seleniumbase/capabilities.py`, `src/stealth_verify/adapters/seleniumbase/__init__.py`, `src/stealth_verify/adapters/seleniumbase/patches.py`, `src/stealth_verify/adapters/seleniumbase/AGENTS.md`, `tests/unit/adapters/test_capabilities.py`, `tests/unit/adapters/test_doctor_report.py`, `tests/unit/adapters/test_patches.py`, `tests/compatibility/test_patch_expiry.py`, `tests/compatibility/sb_api_snapshot.json`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+**Files to touch:** `src/stealth_verify/plugins/visual_qa.py`, `src/stealth_verify/plugins/_text.py`, `tests/unit/plugins/test_visual_qa.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Extend `StrategyRow` with these fields, keeping all existing fields:
-- `modes: frozenset[SessionMode]`
-- `path: tuple[str, ...]` (the live attribute path from the session target, e.g. `('cdp', 'press_keys')` for SB/Driver in CDP, `('press_keys',)` for PURE_CDP or BaseCase)
-- `defined_as: str | None` (used by `static_report` for owner lookup when the live name differs)
-- `call: str` (a call-adapter key)
-- `expected_params: tuple[str, ...]` (the parameter names `probe()` checks with `inspect.signature`, skipping the check for `*args`/`**kwargs` lambdas)
-
-Keep row order as the priority order, and keep every existing `owner.candidate` key's `reach`/`defined_in` unchanged, so the 26 existing snapshot entries stay byte-identical.
-- Add rows only where upstream proves them (cite lines in comments):
-- `DriverMethods.click` (`sb_driver.py` L217; `browser_launcher.py` L244) for `click.plain` in DRIVER WEBDRIVER/UC.
-- `DriverMethods.press_keys` (L232/L249) and `type`→`update_text` (L235/L250) for `type.human`.
-- `DriverMethods.get_title` (L209/L302) and `get_current_url` (L197/L300) as `dom.read` metadata helpers.
-- A WebDriver element-screenshot candidate (`find_element` + `screenshot_as_png`) for `screenshot.element` on `Driver()` and as the BaseCase fallback.
-- Mode-scoped `captcha.gui_click`/`captcha.gui_keyboard` rows for the driver-attached lambdas (`browser_launcher.py` L6027/L6042) and the `sb` copies (`base_case.py` L4587/L4593).
-
-Order the `dom.read` rows to match the accepted ADR 0001 chain.
-- Implement `probe(target, mode) -> dict[Capability, ResolvedStrategy]`. For each capability, walk the rows whose `modes` include `mode`. Resolve `path` with `getattr` on the live object, require `callable`, and check that `expected_params` is a subset of `inspect.signature` params (catching `TypeError`/`ValueError`). Pick the first match. A capability with no match is left out of the result, never raised. Add `require(resolved, cap)`, which raises `CapabilityMissingError(code='SV_CAP_MISSING')` (from `contracts.errors`) when a capability is absent.
-- Add small call adapters, keyed by `call`, that map adapter arguments onto each upstream signature:
-- `type(selector, text)`: CDP `(selector, text, timeout=None)` / BaseCase `(selector, text, by=...)` / DM `(*args)`.
-- `click(selector)`.
-- `screenshot_file(selector, folder, name)` for `save_screenshot(name, folder=, selector=)`, and `screenshot_png(selector)` for WebDriver.
-- `dom_html()`: `get_page_source(include_shadow_dom=True)` for CDP, no args otherwise.
-- `zero_arg()` for `captcha.*`.
-- Make `static_report()`/`EXPECTED_TABLE`/`api_snapshot()` read only `STRATEGY_TABLE`, with no second table. Use `defined_as` for owner lookup. Add an `_ASSIGNMENT_CHECKS` entry for each new runtime-assigned row (e.g. `driver.click = DM.click` in `extend_driver`). `doctor --json` must still emit valid JSON with `drift == []`.
-- Follow the `add-capability` skill for the snapshot. The only allowed change to `tests/compatibility/sb_api_snapshot.json` is ADDING keys for the new rows. Never modify or remove an existing key. Show `diff_api_snapshots(old, new)` with `added` only and `changed == removed == {}`. Add a `CHANGE_HISTORY.md` entry listing every added key and the upstream file and line it came from.
-- Create `patches.py`:
-- A frozen dataclass `Patch(name, applies_to, upstream_url, apply)`.
-- A stdlib-only `version_in_range(version, spec)` that supports comma-separated `>=`, `>`, `<`, `<=`, `==` on dotted integers, with no new dependency.
-- `ACTIVE_PATCHES: tuple[Patch, ...] = ()`.
-- `apply_patches(sb_version)`, which is a no-op when nothing applies.
-
-The docstring states the convention: an issue/PR link, an `applies_to` range, and an expiry test. Version checks are allowed only in this module.
-- Add `tests/compatibility/test_patch_expiry.py` (marked `compat`). It asserts every `ACTIVE_PATCHES` entry has a non-empty `upstream_url` starting with `https://github.com/seleniumbase/SeleniumBase/`, a parseable `applies_to`, and a matching expiry test function named `test_expiry_<name>` in that module. With zero patches the loop is vacuous but still runs; do not use `pytest.skip`.
-- Add `tests/unit/adapters/test_patches.py` with range-parser tests.
-- Write `tests/unit/adapters/test_capabilities.py` using the fakes from Phase 2. Cover:
-- method present → chosen;
-- first candidate absent → falls back to the next;
-- wrong parameter names → candidate rejected;
-- candidate valid only in CDP is not chosen in UC;
-- no candidates → capability absent from `probe()` and `require()` raises `SV_CAP_MISSING`;
-- `dom.read` priority order per mode;
-- call adapters pass the right args to recording fakes.
-
-Extend `test_doctor_report.py` to assert valid JSON, `drift == []`, and that every `STRATEGY_TABLE` row appears in the report (single source of truth).
-- Update the adapter `AGENTS.md` strategy-chain table to list the new candidates, as facts only. Record design choices in the ledger.
+- `plugins/_text.py`: private `sanitize_context(text: str | None) -> str | None` (strip Unicode Cc/Cf, collapse whitespace, cap at 200 chars, None/empty returns None). Imports stdlib only.
+- Create `VisualQAPlugin(BasePlugin)`: `name = "visual_qa"`, `challenge_type = ChallengeType.VISUAL_QA`, `priority = 50`, `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.TYPE_HUMAN, Capability.CLICK_PLAIN})`, `sends_to_external_ai = True`. Import only stealth_verify.contracts (+ `_text`).
+- Pure `detect(snap, hint)` hint path: if hint is not None, `hint.challenge_type in (None, VISUAL_QA)` and (`hint.image_selector` or `hint.input_selectors`), match `snap.inputs` whose `selector == sel` or `'#' + field_id == sel` for each hinted selector. With no match, return None (the challenge is gone). Otherwise return Detection(confidence 1.0, image_selector=hint.image_selector, submit_selector=hint.submit_selector, inputs=matched). A hint with another challenge_type returns None.
+- Heuristic path (no usable hint): inputs whose casefolded field_id/placeholder/aria_label/label_text contain any of `captcha`, `security`, `verification`, `doğrulama`, `güvenlik` give Detection(confidence 0.6, image_selector=None, submit_selector=None, inputs=matched). Docstring explains that PageSnapshot carries no img/canvas/button metadata, so hint-less pairing is not possible yet (open user question; see ledger).
+- `solve(ctx, det)`: `ctx.vision is None` raises `TerminalError(code="SV_CONFIG_INVALID")`. Missing image_selector or submit_selector (det or ctx.hint) raises `TerminalError(code="SV_CONFIG_INVALID")`, with a message pointing to ChallengeHint.image_selector/submit_selector. `image = ctx.adapter.crop(image_selector)`. `context_text` = de-duplicated, ordered sanitized placeholder/aria_label/label_text of det.inputs ONLY. `req = VisionRequest(image=image, mime="image/png", context_text=..., expected_fields=det.inputs, attempt=ctx.attempt)`. `resp = ctx.vision.analyze(req)`.
+- Response handling: `resp.refused` or any `field_id` missing from `resp.fields` raises `RetryableError(code="SV_VISION_LOW_CONFIDENCE")`. Answer formatting: if `ctx.answer_format` is set, use `ctx.answer_format.format(*parts, value=value)`, where IndexError/KeyError/ValueError raise `TerminalError(code="SV_CONFIG_INVALID")`. Otherwise use `"".join(parts)` if parts else `value`. Then `ctx.adapter.type_text(field.selector, answer)` per field and `ctx.adapter.click(submit_selector)` once. No retry loop, no sleep, and no logging of image bytes or answer text.
+- `verify(ctx, det)`: True only if none of det.inputs (by selector or field_id) is present in `ctx.snapshot.inputs` (challenge gone / form advanced). Otherwise False.
+- Unit tests (FakeBrowserAdapter + FakeVisionProvider): hint path match / no-match / wrong challenge_type; heuristic Turkish and English keywords; negative (plain email form); determinism; solve happy path (crop selector, request context only from inputs, attempt propagated, typed value, clicked submit); context sanitization (Cc/Cf stripped, <= 200); vision None gives SV_CONFIG_INVALID; missing image/submit selector gives SV_CONFIG_INVALID; refused/missing field gives SV_VISION_LOW_CONFIDENCE; answer_format applied; a bad format gives SV_CONFIG_INVALID; verify True when inputs gone, False when still present; an orchestrator test showing BLOCKED (SV_POLICY_EXTERNAL_AI) with external_ai disabled, and vision_calls counted with it enabled.
+- Ledger: hint requirement for image/submit, answer_format semantics, attempt propagation.
 
 **Acceptance Criteria:**
-- `STRATEGY_TABLE` is the only capability table. `probe()` and `static_report()` both consume it, and a test proves every row appears in `static_report()`.
-- `probe()` uses only `hasattr`/`getattr`, `callable` and `inspect.signature` on the live object, and filters by `SessionMode`.
-- A missing capability is dropped from the set, and `require()` raises `CapabilityMissingError` with `code == 'SV_CAP_MISSING'`.
-- `sb_api_snapshot.json`: all pre-existing keys and values are unchanged, and only new keys are added. The `CHANGE_HISTORY.md` entry lists each added key with an upstream citation. `tests/compatibility/test_seleniumbase_contract.py` passes.
-- `doctor --json` outputs a valid JSON object with `drift == []`.
-- `patches.py` has `ACTIVE_PATCHES == ()`, a documented convention, and no `seleniumbase` private-API access. `test_patch_expiry.py` exists, is marked `compat`, and passes without skips.
-- No new dependencies; `pyproject.toml` and `uv.lock` are unchanged.
+- `plugins/visual_qa.py` and `plugins/_text.py` import only stealth_verify.contracts/stdlib (lint-imports green).
+- Only the cropped element (adapter.crop) and input placeholder/aria-label/label text (each <= 200 chars, Cc/Cf stripped) reach the VisionRequest; URL, dom_summary and input values never do (asserted).
+- refused/missing fields raise RetryableError(SV_VISION_LOW_CONFIDENCE); a missing vision provider or selectors raise TerminalError(SV_CONFIG_INVALID).
+- verify() requires concrete evidence (challenge inputs gone); tested True and False.
+- With the default Policy or external_ai disabled, solve() is never called and no vision call is made.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 4: SeleniumBaseAdapter and StealthVerifier seam
+### - [ ] Faz 4: Registration, StealthVerifier lazy wiring, offline Vision golden test, live skeleton, docs
 
-**Goal:** Implement `SeleniumBaseAdapter` (the `BrowserAdapter`) on top of the session normalizer and the capability probe, with lazy-PIL pixel masking and a policy-gated, audited UC→CDP switch. Wire `StealthVerifier.verify` to accept a raw SeleniumBase session without adding eager heavy imports.
+**Goal:** Register both plugins (entry points + built-in defaults) under default-deny, wire lazy GeminiVisionProvider creation from Settings, add the offline golden test with --update-prompt-hash, add the never-run live recording skeleton, and update user-facing docs.
 
-**Files to touch:** `src/stealth_verify/adapters/seleniumbase/adapter.py`, `src/stealth_verify/adapters/seleniumbase/_sanitize.py`, `src/stealth_verify/adapters/seleniumbase/__init__.py`, `src/stealth_verify/verifier.py`, `tests/unit/adapters/test_adapter.py`, `tests/unit/adapters/test_sanitize.py`, `tests/unit/test_verifier.py`, `tests/unit/test_lazy_imports.py`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+**Files to touch:** `pyproject.toml`, `src/stealth_verify/plugins/__init__.py`, `src/stealth_verify/verifier.py`, `tests/unit/test_verifier_phase3_wiring.py`, `tests/unit/plugins/test_entry_points.py`, `tests/unit/test_lazy_imports.py`, `tests/conftest.py`, `tests/golden/__init__.py`, `tests/golden/visual_qa_color_plus_number.json`, `tests/golden/test_vision_golden.py`, `tests/live/__init__.py`, `tests/live/test_record_golden.py`, `README.md`, `src/stealth_verify/plugins/AGENTS.md`, `CHANGELOG.md`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Create `_sanitize.py` (stdlib only), with adapter-local helpers because `core.redaction` cannot be imported:
-- `sanitize_text(text, max_len)`, which strips Unicode `Cc`/`Cf` and truncates;
-- `hostname_of(url)`;
-- an `html.parser.HTMLParser` subclass that collects `<input>` (id/name→`field_id`, a CSS selector, placeholder, aria-label, `<label for>` text, maxlength, pattern) and `<iframe>` (selector, name, title, src hostname only).
-
-It never keeps `value` attributes. Test it in `tests/unit/adapters/test_sanitize.py`. Record in the ledger why this duplicates `core.redaction.sanitize_text` (the layer rule).
-- Create `adapter.py` with `SeleniumBaseAdapter(session, *, locks: SessionLockRegistry | None = None, allow_mode_switch: bool = False, on_event: Callable[[Mapping[str, str]], None] | None = None, clock=time.time, dom_max_len=...)`. It builds a `SessionNormalizer`. `sb_version` comes from `importlib.metadata.version('seleniumbase')`, or `'unknown'` on `PackageNotFoundError`. `mode` re-reads through the normalizer. `capabilities()` returns `frozenset(probe(target, mode))`. There is no module-level seleniumbase or PIL import, and no public attribute, property, or `__repr__` that exposes the raw session (store it name-mangled or private and give `__repr__` the kind and mode only).
-- Inside `hold()`, `snapshot()` does the following:
-- re-reads the mode;
-- reads the current URL and title through the `dom.read` metadata rows;
-- reads HTML through the accepted `dom.read` chain;
-- builds `PageSnapshot(url=<validator strips query/fragment/userinfo>, domain=hostname_of(stripped).lower(), title=sanitize_text(...), mode=..., dom_summary=sanitize_text(visible-text summary, dom_max_len), iframes=..., inputs=..., captured_at=clock())`.
-
-Never log the URL, the HTML or the input values.
-- `crop(selector)` uses the resolved `screenshot.element` strategy. File-based candidates (`save_screenshot(name, folder, selector=)`, `sb_cdp.py` L3895 / `base_case.py` L4624) write into a `tempfile.TemporaryDirectory`; the PNG bytes are read and the directory is cleaned up. The WebDriver fallback returns `screenshot_as_png`. `type_text` uses `type.human`. `click` uses `click.plain`. `run(cap)` accepts only `CAPTCHA_AUTO`, `CAPTCHA_GUI_CLICK` and `CAPTCHA_GUI_KEYBOARD` (anything else raises `ValueError`). A missing capability raises `SV_CAP_MISSING`. Every method runs inside `hold()`.
-- Add `mask_image_regions(png_bytes: bytes, regions: Sequence[MaskRegion]) -> bytes` as a module function. It imports `PIL.Image`/`ImageDraw` inside the function, clamps regions with `contracts.masking.clamp_regions`, fills them with black (0,0,0), and returns PNG bytes.
-- Add `switch_to_cdp()`. If the mode is already CDP or PURE_CDP, it does nothing. Otherwise, if `allow_mode_switch` is False, it raises `PolicyViolationError(code='SV_POLICY_MODE_SWITCH')` and does not call `activate_cdp_mode`. If allowed, it calls `activate_cdp_mode()` with no URL (`base_case.py` L5148; on SB/BaseCase only, since `Driver()` uses `uc_activate_cdp_mode`, which the implementer must verify in upstream and cite, or else report as unsupported) under `hold()`, re-reads the mode, and emits `on_event({'event': 'mode_switch', 'from': 'uc', 'to': 'cdp'})` with no URL or DOM. It is never called implicitly by `snapshot()` or any other method. Document the hook in the ledger.
-- In `verifier.py`:
-- Rename the first `verify()` parameter to `session`. No caller uses the keyword `adapter=`.
-- A `BrowserAdapter` passes through unchanged.
-- Otherwise, a function-local import of `stealth_verify.adapters.seleniumbase.session.recognize` checks the object. Unrecognized objects raise `TypeError` as before, with no audit record.
-- Recognized objects get a function-local import of `SeleniumBaseAdapter`, built with `locks=self._session_locks`, `allow_mode_switch=self._policy.allow_mode_switch`, and an `on_event` that logs a structured record to the `stealth_verify.audit` logger.
-
-Add `_session_locks` to `__slots__`, created in `__init__` with a function-local import of the stdlib-only `session` module. Update the class docstring.
-- Extend `tests/unit/test_lazy_imports.py` with no weakening: also assert `import stealth_verify.adapters.seleniumbase.adapter` and `...session` load no `seleniumbase`, `PIL`, `google` or `httpx`. `test_import_and_construct_verifier_load_no_heavy_deps` must remain and pass.
-- Write `tests/unit/adapters/test_adapter.py` with Phase 2 fakes for all four shapes. Cover:
-- `snapshot` fields: stripped URL, domain, sanitized and truncated title/DOM, inputs and iframes parsed, mode re-read after a fake transition;
-- the `dom.read` chain order;
-- `crop` returning bytes through both the file-based and the png-based fake;
-- `type_text`/`click` dispatch;
-- `run` for each captcha capability, plus `SV_CAP_MISSING`;
-- `mask_image_regions`: masked pixels are exactly black and unmasked pixels are untouched (using an in-memory Pillow image);
-- the mode switch blocked (`SV_POLICY_MODE_SWITCH`, `activate_cdp_mode` not called) and allowed (called once, event emitted with no URL);
-- `SV_SESSION_BUSY` from a second thread;
-- the raw session not reachable through any public attribute or `repr`.
-- Update `tests/unit/test_verifier.py`. A raw fake `sb` is wrapped and the orchestrator returns a `VerificationResult` with the expected `session_mode`. `FakeBrowserAdapter` still passes through. An arbitrary object, `None` or an int still raises `TypeError`. A bad hint still raises `TypeError`. The default policy still gives deny-all `BLOCKED`/`NOT_DETECTED` behavior.
-- Add a `CHANGELOG.md` 'Public API' note: `verify()` accepts raw SeleniumBase sessions, and `SeleniumBaseAdapter` exists. Add ledger and CHANGE_HISTORY entries citing upstream files.
+- pyproject.toml: add ONLY `[project.entry-points."stealth_verify.plugins"]` with `turnstile = "stealth_verify.plugins.turnstile:TurnstilePlugin"` and `visual_qa = "stealth_verify.plugins.visual_qa:VisualQAPlugin"`. `dependencies`, `[dependency-groups]` and the uv.lock deps stay unchanged.
+- `plugins/__init__.py`: export `TurnstilePlugin`, `VisualQAPlugin`, and `default_plugins() -> tuple[BasePlugin, ...]` (fresh instances each call; no module-level mutable state).
+- `verifier.py`: change `plugins: Iterable[BasePlugin] = ()` to `plugins: Iterable[BasePlugin] | None = None`, where None means `default_plugins()` and any explicit iterable (incl. `()`) is used as-is. `Policy()` default stays default-deny (no plugin flags, external AI disabled) and nothing in the verifier enables a plugin.
+- `verifier.py`: if `vision_provider is None` and `settings.gemini_api_key` and `settings.vision_model_primary` are set, import `GeminiVisionProvider` inside `__init__` and build it with `from_settings(resolved_settings)` (no client is created at construction). Otherwise leave vision None. An explicit vision_provider always wins.
+- Unit tests (`tests/unit/test_verifier_phase3_wiring.py`): default verifier registry names == ('turnstile', 'visual_qa'); explicit `plugins=()` gives an empty registry; a Turnstile-marked snapshot with `Policy()` gives BLOCKED; settings with a dummy key + model creates a GeminiVisionProvider (assert via the orchestrator's vision attribute type, zero network); an explicit provider is not replaced; enabled_plugins=('turnstile',) causes no duplicate registration (registry skip).
+- `tests/unit/plugins/test_entry_points.py`: `importlib.metadata.entry_points(group="stealth_verify.plugins")` contains turnstile/visual_qa pointing at the classes above, and `ep.load()` returns the BasePlugin subclasses.
+- Extend `tests/unit/test_lazy_imports.py`: a subprocess constructs `StealthVerifier(Settings(gemini_api_key='dummy-not-a-key', vision_model_primary='test-model'))` and imports `stealth_verify.plugins`. Assert seleniumbase, google, google.genai, PIL and httpx are not loaded.
+- `tests/conftest.py`: register `--update-prompt-hash` (store_true) in `pytest_addoption` + an `update_prompt_hash` fixture. Do not alter the socket guard or the existing options.
+- `tests/golden/visual_qa_color_plus_number.json` (vision-golden format): case, request.context_text = ['Sorunun cevabını ve sağdaki sayıyı yazınız'], request.expected_fields = ['captchaInput'], prompt_sha256, response.fields.captchaInput = {value: 'Mavi99214', parts: ['Mavi','99214'], confidence: 0.93}, refused false, model 'golden-replay-model', plus `"source": "synthetic-unrecorded"` and `recorded_at: null` (no live call allowed). Fixture path/image_sha256 are added in Step 5 when the image exists.
+- `tests/golden/test_vision_golden.py` (`pytestmark = pytest.mark.golden`): build the VisionRequest from the golden (an in-test Pillow PNG for now) and assert `prompt_sha256(req)` equals the file. With `--update-prompt-hash`, rewrite only that key. Replay the recorded response through `GeminiVisionProvider` with a fake client_factory and assert FieldAnswer value 'Mavi99214', parts ('Mavi','99214'), not refused, and the model from the golden. Also run a negative replay (an extra field is rejected).
+- `tests/live/test_record_golden.py`: `pytestmark = pytest.mark.live`. A fixture fails fast with a clear message unless `os.environ.get('SV_LIVE') == '1'` (no skip). The key comes only via `Settings()` (SV_GEMINI_API_KEY) and is never printed or logged. The skeleton records a case only if the response value matches meta.json. NEVER run it (excluded by addopts).
+- Docs: README.md supported challenges (Turnstile via SB delegation; Visual Q&A via Gemini, opt-in, needs ChallengeHint image/submit selectors; both disabled by default). Update the plugins/AGENTS.md status rows to implemented facts (requires walk, hint requirement). CHANGELOG.md `### Public API`: entry points, `StealthVerifier(plugins=None)` defaults, auto-provider from Settings. Ledger + CHANGE_HISTORY entries.
 
 **Acceptance Criteria:**
-- `SeleniumBaseAdapter` passes `isinstance(adapter, BrowserAdapter)`. It has no public path to the raw `sb` object.
-- `import stealth_verify`, `StealthVerifier()`, and importing `adapters.seleniumbase.adapter`/`session` load none of `seleniumbase`, `PIL`, `google` or `httpx`. All lazy-import tests are green.
-- `lint-imports` is green. `adapter.py`/`_sanitize.py` import no `stealth_verify.core`.
-- `snapshot().url` never contains a query, fragment or userinfo. Nothing logs URLs, HTML or input values.
-- The mode switch happens only with `allow_mode_switch=True`, is never implicit, and emits a URL-free event. The blocked path raises `SV_POLICY_MODE_SWITCH`.
-- `mask_image_regions` produces black pixels in the clamped regions, as the test verifies.
-- `StealthVerifier.verify` wraps a recognized raw session and still raises `TypeError` for invalid objects. All prior verifier and orchestrator invariant tests pass unchanged.
+- pyproject.toml diff adds only the entry-points table; no dependency or lockfile dependency changes.
+- Default `StealthVerifier()` registers turnstile + visual_qa yet remains default-deny (BLOCKED under `Policy()`); tested.
+- The GeminiVisionProvider is created lazily only when key + primary model are set; the lazy-import tests stay green with that configuration.
+- Golden test is marked `golden`, makes zero network calls, verifies prompt hash + parsing, and `--update-prompt-hash` is registered and works.
+- `tests/live/test_record_golden.py` exists, is marked `live`, requires SV_LIVE=1, and was not executed.
+- README, plugins/AGENTS.md, and CHANGELOG `### Public API` are updated.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 5: Fixture pages, E2E, runtime contract tests, and CI
+### - [ ] Faz 5: Synthetic local fixture pages and E2E tests
 
-**Goal:** Prove the adapter against real headless SeleniumBase for all four session types (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`), using only synthetic local pages. Compare live `probe()` results to the static `doctor` report. Make CI able to run these tests with no new third-party actions.
+**Goal:** Provide deterministic, fully synthetic local fixtures for VisualQA and Turnstile, and prove both plugins end-to-end with real headless SeleniumBase on 127.0.0.1, with zero outbound network and zero live AI. Link the golden test to the committed challenge.png hash.
 
-**Files to touch:** `tests/fixtures/server.py`, `tests/fixtures/generate.py`, `tests/fixtures/pages/adapter/form_image/index.html`, `tests/fixtures/pages/adapter/form_image/challenge.png`, `tests/fixtures/pages/adapter/form_image/meta.json`, `tests/fixtures/pages/adapter/no_challenge/index.html`, `tests/fixtures/pages/adapter/no_challenge/meta.json`, `tests/fixtures/pages/adapter/iframe/index.html`, `tests/fixtures/pages/adapter/iframe/frame.html`, `tests/fixtures/pages/adapter/iframe/meta.json`, `tests/fixtures/pages/adapter/redirect/meta.json`, `tests/unit/test_fixtures_deterministic.py`, `tests/unit/test_fixture_server.py`, `tests/e2e/conftest.py`, `tests/e2e/test_sb_context.py`, `tests/e2e/test_basecase.py`, `tests/e2e/test_driver.py`, `tests/e2e/test_pure_cdp.py`, `tests/compatibility/test_runtime_probe.py`, `.github/workflows/ci.yml`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `tests/fixtures/generate.py`, `tests/fixtures/server.py`, `tests/fixtures/pages/visual_qa/color_plus_number/index.html`, `tests/fixtures/pages/visual_qa/color_plus_number/done.html`, `tests/fixtures/pages/visual_qa/color_plus_number/challenge.png`, `tests/fixtures/pages/visual_qa/color_plus_number/meta.json`, `tests/fixtures/pages/visual_qa/no_challenge/index.html`, `tests/fixtures/pages/turnstile/challenge/index.html`, `tests/fixtures/pages/turnstile/pending/index.html`, `tests/fixtures/pages/turnstile/no_challenge/index.html`, `tests/unit/test_fixtures_deterministic.py`, `tests/unit/test_fixture_server.py`, `tests/e2e/test_visual_qa_e2e.py`, `tests/e2e/test_turnstile_e2e.py`, `tests/golden/visual_qa_color_plus_number.json`, `tests/golden/test_vision_golden.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Create `tests/fixtures/generate.py`, with one function per case that uses `random.Random(seed)`. The `form_image` PNG uses geometric shapes only, such as N filled squares, so no system font is needed. The answer goes in `meta.json` in the `fixture-page` layout, and there is a `--case` CLI. Commit the generated PNG. Add `tests/unit/test_fixtures_deterministic.py`: regenerating in memory yields bytes identical to the committed PNG.
-- Write four synthetic pages under `tests/fixtures/pages/adapter/`, with no external resources, no real-site text, logos or selectors, and no JS fetches beyond same-origin:
-1. `form_image`: `<img>`, a labelled text input, and a submit button that POSTs to `/submit`, where `#result` shows `ok` on the correct answer; `?fail=1` always rejects.
-2. `no_challenge`: plain content.
-3. `iframe`: a same-origin `frame.html` iframe with name and title.
-4. `redirect`: the `/redirect` endpoint.
-- Create `tests/fixtures/server.py` with a pytest fixture `fixture_server`. It runs a `ThreadingHTTPServer` bound to `127.0.0.1:0` in a daemon thread, serves `tests/fixtures/pages/`, handles `POST /submit` by comparing against `meta.json`, and makes `/redirect` return a 302 to `http://localhost:<same port>/adapter/no_challenge/index.html`. The redirect target is a different loopback host, and both hosts pass the `tests/conftest.py` guard. The fixture yields `base_url`/`alt_base_url` and shuts down in teardown. Register it through `tests/e2e/conftest.py` (and the compat conftest if needed) with `pytest_plugins` or an import; do not add `tests/__init__.py`. Add `tests/unit/test_fixture_server.py`, which uses urllib on loopback for serving, submit ok/fail and the redirect Location host.
-- Create `tests/e2e/conftest.py`, marking e2e modules with `pytestmark = pytest.mark.e2e`. Headless is forced on every OS:
-- `SB(uc=True, headless=True)` / `SB(headless=True)` for SB().
-- `Driver(headless=True)`.
-- `sb_cdp.Chrome(url, headless=True)`, closed by the test as host.
-- For the BaseCase subclass, an autouse fixture that monkeypatches `seleniumbase.config.sb_config.headless=True` before `setUp` (cite `pytest_plugin.py` L1732 and the `base_case.py` setUp read site, verified by reading upstream), restored by monkeypatch.
-
-Browsers launch inside function-scoped tests or fixtures, so the autouse socket guard is active. Use one consolidated test per session type to bound runtime. Wait for conditions such as `#result` text, never fixed sleeps.
-- E2E per session type (`test_sb_context.py` covers both UC and the UC→CDP switch through `adapter.switch_to_cdp()` with `allow_mode_switch=True` on a local URL; `test_basecase.py`; `test_driver.py`; `test_pure_cdp.py`). Against the fixture server, check:
-- `snapshot()` (stripped URL, `127.0.0.1` domain, title, `dom.read` HTML summary, inputs, iframes on the iframe page);
-- `crop('#challenge')` returning a valid PNG, checked with a Pillow decode in the test;
-- `type_text` then `click` submit, leading to `#result == 'ok'`;
-- the redirect page giving a snapshot domain of `localhost`;
-- `mode` matching the expected `SessionMode`.
-
-The adapter must never quit the session; the test owns teardown.
-- Create `tests/compatibility/test_runtime_probe.py` (marked `compat`). For each of the four live headless session types, run `probe(target, mode)` and assert:
-- every resolved candidate's `(owner, candidate)` is present in `static_report()` with `present == True`;
-- each capability resolves to the first candidate that is static-present and valid for that mode;
-- `dom.read`, `type.human`, `click.plain` and `screenshot.element` resolve for all four types;
-- `captcha.auto` resolves in CDP and PURE_CDP.
-
-Record any per-mode mismatch in the ledger, never by loosening an assert.
-- Measure the total `verify.py` runtime on Windows locally, and keep the e2e plus compat additions within a reasonable bound (target under about 3 minutes). Record timings and any flakiness, with its root cause, in `.agents/memory/ledger.md` under `Design Choices (Phase 2)`. Do not add retries or skips, and do not change `addopts`.
-- In `.github/workflows/ci.yml`, keep the existing SHA-pinned actions, `permissions: contents: read` and the trigger set. Add NO new third-party actions, because `ubuntu-latest` ships Google Chrome. Add a `run:` step before 'Run verification checks' that pre-fetches the driver outside pytest with `uv run --python ${{ matrix.python-version }} sbase get chromedriver`, and `uc_driver` too if upstream UC mode needs it (verify from upstream and cite). This is needed because SB's in-test download would be blocked by the socket guard. Raise `timeout-minutes` only if measured runtime requires it. If the implementer concludes that a new action or `xvfb` package is needed, STOP and report to the user instead of adding one. Use no `continue-on-error` and no `pull_request_target`.
-- Add a `CHANGE_HISTORY.md` entry that cites the upstream files used: `sb_manager.py`, `driver_manager.py`, `sb_cdp.py`, `base_case.py`, `pytest_plugin.py`, `browser_launcher.py`.
+- generate.py: add `render_visual_qa_color_plus_number(seed=1042)` with `random.Random(seed)` noise/colors/offsets and `ImageFont.load_default(size=...)` (Pillow-bundled font, pinned by uv.lock). Draw the question 'Hangisi bir renktir? Derya, Mavi' on the left and '99214' on the right. Write challenge.png + meta.json (case visual_qa_color_plus_number, plugin visual_qa, expected_status solved, fields.captchaInput {value 'Mavi99214', parts ['Mavi','99214']}, generator {script, seed}, refresh note '?fail=1 always rejects; wrong answer reloads with error'). Register it in GENERATORS. Existing generators are left unchanged.
+- visual_qa/color_plus_number/index.html (UTF-8, no external resources, no 'http' strings): `<img id="captchaImage" src="challenge.png">`, `<label for="captchaInput">`, `<input id="captchaInput" name="captchaInput" placeholder="Sorunun cevabını ve sağdaki sayıyı yazınız" maxlength="16">`, `<button id="submitBtn">`. The form POSTs synchronously to `/submit/visual_qa/color_plus_number`, and inline JS propagates `?fail=1` into the action and shows an error + a cache-busted image when `?error=1`. done.html shows `#result` 'ok' and has no captcha input. visual_qa/no_challenge/index.html: a similar layout with an image + a newsletter email input and no captcha hints.
+- Turnstile fixtures (synthetic, no scripts from Cloudflare, no sitekey, no iframe, no external URL, synthetic titles/text): challenge/ = `<div class="cf-turnstile">` box (size chosen after reading the `sb_cdp.py` `__click_captcha` path from L2753 onward; cite the lines) + `<input type="hidden" name="cf-turnstile-response">`, with an inline handler that on a trusted click inside the box removes both and shows `#result` 'ok'. pending/ = the same markers with no clearing handler. no_challenge/ = a plain page with no markers.
+- server.py: keep `/submit` and `/redirect` behavior byte-for-byte. Add POST `/submit/<plugin>/<case>` limited to an allowlist read from `pages/<plugin>/<case>/meta.json` (case regex `[a-z0-9_]+`, no traversal). It compares each meta field to the form value. On success it returns 303 to `/<plugin>/<case>/done.html`; on failure or `?fail=1` it returns 303 to `index.html?error=1[&fail=1]`. Still binds `127.0.0.1:0`; body size cap unchanged.
+- Unit tests: test_fixtures_deterministic adds a byte-identical regeneration check against the committed challenge.png and meta.json. test_fixture_server adds success/failure/fail=1/unknown-case/traversal cases for the new route. The existing 'no http in pages' scan covers the new dirs.
+- tests/e2e/test_visual_qa_e2e.py (`pytest.mark.e2e`): real headless `SB(headless=True)` (webdriver mode; before writing, read `adapters/seleniumbase/capabilities.py` to confirm screenshot.element/type.human/click.plain resolve in that mode, and assert `adapter.capabilities()` contains them). Snapshot/restore `sb_config.__dict__`. Policy(allowed_domains=('127.0.0.1',), plugins={'visual_qa': True}, external_ai=ExternalAIPolicy(enabled=True, provider='gemini')). ChallengeHint(image_selector='#captchaImage', input_selectors=('#captchaInput',), submit_selector='#submitBtn'). Cases: (a) a test-local stub VisionProvider returning the meta answer gives SOLVED, vision_calls 1; (b) a real `GeminiVisionProvider` with a fake client_factory returning the meta JSON gives SOLVED, and the request image is the Pillow-downscaled crop (zero outbound network); (c) `?fail=1` gives FAILED with attempts == max_attempts and vision_calls == attempts; (d) no_challenge without a hint gives NOT_DETECTED; (e) default Policy() gives BLOCKED with zero vision calls. Inject a no-op `sleep` and `backoff_base_seconds=0`.
+- tests/e2e/test_turnstile_e2e.py (`pytest.mark.e2e`): real headless `sb_cdp.Chrome(url, headless=True)` (PURE_CDP, captcha.auto -> `solve_captcha()`, use_cdp=True per sb_cdp.py L2742-L2743, so no PyAutoGUI). Snapshot/restore sb_config; the test owns teardown. Cases: challenge/ with policy enabled gives SOLVED (plugin 'turnstile'); pending/ gives FAILED with error_code SV_VERIFY_FAILED within max_attempts=2; no_challenge/ gives NOT_DETECTED; challenge/ with `Policy()` gives BLOCKED. Inject a no-op `sleep`. If SB's real click path cannot clear the synthetic widget deterministically, STOP and report to the user. Do not dispatch the click from the test, do not skip, do not loosen asserts.
+- Golden link: add `"fixture": "tests/fixtures/pages/visual_qa/color_plus_number/"` and `"image_sha256"` (SHA-256 of the committed challenge.png) to the golden JSON. test_vision_golden asserts the file exists and its hash matches, and builds the request from the real PNG bytes. The prompt hash is unchanged because the prompt excludes image bytes.
+- Ledger `Design Choices (Phase 3)`: the Pillow bundled-font reconciliation of the tests/AGENTS.md 'fixed font' rule, Turnstile marker-only synthetic fixture rationale, server route design, E2E session choices; note to confirm Linux CI byte-identity of challenge.png. CHANGE_HISTORY.md: cite the sb_cdp.py lines used for the widget design.
 
 **Acceptance Criteria:**
-- Every fixture page is synthetic and self-contained, with no external URLs (grep for `http` in `tests/fixtures/pages` finds only none or relative references). `challenge.png` regenerates byte-identically.
-- The fixture server binds only to `127.0.0.1`. The redirect goes to `localhost` on the same port. No test disables or bypasses the `tests/conftest.py` socket guard.
-- E2E tests are marked `e2e` and pass headless for `SB()` (UC and the CDP switch), `BaseCase`, `Driver()` and `sb_cdp.Chrome()`. They cover snapshot, crop, type_text, click (`#result == 'ok'`), `dom.read`, the iframe, and redirect domain re-read.
-- `tests/compatibility/test_runtime_probe.py` is marked `compat` and passes for all four session types, with live probe results consistent with `static_report()`.
-- There are no `time.sleep` calls in tests, and no retries or skips were added. Default `addopts` is unchanged, and `scripts/verify.py` is unchanged or only extended.
-- `ci.yml` adds no new `uses:` entries; every action remains pinned to a full 40-character SHA. It keeps `permissions: contents: read`, has no `continue-on-error`, and has no `pull_request_target`.
-- The ledger records runtime measurements, any flakiness and the headless strategy for each session type.
-- `uv run python scripts/verify.py` exits 0 locally, with real headless Chrome.
+- All new fixture pages are self-contained: no external URLs, no 'http' strings, no Cloudflare scripts/sitekeys/iframes/logos/text; only the documented marker names are used.
+- challenge.png regenerates byte-identically from seed 1042, and meta.json matches.
+- The server binds only 127.0.0.1:0; the legacy `/submit` and `/redirect` are unchanged; the new route rejects unknown cases and traversal.
+- E2E: VisualQA SOLVED (stub + real provider with fake client), FAILED under ?fail=1 with budget counts, NOT_DETECTED on no_challenge, BLOCKED under Policy(); Turnstile SOLVED on challenge/, FAILED SV_VERIFY_FAILED on pending/, NOT_DETECTED on no_challenge/, BLOCKED under Policy().
+- E2E uses zero time.sleep, zero skips, zero retries-on-flake, zero outbound network (socket guard active), and restores sb_config.
+- The golden JSON links the committed challenge.png by SHA-256 and the golden test asserts it.
+- tests/compatibility/sb_api_snapshot.json, .importlinter and ci.yml are untouched; no new dependencies.
+- `uv run python scripts/verify.py` exits 0.

@@ -212,6 +212,14 @@ class VisionRequest(BaseModel):
         default=(),
         description="Input fields the Vision provider is asked to fill.",
     )
+    attempt: int = Field(
+        default=1,
+        ge=1,
+        description=(
+            "1-based solve attempt number within one verify() call; "
+            "providers may use it to select a fallback model."
+        ),
+    )
 
     @field_validator("context_text")
     @classmethod
