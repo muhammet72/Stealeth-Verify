@@ -1,0 +1,31 @@
+# Agent personal files
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Read-only SeleniumBase reference checkout (scripts/sync_sb_reference.py)
+.reference/
+
+# Claude-Gemini loop: per-attempt review reports (state.json and plan.json are committed)
+.agents/loop/reports/
+
+# Secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# SeleniumBase output
+latest_logs/
+archived_logs/
+downloaded_files/

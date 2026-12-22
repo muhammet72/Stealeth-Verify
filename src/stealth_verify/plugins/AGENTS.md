@@ -1,0 +1,59 @@
+# plugins — Section rules
+
+Each plugin recognizes one challenge type, solves it, and verifies that it was solved. Plugins never see the browser or the AI service directly. They work only through the `BrowserAdapter` and `VisionProvider` protocols.
+
+## Current status
+
+| Plugin | Phase | Status |
+| --- | --- | --- |
+| `turnstile.py` | 3 | Delegates to SeleniumBase: `captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard` |
+| `visual_qa.py` | 3 | Crop + context → Gemini → field validation → `type.human` → submit |
+| `grid.py` | 5 | Deferred. Do not implement without a user decision |
+| `slider.py` | 5 | Deferred, `[cv]` extra. Do not implement without a user decision |
+| `audio.py` | 5 | Deferred, `[audio]` extra. Do not implement without a user decision |
+
+## Import rule
+
+Only `stealth_verify.contracts`. Do not import `seleniumbase`, `google.genai`, or `stealth_verify.adapters`. Optional extras (`cv2`, `numpy`, the whisper client) are lazy-imported only inside `solve()`. If one is missing, raise `TerminalError(SV_EXTRA_MISSING)` with the required `pip install "stealth-verify[...]"` command in the message.
+
+## Plugin contract
+
+```python
+class MyPlugin(BasePlugin):
+    name = "my_plugin"
+    challenge_type = ChallengeType.UNKNOWN
+    priority = 50                                   # higher runs first
+    requires = frozenset({Capability.CLICK_PLAIN})  # UNSUPPORTED if the adapter lacks it
+    sends_to_external_ai = False
+
+    def detect(self, snap, hint): ...   # pure function: looks only at snapshot and hint
+    def solve(self, ctx, det): ...      # uses the adapter and provider through ctx
+    def verify(self, ctx, det): ...     # looks at the fresh snapshot in ctx, returns bool
+```
+
+## Invariants
+
+- `detect()` never touches the browser, never goes to the network, and has no side effects. It always returns the same result for the same snapshot.
+- If a `ChallengeHint` is given, the hint is used instead of heuristic detection.
+- `verify()` returns `True` only when there is concrete evidence the challenge was passed (the widget disappeared, the token field filled, the form advanced). "I saw no error" alone is not enough.
+- A plugin that uses external AI declares `sends_to_external_ai = True`. If the policy does not allow it, the plugin never runs.
+- A plugin never writes its own retry loop. Retrying is the orchestrator's job. On a transient error, raise `RetryableError`.
+- A plugin never re-implements something SeleniumBase already does. If needed, add a new capability to the adapter (`add-capability` skill).
+
+## External plugins
+
+They are discovered through the `stealth_verify.plugins` entry point group, but they are not loaded unless their name is in the `enabled_plugins` list in config.
+
+## Tests
+
+Required for every plugin:
+
+1. `tests/unit/plugins/test_<name>.py`: detect, solve, verify with the fake adapter/provider.
+2. `tests/fixtures/pages/<name>/`: a local challenge page (`fixture-page` skill).
+3. `tests/e2e/test_<name>_e2e.py`: a local page with real SeleniumBase.
+
+## Do not
+
+- Copy a real site's HTML, images, or selectors as a fixture.
+- Add business logic specific to one site (login flows, scraping, downloads). That is the host application's job.
+- Start implementing the deferred plugins (grid, slider, audio) without a user decision.
