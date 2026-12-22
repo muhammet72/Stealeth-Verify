@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 import pytest
+from conftest import FakeBrowserAdapter, make_snapshot
 
 from stealth_verify import StealthVerifier
 from stealth_verify.contracts import (
@@ -21,7 +22,6 @@ from stealth_verify.contracts import (
 )
 from stealth_verify.contracts.errors import RetryableError, TerminalError
 from stealth_verify.plugins.audio import AudioPlugin
-from tests.conftest import FakeBrowserAdapter, make_snapshot
 
 
 class _FakeAudioProvider:
