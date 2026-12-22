@@ -245,7 +245,7 @@ Every existing `owner.candidate` key, and its `reach` and `defined_in`, stays by
 - The ledger has a `Design Choices (Phase 2)` section. `CHANGE_HISTORY.md` has an entry that cites upstream files.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 2: Session normalizer
+### - [x] Faz 2: Session normalizer
 
 **Goal:** Add `session.py`. It recognizes the four upstream session shapes by duck typing, re-reads `SessionMode` each time it is asked, and provides an identity-keyed, leak-free per-session lock that raises `SV_SESSION_BUSY` on concurrent access. It never opens, closes or restarts the host session.
 

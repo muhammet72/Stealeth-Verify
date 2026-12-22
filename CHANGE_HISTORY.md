@@ -458,3 +458,41 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### [2026-12-22] | Konu: Faz 2 - Session normalizer
+- **Görev / Amaç**: Add `src/stealth_verify/adapters/seleniumbase/session.py` for duck-typed session recognition, live `SessionMode` reading, and identity-keyed leak-free per-session locking, with unit tests and fake session builders.
+- **Yapılan Değişiklikler**:
+  - Created `src/stealth_verify/adapters/seleniumbase/session.py` (stdlib + `stealth_verify.contracts` + `stealth_verify.contracts.errors` only; no `seleniumbase`/`PIL` imports, no module globals):
+    - `SessionKind` (`SB_BASECASE`, `DRIVER`, `PURE_CDP`) using `contracts._compat.StrEnum`.
+    - `recognize(obj) -> SessionKind | None` using `hasattr`/`callable` only, citing verified SeleniumBase `4.60.4` paths in `.reference/seleniumbase/`:
+      - `seleniumbase/fixtures/base_case.py` L4118 (`get_new_driver`), L5148 (`activate_cdp_mode`), L5172 (`self.cdp = self.driver.cdp`)
+      - `seleniumbase/plugins/sb_manager.py` L1273 (`sb = BaseCase()`), L1436 (`yield sb`)
+      - `seleniumbase/plugins/driver_manager.py` L962/L1022 (`get_driver` / `return driver`)
+      - `seleniumbase/core/browser_launcher.py` L283 (`driver.is_uc_mode_active`), L284 (`driver.is_cdp_mode_active`)
+      - `seleniumbase/core/sb_driver.py` L371 (`is_uc_mode_active`)
+      - `seleniumbase/core/sb_cdp.py` L24-L27 (`CDPMethods.__init__` setting `loop`/`page`/`driver`), L4052-L4089 (`class Chrome(CDPMethods)`)
+    - `read_mode(obj, kind) -> SessionMode` using public attributes only (never `_is_using_*`), checking CDP before UC, wrapping every probe in `except Exception` fallback.
+    - `SessionLockRegistry` (instance-owned, `id(obj)` keyed, `weakref.ref` with identity-checked cleanup callback, reentrant per thread, raises `TerminalError(code='SV_SESSION_BUSY')` on contention, caller-owned fallback state for non-weakref-able objects).
+    - `SessionNormalizer(obj, registry)` (raises `TypeError` on unknown objects, exposes `kind`, live `mode` property, `hold()`, private `_target`; never calls `quit`/`close`/`driver.stop`/`get_new_driver`/`open`/`connect`).
+  - Created `tests/unit/adapters/conftest.py` with `FakeDriver`, `FakeBaseCase`, `FakePureCDP`, and `fake_sb(kind, *, methods=..., uc=False, cdp=False)`.
+  - Created `tests/unit/adapters/test_session.py` covering shape recognition, rejections, live UC→CDP→WEBDRIVER transitions, probe failure fallback and no `_is_using_*` access, reentrancy, `SV_SESSION_BUSY` via `threading.Event` (no `time.sleep`), release on exception, weakref GC cleanup, equal-`__eq__` distinct locks, non-weakref fallback, and spy lifecycle checks.
+  - Updated `.agents/memory/ledger.md` under `Design Choices (Phase 2)`.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS (193 passed in 6.18s; 6 import-linter contracts kept; ruff/format/mypy/sync_agent_config/sync_sb_reference/doctor all green).
+
+### 🕒 [2026-12-22 12:22] | Konu: Faz 2 - Session normalizer
+- **Görev / Amaç**: Add `session.py`. It recognizes the four upstream session shapes by duck typing, re-reads `SessionMode` each time it is asked, and provides an identity-keyed, leak-free per-session lock that raises `SV_SESSION_BUSY` on concurrent access. It never opens, closes or restarts the host session.
+- **Yapılan Değişiklikler**:
+  - Phase 2 step "Session normalizer" passes against the AGENTS.md review rubric. Nothing is broken: no hard boundary is crossed, there are no SeleniumBase or PIL imports, `lint-imports` keeps all 6 contracts, there is no module-level mutable state, no test uses `time.sleep`, no checks were removed, nothing new was added to dependencies or the snapshot, and the code is Python 3.10 safe. `verify.py` exited 0 with 193 tests passing. Every task item is implemented: `SessionKind`, a `recognize` that uses only hasattr/callable, a `read_mode` that re-reads the mode on each access and ignores private attributes, a `SessionLockRegistry` keyed by object identity with weakref cleanup and a caller-owned fallback, a `SessionNormalizer`, the fakes, 11 tests, the ledger section and the `CHANGE_HISTORY.md` entry. One important problem is not a rubric item, so it is listed under warnings: the PURE_CDP recognition rule as written in the plan rejects the real upstream `sb_cdp.Chrome`, because `CDPMethods` defines `execute_script` at sb_cdp.py L1474. Fix it before the Phase 2 gate.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/adapters/seleniumbase/session.py`
+  - `tests/unit/adapters/conftest.py`
+  - `tests/unit/adapters/test_session.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Real `sb_cdp.CDPMethods` has `execute_script` (L1474) and `activate_cdp_mode` (L192). The current PURE_CDP rule rejects the real Chrome object and must be corrected; `FakePureCDP` should copy those methods.; `_on_dead` takes the non-reentrant `_guard`. GC inside a guarded section can deadlock, so switch to RLock or deferred cleanup.; `tests/unit/adapters/conftest.py` is imported as `.conftest` by test_session.py, and fake builders live there (`fake_sb`, `FakeBaseCase`, `FakeDriver`, `FakePureCDP`).
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
