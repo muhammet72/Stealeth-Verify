@@ -765,3 +765,39 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### 🕒 [2026-12-22] | Konu: Faz 3 — VisualQAPlugin (plugins/visual_qa.py)
+- **Görev / Amaç**: Add a deterministic `VisualQAPlugin` that crops only the challenge element, sends sanitized form context to the injected `VisionProvider`, formats/types answers through SeleniumBase capabilities, submits once, and verifies clearance from the fresh snapshot.
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/plugins/_text.py`: stdlib-only `sanitize_context(text: str | None) -> str | None` eklendi (Unicode `Cc`/`Cf` temizleme, boşluk sıkıştırma, 200 karakter sınırı, `None`/boş dönüş).
+  - `src/stealth_verify/plugins/visual_qa.py`: yalnızca `stealth_verify.contracts`, `stealth_verify.contracts.errors` ve `_text` import eden `VisualQAPlugin(BasePlugin)` eklendi (`name="visual_qa"`, `challenge_type=VISUAL_QA`, `priority=50`, `requires={SCREENSHOT_ELEMENT, TYPE_HUMAN, CLICK_PLAIN}`, `sends_to_external_ai=True`). `detect()` hint ve İngilizce/Türkçe sezgisel yollarını destekler; `solve()` `ctx.vision` ve seçici kontrolleri, `crop`, yalnızca `det.inputs` etiketlerinden bağlam, `attempt=ctx.attempt`, `refused`/eksik alan -> `SV_VISION_LOW_CONFIDENCE`, `answer_format` biçimlendirme (`SV_CONFIG_INVALID`), tek `click(submit_selector)` uygular; `verify()` izlenen tüm girişlerin kaybolduğunu doğrular.
+  - `tests/unit/plugins/test_visual_qa.py`: hint eşleşme/eşleşmeme/yanlış tip, TR/EN sezgisel tespit, negatif düz form, determinizm, `sanitize_context`, mutlu yol + log/istek sızıntı kontrolü, `ctx.hint` seçici fallback, eksik vision/seçici (`SV_CONFIG_INVALID`), `refused`/eksik alan (`SV_VISION_LOW_CONFIDENCE`), `answer_format` (geçerli/hatalı), `verify()` True/False/boş ve orchestrator `SV_POLICY_EXTERNAL_AI` + `vision_calls` sayım testleri eklendi.
+  - `.agents/memory/ledger.md`: `Design Choices (Phase 3)` altına seçici hint gereksinimi, `answer_format` davranışı, `attempt` iletimi, `verify()` kuralı ve hint'siz `PageSnapshot.images`/`buttons` açık sorusu kaydedildi.
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/plugins/_text.py`
+  - `src/stealth_verify/plugins/visual_qa.py`
+  - `tests/unit/plugins/test_visual_qa.py`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Yeni bağımlılık eklenmedi; `sb_api_snapshot.json`, `.importlinter`, `.github/workflows/ci.yml`, `scripts/verify.py` ve `plugins/__init__.py` değiştirilmedi; canlı Gemini veya gerçek site çağrısı yapılmadı.
+  - `PageSnapshot` içinde `img`/`canvas`/`button` metaverisi bulunmadığından hint'siz `VisualQAPlugin` çözümü henüz seçici eşleştiremez (`SV_CONFIG_INVALID` ile `ChallengeHint` ister).
+- **Doğrulama / Test**:
+  - `uv run python scripts/verify.py` -> PASS (8/8 checks green, `mypy src` clean on 33 files, 6/6 `import-linter` contracts kept, 375 passed in 110.17s, `doctor --json` OK). Türkçe `İ` casefold birleşik nokta (`i\u0307` -> `i`) düzeltmesi ilk test koşusunun yakaladığı `GÜVENLİK` eşleşme hatasını giderdi.
+
+### 🕒 [2026-12-22 14:02] | Konu: Faz 3 - VisualQAPlugin (plugins/visual_qa.py)
+- **Görev / Amaç**: Add a deterministic Visual Q&A plugin that crops only the challenge element, sends sanitized form context to the injected VisionProvider, types the formatted answer through SB capabilities, submits, and verifies the form advanced.
+- **Yapılan Değişiklikler**:
+  - VisualQAPlugin and plugins/_text.py meet every task and acceptance criterion for this step. Both modules import only stealth_verify.contracts (and errors), _text and stdlib, and lint-imports kept all 6 contracts. Detection works through the hint path (matching by selector or '#field_id'; no match or another challenge_type returns None) and through the EN/TR keyword heuristic at confidence 0.6, with a docstring and ledger note on the PageSnapshot img/button gap. solve() raises SV_CONFIG_INVALID for a missing vision provider or a missing image/submit selector (det or ctx.hint) and crops only image_selector. context_text is built only from the sanitized placeholder, aria_label and label_text of det.inputs. attempt is propagated. A refused response or a missing field raises SV_VISION_LOW_CONFIDENCE. answer_format errors raise SV_CONFIG_INVALID, and every answer is formatted before anything is typed. type_text runs per field and click runs once on submit. There is no sleep, no retry and no logging. verify() needs concrete evidence (the tracked inputs are gone, and an empty det.inputs gives False). The checked contract types match: SolveContext.answer_format is str|None, VisionRequest.attempt has ge=1 and context_text is capped at 200, and the orchestrator passes vision only when sends_to_external_ai is set. The tests cover the hint, heuristic, negative, determinism, happy path (URL, dom_summary, values and image bytes asserted absent from the request and logs), sanitization, error codes, answer_format, verify True/False, and the orchestrator in both states (BLOCKED with SV_POLICY_EXTERNAL_AI and no solve or crop, and SOLVED with vision_calls=1). verify.py exited 0 with 375 tests passed. No new dependencies, no changes to the snapshot or to verify.py, and no hard-boundary violations.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/plugins/_text.py`
+  - `src/stealth_verify/plugins/visual_qa.py`
+  - `tests/unit/plugins/test_visual_qa.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Uppercase Turkish 'İ' casefolds to 'i\u0307'. Keyword matching normalizes this with replace('i\u0307','i').; VisualQAPlugin.verify returns False when det.inputs is empty (no concrete evidence).; The orchestrator gives the plugin vision=None when sends_to_external_ai is True but the policy blocks it. The policy check happens before solve, so the SV_POLICY_EXTERNAL_AI result is BLOCKED and no crop happens.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

@@ -218,7 +218,7 @@ TESTING: unit (mocked client, fake adapter/provider), golden (`pytest.mark.golde
 - No retry loop, sleep, stealth, user-agent or humanizer code in the plugin.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 3: VisualQAPlugin (plugins/visual_qa.py)
+### - [x] Faz 3: VisualQAPlugin (plugins/visual_qa.py)
 
 **Goal:** Add a deterministic Visual Q&A plugin that crops only the challenge element, sends sanitized form context to the injected VisionProvider, types the formatted answer through SB capabilities, submits, and verifies the form advanced.
 
