@@ -584,3 +584,83 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### 🕒 [2026-12-22] | Konu: Faz 5 — Fixture pages, E2E, runtime contract tests, and CI
+- **Görev / Amaç**: Adaptörü dört gerçek headless SeleniumBase oturum tipi (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`) için tamamen sentetik yerel fixture sayfalarıyla doğrulamak, canlı `probe()` sonuçlarını `static_report()` ile karşılaştırmak ve CI'da yeni üçüncü parti action eklemeden sürücü ön indirmesini etkinleştirmek.
+- **Okunan Upstream Referans Dosyaları (`.reference/seleniumbase/`, `v4.60.4`)**:
+  - `seleniumbase/plugins/sb_manager.py` (`SB` L33, `sb_config` atamaları L1185-L1220, `sb.undetectable` L1318)
+  - `seleniumbase/plugins/driver_manager.py` (`Driver` L67-L130)
+  - `seleniumbase/core/sb_cdp.py` (`activate_cdp_mode` L192, `click` L939, `press_keys` L1350, `type` L1361, `execute_script` L1474, `get_title` L1714, `get_current_url` L1729, `get_page_source` L1744, `quit` L2480, `solve_captcha` L2742, `save_screenshot` L3895, `Chrome` L4052-L4089)
+  - `seleniumbase/fixtures/base_case.py` (`open()` UC→CDP otomatik geçişi L235-L247, `self.cdp = new_driver.cdp` L4557, `self.cdp = self.driver.cdp` L5172, `setUp()` `self.headless = sb_config.headless` L15857, `self.undetectable = sb_config.undetectable` L15929, `self.binary_location = sb_config.binary_location` L15956)
+  - `seleniumbase/plugins/pytest_plugin.py` (`sb_config.headless = config.getoption("headless")` L1732)
+  - `seleniumbase/core/browser_launcher.py` (`is_uc_mode_active`/`is_cdp_mode_active` L283-L284, `uc_activate_cdp_mode` L622/L1033/L5996-L6001, `driver.cdp` L1018/L5965, `driver._is_using_cdp` L1023/L5967, headless `--headless=new` L5234-L5256, `make_uc_driver_from_chromedriver` L5298-L5355/L5516-L5528)
+  - `seleniumbase/core/sb_driver.py` (`DriverMethods.find_element` L24-L32, `is_uc_mode_active` L371, `is_cdp_mode_active` L378)
+  - `seleniumbase/console_scripts/sb_install.py` (`chromedriver`/`uc_driver` L9, L423-L424, L1170-L1257)
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/adapters/seleniumbase/session.py`: `PURE_CDP` tanıma kuralı `not hasattr(obj, "execute_script")` yerine `not hasattr(obj, "is_cdp_mode_active")` olarak düzeltildi (gerçek `sb_cdp.CDPMethods` L1474'te `execute_script`, L192'de `activate_cdp_mode` içerir). `tests/unit/adapters/conftest.py` (`FakePureCDP`) ve `tests/unit/adapters/test_session.py` güncellendi.
+  - `tests/fixtures/generate.py` (deterministik `random.Random(2026)`, yalnızca geometrik kareler, fontsuz, `--case` CLI), `tests/fixtures/pages/adapter/` (`form_image`, `no_challenge`, `iframe`, `redirect`; sıfır harici `http` referansı) ve `tests/fixtures/server.py` (`127.0.0.1:0` `ThreadingHTTPServer`, `POST /submit`, `?fail=1`, `/redirect` → `http://localhost:<port>/adapter/no_challenge/index.html`) oluşturuldu.
+  - `tests/unit/test_fixtures_deterministic.py` ve `tests/unit/test_fixture_server.py` eklendi.
+  - `tests/e2e/` (`__init__.py`, `conftest.py`, `test_sb_context.py`, `test_basecase.py`, `test_driver.py`, `test_pure_cdp.py`) oluşturuldu; tümü headless çalışır, `time.sleep` içermez, `tests/conftest.py` socket guard'ını korur, `sb_config` sızıntısını önler ve adaptörün oturumu kapatmadığını doğrular.
+  - `tests/compatibility/conftest.py` ve `tests/compatibility/test_runtime_probe.py` (`compat` marker) eklendi; dört canlı headless oturum tipinde `probe()` çıktıları `static_report()` ile birebir doğrulandı.
+  - `.github/workflows/ci.yml`: mevcut 3 SHA-40 sabitli action ve `permissions: contents: read` korunarak `Run verification checks` öncesinde `sbase get chromedriver` ve `sbase get uc_driver` ön indirme adımı eklendi (`continue-on-error` ve `pull_request_target` yok).
+  - `.agents/memory/ledger.md`: `Design Choices (Phase 2)` altına runtime ölçümleri, `sb.open()` UC→CDP davranışı, `sb_config` sızıntısı ve oturum başına headless stratejileri eklendi.
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/adapters/seleniumbase/session.py`
+  - `tests/unit/adapters/conftest.py`
+  - `tests/unit/adapters/test_session.py`
+  - `tests/fixtures/generate.py`
+  - `tests/fixtures/server.py`
+  - `tests/fixtures/pages/adapter/form_image/index.html`
+  - `tests/fixtures/pages/adapter/form_image/challenge.png`
+  - `tests/fixtures/pages/adapter/form_image/meta.json`
+  - `tests/fixtures/pages/adapter/no_challenge/index.html`
+  - `tests/fixtures/pages/adapter/no_challenge/meta.json`
+  - `tests/fixtures/pages/adapter/iframe/index.html`
+  - `tests/fixtures/pages/adapter/iframe/frame.html`
+  - `tests/fixtures/pages/adapter/iframe/meta.json`
+  - `tests/fixtures/pages/adapter/redirect/meta.json`
+  - `tests/unit/test_fixtures_deterministic.py`
+  - `tests/unit/test_fixture_server.py`
+  - `tests/e2e/__init__.py`
+  - `tests/e2e/conftest.py`
+  - `tests/e2e/test_sb_context.py`
+  - `tests/e2e/test_basecase.py`
+  - `tests/e2e/test_driver.py`
+  - `tests/e2e/test_pure_cdp.py`
+  - `tests/compatibility/conftest.py`
+  - `tests/compatibility/test_runtime_probe.py`
+  - `.github/workflows/ci.yml`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `tests/compatibility/sb_api_snapshot.json`, `scripts/verify.py`, `pyproject.toml`, `uv.lock`, `.importlinter` ve `AGENTS.md` değiştirilmedi; `tests/__init__.py` oluşturulmadı.
+  - `actionlint` yerelde kurulu olmadığından `.github/workflows/ci.yml` SHA-40 ve politika kontrolleri Python ile doğrulandı; ilk GitHub Actions koşusu gerçek Linux/CI sözdizimi ve sürücü indirme doğrulaması olacaktır.
+  - Windows'ta `ThreadingHTTPServer` kapanırken Chrome keep-alive bağlantısı kesilirse stderr'de zararsız `ConnectionResetError` görülebilir; test sonucunu etkilemez.
+- **Doğrulama / Test**:
+  - `ci.yml` SHA-40 / politika kontrolü -> PASS (`actions/checkout`, `astral-sh/setup-uv`, `actions/upload-artifact` değişmedi)
+  - `tests/fixtures/pages` `http` taraması ve `tests/` `time.sleep` taraması -> PASS (eşleşme yok)
+  - `uv run python scripts/verify.py` -> PASS (8/8 kontrol yeşil, 6/6 import sözleşmesi korundu, **249 passed in 106.17s**, toplam **116.67s**, `doctor --json` geçerli)
+
+### 🕒 [2026-12-22 12:55] | Konu: Faz 5 - Fixture pages, E2E, runtime contract tests, and CI
+- **Görev / Amaç**: Prove the adapter against real headless SeleniumBase for all four session types (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`), using only synthetic local pages. Compare live `probe()` results to the static `doctor` report. Make CI able to run these tests with no new third-party actions.
+- **Yapılan Değişiklikler**:
+  - Phase 5 (Fixture pages, E2E, runtime contract tests, CI) meets the rubric and acceptance criteria. There are four synthetic, self-contained fixture pages and a test checks they contain no 'http' references. challenge.png is generated without fonts from random.Random(2026) and a test checks it regenerates byte-identically. The server binds only to 127.0.0.1:0, and /redirect sends a 302 to localhost on the same port. The tests/conftest.py socket guard is unchanged and still active, and it allows both loopback hosts. The E2E modules are marked `e2e`; tests/compatibility/test_runtime_probe.py is marked `compat`. Both markers are registered under --strict-markers, and addopts is unchanged. There is no time.sleep (wait_until uses Event.wait), no retries and no skips. verify.py is unchanged. ci.yml adds only a `run:` step (`sbase get chromedriver` and `sbase get uc_driver`, both supported by sb_install.py L9/L380/L1180). It keeps all three SHA-pinned actions and `permissions: contents: read`, with no continue-on-error and no pull_request_target. The PURE_CDP recognition fix in session.py checks for a missing `is_cdp_mode_active`. That matches upstream: sb_cdp.py defines execute_script (L1474) and activate_cdp_mode (L192), but not is_cdp_mode_active or get_new_driver. The unit tests and FakePureCDP were updated to match. The cited upstream lines are correct: pytest_plugin.py L1732 and base_case.py L15857. verify.py exits 0 locally with 249 tests passing and about 117s total.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `.github/workflows/ci.yml`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/adapters/seleniumbase/session.py`
+  - `tests/unit/adapters/conftest.py`
+  - `tests/unit/adapters/test_session.py`
+  - `tests/compatibility/conftest.py`
+  - `tests/compatibility/test_runtime_probe.py`
+  - `tests/e2e/`
+  - `tests/fixtures/`
+  - `tests/unit/test_fixture_server.py`
+  - `tests/unit/test_fixtures_deterministic.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - In SB 4.60.4, BaseCase.open(url) in UC mode switches to CDP automatically (base_case.py L235-L247). Use sb.driver.get(url) to stay in UC.; SB(uc=True) and sb_cdp.Chrome() change the module-global seleniumbase.config and do not restore it (sb_manager.py L1185-L1220). Tests must snapshot and restore sb_config.__dict__, or later BaseCase tests see UC mode and binary_location='_chrome_'.; tests/e2e/__init__.py is required so tests/e2e/conftest.py does not shadow the root tests/conftest.py. Never add tests/__init__.py.; The full verify.py run takes about 117s locally on Windows; CI timeout-minutes is still 20.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

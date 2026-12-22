@@ -1,0 +1,16 @@
+{
+  "case": "form_image",
+  "plugin": "adapter",
+  "expected_status": "solved",
+  "fields": {
+    "answer": {
+      "value": "4",
+      "shape": "square",
+      "count": 4
+    }
+  },
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 2026
+  }
+}

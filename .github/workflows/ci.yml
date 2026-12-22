@@ -38,6 +38,14 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --locked --python ${{ matrix.python-version }}
 
+      # Pre-fetch drivers outside pytest so SeleniumBase never downloads inside
+      # the socket-guarded test suite (browser_launcher.py L5298-L5355;
+      # sb_install.py L9, L1180-L1257).
+      - name: Pre-fetch SeleniumBase drivers
+        run: |
+          uv run --python ${{ matrix.python-version }} sbase get chromedriver
+          uv run --python ${{ matrix.python-version }} sbase get uc_driver
+
       - name: Run verification checks
         run: uv run --python ${{ matrix.python-version }} python scripts/verify.py
 

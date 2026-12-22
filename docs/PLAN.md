@@ -410,7 +410,7 @@ Add `_session_locks` to `__slots__`, created in `__init__` with a function-local
 - `StealthVerifier.verify` wraps a recognized raw session and still raises `TypeError` for invalid objects. All prior verifier and orchestrator invariant tests pass unchanged.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 5: Fixture pages, E2E, runtime contract tests, and CI
+### - [x] Faz 5: Fixture pages, E2E, runtime contract tests, and CI
 
 **Goal:** Prove the adapter against real headless SeleniumBase for all four session types (`SB()`, `BaseCase`, `Driver()`, `sb_cdp.Chrome()`), using only synthetic local pages. Compare live `probe()` results to the static `doctor` report. Make CI able to run these tests with no new third-party actions.
 

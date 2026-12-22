@@ -41,12 +41,12 @@ def test_recognize_rejects_unrelated_and_partial_objects() -> None:
         is_cdp_mode_active=lambda: False,
         execute_script=lambda _s: None,
     )
-    pure_cdp_with_execute_script = types.SimpleNamespace(
+    pure_cdp_with_is_cdp_mode_active = types.SimpleNamespace(
         loop=object(),
         page=object(),
         get_page_source=lambda: "",
         solve_captcha=lambda: None,
-        execute_script=lambda _s: None,
+        is_cdp_mode_active=lambda: True,
     )
     pure_cdp_missing_page = types.SimpleNamespace(
         loop=object(),
@@ -65,7 +65,7 @@ def test_recognize_rejects_unrelated_and_partial_objects() -> None:
         {},
         partial_basecase,
         driver_with_get_new_driver,
-        pure_cdp_with_execute_script,
+        pure_cdp_with_is_cdp_mode_active,
         pure_cdp_missing_page,
         non_callable_driver,
     ):

@@ -1,0 +1,11 @@
+{
+  "case": "redirect",
+  "plugin": "adapter",
+  "expected_status": "not_detected",
+  "endpoint": "/redirect",
+  "target_path": "/adapter/no_challenge/index.html",
+  "generator": {
+    "script": "static",
+    "seed": 0
+  }
+}

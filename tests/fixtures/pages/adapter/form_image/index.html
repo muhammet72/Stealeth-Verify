@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Form Challenge</title>
+  </head>
+  <body>
+    <main>
+      <h1>Count the squares</h1>
+      <img id="challenge" src="challenge.png" alt="Synthetic square grid" width="240" height="80">
+      <form id="challenge-form" method="post" action="/submit">
+        <label for="answer">Square count</label>
+        <input id="answer" name="answer" type="text" autocomplete="off">
+        <button id="submit" type="submit">Submit</button>
+      </form>
+      <p id="result" aria-live="polite"></p>
+    </main>
+    <script>
+      (function () {
+        var form = document.getElementById("challenge-form");
+        var result = document.getElementById("result");
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          var body = new URLSearchParams(new FormData(form));
+          fetch("/submit" + window.location.search, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString()
+          })
+            .then(function (resp) { return resp.json(); })
+            .then(function (data) {
+              result.textContent = data.ok ? "ok" : "error";
+            })
+            .catch(function () {
+              result.textContent = "error";
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>

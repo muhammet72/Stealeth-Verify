@@ -72,6 +72,12 @@ class FakePureCDP:
     def solve_captcha(self, *args: Any, **kwargs: Any) -> None:
         return None
 
+    def execute_script(self, expression: str) -> Any:
+        return None
+
+    def activate_cdp_mode(self, url: str | None = None, **kwargs: Any) -> None:
+        return None
+
 
 def _attach_methods(
     target: object,

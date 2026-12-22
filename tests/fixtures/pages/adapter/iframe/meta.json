@@ -1,0 +1,10 @@
+{
+  "case": "iframe",
+  "plugin": "adapter",
+  "expected_status": "not_detected",
+  "fields": {},
+  "generator": {
+    "script": "static",
+    "seed": 0
+  }
+}

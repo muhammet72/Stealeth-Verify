@@ -47,8 +47,9 @@ def recognize(obj: object) -> SessionKind | None:
       ``seleniumbase/core/browser_launcher.py`` L284).
     - ``SessionKind.PURE_CDP``: has ``loop`` and ``page``, callable
       ``get_page_source`` and ``solve_captcha``, and no ``get_new_driver`` or
-      ``execute_script`` (``seleniumbase/core/sb_cdp.py`` L24-L27,
-      L4052-L4089).
+      ``is_cdp_mode_active`` (``seleniumbase/core/sb_cdp.py`` L24-L27,
+      L192, L1474, L4052-L4089). Note ``CDPMethods`` defines
+      ``execute_script`` (L1474) and ``activate_cdp_mode`` (L192).
     - Anything else: returns ``None``.
     """
     if obj is None:
@@ -63,7 +64,7 @@ def recognize(obj: object) -> SessionKind | None:
         return SessionKind.DRIVER
     if (
         not hasattr(obj, "get_new_driver")
-        and not hasattr(obj, "execute_script")
+        and not hasattr(obj, "is_cdp_mode_active")
         and hasattr(obj, "loop")
         and hasattr(obj, "page")
         and _has_callable(obj, "get_page_source")
