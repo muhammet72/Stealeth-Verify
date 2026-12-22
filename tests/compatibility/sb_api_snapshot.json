@@ -144,6 +144,28 @@
       "present": true,
       "reach": "via_sb_cdp_namespace"
     },
+    "seleniumbase.core.sb_cdp.CDPMethods.get_gui_element_center": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_gui_element_center",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
     "seleniumbase.core.sb_cdp.CDPMethods.get_html": {
       "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.get_html",
       "parameters": [
@@ -205,6 +227,43 @@
         },
         {
           "default": "0.27",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeframe"
+        }
+      ],
+      "present": true,
+      "reach": "via_sb_cdp_namespace"
+    },
+    "seleniumbase.core.sb_cdp.CDPMethods.gui_drag_drop_points": {
+      "defined_in": "seleniumbase.core.sb_cdp:CDPMethods.gui_drag_drop_points",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "x1"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "y1"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "x2"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "y2"
+        },
+        {
+          "default": "0.35",
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "timeframe"
         }
@@ -483,6 +542,43 @@
           "default": "True",
           "kind": "POSITIONAL_OR_KEYWORD",
           "name": "scroll"
+        }
+      ],
+      "present": true,
+      "reach": "class_method"
+    },
+    "seleniumbase.fixtures.base_case.BaseCase.drag_and_drop_with_offset": {
+      "defined_in": "seleniumbase.fixtures.base_case:BaseCase.drag_and_drop_with_offset",
+      "parameters": [
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "self"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "selector"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "x"
+        },
+        {
+          "default": null,
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "y"
+        },
+        {
+          "default": "'css selector'",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "by"
+        },
+        {
+          "default": "None",
+          "kind": "POSITIONAL_OR_KEYWORD",
+          "name": "timeout"
         }
       ],
       "present": true,

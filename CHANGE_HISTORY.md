@@ -1141,3 +1141,43 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+
+### 🕒 [2026-12-22] | Konu: `tests/compatibility/sb_api_snapshot.json` — Faz 3 `drag.offset` eklentisi (Rubric #4)
+- **Görev / Amaç**: Faz 3 kapsamında `drag.offset` yeteneği için 3 yeni SeleniumBase `4.60.4` metod imzasını `tests/compatibility/sb_api_snapshot.json` dosyasına eklemek (mevcut 33 kayıt byte-birebir değişmeden korundu: `OLD=33, NEW=36, CHANGED=0`).
+- **Eklenen Snapshot Kayıtları**:
+  - `seleniumbase.fixtures.base_case.BaseCase.drag_and_drop_with_offset` (`base_case.py` L3066, `class_method`) — WebDriver/UC `drag.offset` yolu.
+  - `seleniumbase.core.sb_cdp.CDPMethods.gui_drag_drop_points` (`sb_cdp.py` L2977, `browser_launcher.py` L882, `via_sb_cdp_namespace`) — CDP/PURE_CDP `drag.offset` yolu.
+  - `seleniumbase.core.sb_cdp.CDPMethods.get_gui_element_center` (`sb_cdp.py` L1951, `browser_launcher.py` L910, `via_sb_cdp_namespace`) — CDP `drag.center` yardımcı kaydı (`Capability` enum dışı).
+- **Not (Upstream İmza Doğrulaması)**: `CDPMethods.drag_and_drop` (`sb_cdp.py` L1024, `browser_launcher.py` L836) `(drag_selector, drop_selector, timeout=None, scroll=True)` biçiminde iki CSS seçici aldığı için koordinat taşıyamıyor; bu nedenle CDP yolu gerçekten `(x1, y1, x2, y2)` kabul eden `gui_drag_drop_points` + ekran merkezi döndüren `get_gui_element_center` ikilisine bağlandı.
+- **Doğrulama / Test**:
+  - `uv run pytest tests/compatibility/test_seleniumbase_contract.py --update-snapshot` -> PASS (`1 passed`).
+
+### 🕒 [2026-12-22 20:32] | Konu: Faz 3 - SliderPlugin ([cv] extra) & drag.offset adapter capability
+- **Görev / Amaç**: Add the drag.offset capability, delegated to upstream SeleniumBase, and a lazily-imported CV SliderPlugin with an injectable offset seam, without breaking existing snapshot entries.
+- **Yapılan Değişiklikler**:
+  - Phase 3 (SliderPlugin [cv] + drag.offset) passes. No rubric blockers. verify.py exits 0 (524 tests passed, lint-imports 6/6 kept, mypy clean, sync_sb_reference OK at v4.60.4). Upstream citations checked against .reference/seleniumbase: CDPMethods.drag_and_drop at sb_cdp.py:1024 takes (drag_selector, drop_selector), so the plan's CDP path could not carry coordinates. The implementer's switch to gui_drag_drop_points (sb_cdp.py:2977, assigned at browser_launcher.py:882) plus get_gui_element_center (sb_cdp.py:1951, assigned at browser_launcher.py:910) is correct. The WebDriver/UC path uses BaseCase.drag_and_drop_with_offset (base_case.py:3066), as planned. The adapter adds argument shims only, with no movement, easing or humanizer logic. The snapshot change is additive: 3 new entries, no existing entries in the diff, and a matching CHANGE_HISTORY.md entry (Rubric #4 satisfied). slider.py imports only stdlib and contracts at module level. cv2/numpy are imported only inside _cv_gap_offset, and the exact SV_EXTRA_MISSING message is tested through sys.modules['cv2']=None. The lazy-import subprocess test covers cv2 and numpy. SV_EXTRA_MISSING, SV_RETRYABLE and SV_CONFIG_INVALID already exist in the core/exceptions.py table. The default-deny policy is unchanged, and the orchestrator test confirms BLOCKED under the default Policy. probe() skips the non-enum 'drag.center' row through _CAPABILITY_BY_VALUE, so it never resolves on its own (tested).
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`
+  - `src/stealth_verify/adapters/seleniumbase/capabilities.py`
+  - `src/stealth_verify/contracts/adapter.py`
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `tests/compatibility/sb_api_snapshot.json`
+  - `tests/conftest.py`
+  - `tests/unit/adapters/test_adapter.py`
+  - `tests/unit/adapters/test_capabilities.py`
+  - `tests/unit/contracts/snapshots/enum_values.json`
+  - `tests/unit/contracts/snapshots/model_schemas.json`
+  - `tests/unit/contracts/test_models.py`
+  - `tests/unit/contracts/test_protocols.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `src/stealth_verify/plugins/slider.py`
+  - `tests/unit/plugins/test_slider.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Orchestrator verify() receives the post-solve snapshot as ctx.snapshot, so hint-only detections without iframe_selector fail closed (Grid and Slider).; gui_* CDP methods use PyAutoGUI screen coordinates and FileLock upstream, so they need a display.; Simulate a missing extra with monkeypatch.setitem(sys.modules, 'cv2', None).; The ledger.md entry for phase 3 is still pending.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

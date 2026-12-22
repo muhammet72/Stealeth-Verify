@@ -407,3 +407,29 @@ def test_challenge_type_grid_and_hint_tile_selectors() -> None:
         "submit_selector",
         "tile_selectors",
     }.issubset(schema_props)
+
+
+def test_challenge_type_slider_and_hint_slider_selectors() -> None:
+    assert ChallengeType.SLIDER == "slider"
+    assert ChallengeType.SLIDER.value == "slider"
+
+    default_hint = ChallengeHint()
+    assert default_hint.slider_selector is None
+    assert default_hint.track_selector is None
+
+    hint = ChallengeHint(
+        image_selector="#bg",
+        slider_selector="#handle",
+        track_selector="#piece",
+        challenge_type=ChallengeType.SLIDER,
+    )
+    assert hint.slider_selector == "#handle"
+    assert hint.track_selector == "#piece"
+    with pytest.raises(ValidationError):
+        hint.slider_selector = None  # type: ignore[misc]
+
+    schema_props = set(ChallengeHint.model_json_schema()["properties"])
+    assert {
+        "slider_selector",
+        "track_selector",
+    }.issubset(schema_props)

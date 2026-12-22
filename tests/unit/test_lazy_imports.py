@@ -105,3 +105,27 @@ def test_construct_verifier_with_gemini_settings_and_plugins_load_no_heavy_deps(
     assert completed.returncode == 0, (
         f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
     )
+
+
+def test_import_slider_plugin_loads_no_cv_or_heavy_deps() -> None:
+    forbidden = (*FORBIDDEN_MODULES, "cv2", "numpy")
+    code = (
+        "import sys\n"
+        "import stealth_verify\n"
+        "import stealth_verify.plugins.slider as slider_mod\n"
+        "plugin = slider_mod.SliderPlugin()\n"
+        "assert plugin.name == 'slider'\n"
+        f"forbidden = {forbidden!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )

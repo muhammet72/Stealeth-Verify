@@ -290,3 +290,69 @@ def test_driver_screenshot_fallback_skips_basecase_save_screenshot() -> None:
     assert strategy.row.owner == "seleniumbase.core.sb_driver.DriverMethods"
     assert strategy.row.candidate == "find_element"
     assert strategy.invoke("#el") == b"png-bytes"
+
+
+def test_probe_drag_offset_per_mode_and_delegates_arguments() -> None:
+    calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    def fake_drag_points(
+        x1: float, y1: float, x2: float, y2: float, timeframe: float = 0.35
+    ) -> None:
+        calls.append(("gui_drag_drop_points", (x1, y1, x2, y2)))
+
+    def fake_drag_offset(
+        selector: str, x: int, y: int, by: str = "css selector", timeout: Any = None
+    ) -> None:
+        calls.append(("drag_and_drop_with_offset", (selector, x, y)))
+
+    # CDP mode resolves to cdp.gui_drag_drop_points.
+    sb_cdp = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(sb_cdp, FakeBaseCase)
+    sb_cdp.cdp = _make_cdp_namespace(gui_drag_drop_points=fake_drag_points)
+    resolved_cdp = capabilities.probe(sb_cdp, SessionMode.CDP)
+    cdp_strategy = capabilities.require(resolved_cdp, Capability.DRAG_OFFSET)
+    assert cdp_strategy.row.candidate == "gui_drag_drop_points"
+    assert cdp_strategy.path == ("cdp", "gui_drag_drop_points")
+    cdp_strategy.invoke(10.0, 20.0, 130.0, 20.0)
+
+    # PURE_CDP strips leading 'cdp'.
+    pure = fake_sb(
+        SessionKind.PURE_CDP,
+        methods={"gui_drag_drop_points": fake_drag_points},
+    )
+    resolved_pure = capabilities.probe(pure, SessionMode.PURE_CDP)
+    pure_strategy = capabilities.require(resolved_pure, Capability.DRAG_OFFSET)
+    assert pure_strategy.path == ("gui_drag_drop_points",)
+
+    # UC / WEBDRIVER BaseCase resolves to BaseCase.drag_and_drop_with_offset.
+    sb_wd = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={"drag_and_drop_with_offset": fake_drag_offset},
+    )
+    resolved_wd = capabilities.probe(sb_wd, SessionMode.WEBDRIVER)
+    wd_strategy = capabilities.require(resolved_wd, Capability.DRAG_OFFSET)
+    assert wd_strategy.row.candidate == "drag_and_drop_with_offset"
+    wd_strategy.invoke("#thumb", 120, 0)
+
+    # Companion drag.center row alone never yields DRAG_OFFSET.
+    only_center = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(only_center, FakeBaseCase)
+    only_center.cdp = _make_cdp_namespace(
+        get_gui_element_center=lambda selector, timeout=None: (10.0, 20.0)
+    )
+    assert Capability.DRAG_OFFSET not in capabilities.probe(
+        only_center, SessionMode.CDP
+    )
+
+    # Driver without drag method omits DRAG_OFFSET.
+    empty_drv = fake_sb(SessionKind.DRIVER, uc=False, cdp=False)
+    assert Capability.DRAG_OFFSET not in capabilities.probe(
+        empty_drv, SessionMode.WEBDRIVER
+    )
+
+    assert calls == [
+        ("gui_drag_drop_points", (10.0, 20.0, 130.0, 20.0)),
+        ("drag_and_drop_with_offset", ("#thumb", 120, 0)),
+    ]

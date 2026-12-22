@@ -92,6 +92,25 @@ def _call_click(fn: Callable[..., Any], selector: str) -> Any:
     return fn(selector)
 
 
+def _call_drag_offset(
+    fn: Callable[..., Any], selector: str, dx: int, dy: int = 0
+) -> Any:
+    """Map ``(selector, dx, dy)`` onto ``BaseCase.drag_and_drop_with_offset``."""
+    return fn(selector, dx, dy)
+
+
+def _call_drag_points(
+    fn: Callable[..., Any], x1: float, y1: float, x2: float, y2: float
+) -> Any:
+    """Map ``(x1, y1, x2, y2)`` onto ``CDPMethods.gui_drag_drop_points``."""
+    return fn(x1, y1, x2, y2)
+
+
+def _call_element_center(fn: Callable[..., Any], selector: str) -> Any:
+    """Read element screen center via ``CDPMethods.get_gui_element_center``."""
+    return fn(selector)
+
+
 def _call_screenshot_file(
     fn: Callable[..., Any], selector: str, folder: str, name: str
 ) -> Any:
@@ -134,6 +153,9 @@ def _call_zero_arg(fn: Callable[..., Any]) -> Any:
 CALL_ADAPTERS: dict[str, Callable[..., Any]] = {
     "type": _call_type,
     "click": _call_click,
+    "drag_offset": _call_drag_offset,
+    "drag_points": _call_drag_points,
+    "element_center": _call_element_center,
     "screenshot_file": _call_screenshot_file,
     "screenshot_png": _call_screenshot_png,
     "dom_html": _call_dom_html,
@@ -378,6 +400,47 @@ STRATEGY_TABLE: tuple[StrategyRow, ...] = (
         None,
         "zero_arg",
         ("url",),
+    ),
+    # drag.offset — CDP uses gui_drag_drop_points (sb_cdp.py L2977;
+    # browser_launcher.py L882) paired with get_gui_element_center (sb_cdp.py
+    # L1951; browser_launcher.py L910), because CDPMethods.drag_and_drop
+    # (sb_cdp.py L1024; browser_launcher.py L836) accepts two CSS selectors
+    # rather than coordinates. WebDriver/UC uses BaseCase.drag_and_drop_with_offset
+    # (base_case.py L3066).
+    StrategyRow(
+        "drag.offset",
+        "gui_drag_drop_points",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "gui_drag_drop_points"),
+        None,
+        "drag_points",
+        ("x1", "y1", "x2", "y2"),
+    ),
+    StrategyRow(
+        "drag.offset",
+        "drag_and_drop_with_offset",
+        _BASE_CASE,
+        "class_method",
+        _MODES_WD_UC,
+        ("drag_and_drop_with_offset",),
+        None,
+        "drag_offset",
+        ("selector", "x", "y"),
+    ),
+    # drag.center (companion helper for CDP drag.offset; excluded from
+    # Capability enum like mode.cdp so probe() never selects it standalone).
+    StrategyRow(
+        "drag.center",
+        "get_gui_element_center",
+        _CDP_METHODS,
+        "via_sb_cdp_namespace",
+        _MODES_CDP_BOTH,
+        ("cdp", "get_gui_element_center"),
+        None,
+        "element_center",
+        ("selector",),
     ),
     # dom.read — ordered per accepted ADR 0001:
     # 1. CDPMethods.get_page_source(include_shadow_dom=True) (CDP / PURE_CDP)

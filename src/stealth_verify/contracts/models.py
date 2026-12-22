@@ -80,6 +80,7 @@ class ChallengeType(StrEnum):
     TURNSTILE = "turnstile"
     VISUAL_QA = "visual_qa"
     GRID = "grid"
+    SLIDER = "slider"
 
 
 class InputField(BaseModel):
@@ -377,6 +378,14 @@ class ChallengeHint(BaseModel):
             "Ordered CSS selectors for clickable grid challenge tiles "
             "(1-based index order)."
         ),
+    )
+    slider_selector: str | None = Field(
+        default=None,
+        description="CSS selector for the draggable slider handle element.",
+    )
+    track_selector: str | None = Field(
+        default=None,
+        description="CSS selector for the slider track or piece element, if distinct.",
     )
     challenge_type: ChallengeType | None = Field(
         default=None,

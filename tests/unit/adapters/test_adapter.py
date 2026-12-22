@@ -548,3 +548,79 @@ def test_capture_debug_artifact_enforces_max_bytes() -> None:
     assert zero_cap.truncated is True
     assert zero_cap.screenshot_png is None
     assert zero_cap.size_bytes == 0
+
+
+def test_drag_by_offset_delegates_per_mode_and_fails_when_missing() -> None:
+    calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    def fake_drag_offset(
+        selector: str, x: int, y: int, by: str = "css selector", timeout: Any = None
+    ) -> None:
+        calls.append(("drag_and_drop_with_offset", (selector, x, y)))
+
+    def fake_center(selector: str, timeout: Any = None) -> tuple[float, float]:
+        calls.append(("get_gui_element_center", (selector,)))
+        return (50.0, 80.0)
+
+    def fake_drag_points(
+        x1: float, y1: float, x2: float, y2: float, timeframe: float = 0.35
+    ) -> None:
+        calls.append(("gui_drag_drop_points", (x1, y1, x2, y2)))
+
+    # WebDriver BaseCase path.
+    sb_wd = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=False,
+        cdp=False,
+        methods={"drag_and_drop_with_offset": fake_drag_offset},
+    )
+    adapter_wd = SeleniumBaseAdapter(sb_wd)
+    assert Capability.DRAG_OFFSET in adapter_wd.capabilities()
+    adapter_wd.drag_by_offset("#slider", 140)
+
+    # CDP path computes target from element center + (dx, dy).
+    sb_cdp = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(sb_cdp, FakeBaseCase)
+    sb_cdp.cdp = types.SimpleNamespace(
+        get_gui_element_center=fake_center,
+        gui_drag_drop_points=fake_drag_points,
+    )
+    adapter_cdp = SeleniumBaseAdapter(sb_cdp)
+    assert Capability.DRAG_OFFSET in adapter_cdp.capabilities()
+    adapter_cdp.drag_by_offset("#thumb", 125, -5)
+
+    # PURE_CDP path uses top-level CDPMethods.
+    pure = fake_sb(
+        SessionKind.PURE_CDP,
+        methods={
+            "get_gui_element_center": fake_center,
+            "gui_drag_drop_points": fake_drag_points,
+        },
+    )
+    adapter_pure = SeleniumBaseAdapter(pure)
+    assert Capability.DRAG_OFFSET in adapter_pure.capabilities()
+    adapter_pure.drag_by_offset("#pure-thumb", 60, 0)
+
+    # CDP missing get_gui_element_center drops DRAG_OFFSET and raises SV_CAP_MISSING.
+    incomplete_cdp = fake_sb(SessionKind.SB_BASECASE, uc=True, cdp=True)
+    assert isinstance(incomplete_cdp, FakeBaseCase)
+    incomplete_cdp.cdp = types.SimpleNamespace(gui_drag_drop_points=fake_drag_points)
+    adapter_incomplete = SeleniumBaseAdapter(incomplete_cdp)
+    assert Capability.DRAG_OFFSET not in adapter_incomplete.capabilities()
+    with pytest.raises(CapabilityMissingError) as exc_info:
+        adapter_incomplete.drag_by_offset("#thumb", 50)
+    assert exc_info.value.code == "SV_CAP_MISSING"
+
+    # Driver without drag capability raises SV_CAP_MISSING.
+    empty_drv = fake_sb(SessionKind.DRIVER, uc=False, cdp=False)
+    with pytest.raises(CapabilityMissingError) as exc_drv:
+        SeleniumBaseAdapter(empty_drv).drag_by_offset("#thumb", 50)
+    assert exc_drv.value.code == "SV_CAP_MISSING"
+
+    assert calls == [
+        ("drag_and_drop_with_offset", ("#slider", 140, 0)),
+        ("get_gui_element_center", ("#thumb",)),
+        ("gui_drag_drop_points", (50.0, 80.0, 175.0, 75.0)),
+        ("get_gui_element_center", ("#pure-thumb",)),
+        ("gui_drag_drop_points", (50.0, 80.0, 110.0, 80.0)),
+    ]

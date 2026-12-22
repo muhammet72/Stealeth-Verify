@@ -11,6 +11,16 @@ Upstream methods invoked here are verified against SeleniumBase ``4.60.4``:
 - ``save_screenshot(name, folder=None, selector=None)``:
   ``seleniumbase/core/sb_cdp.py`` L3895 and
   ``seleniumbase/fixtures/base_case.py`` L4624.
+- ``BaseCase.drag_and_drop_with_offset(selector, x, y, by=..., timeout=None)``:
+  ``seleniumbase/fixtures/base_case.py`` L3066.
+- ``CDPMethods.gui_drag_drop_points(x1, y1, x2, y2, timeframe=0.35)``:
+  ``seleniumbase/core/sb_cdp.py`` L2977, assigned onto ``sb.cdp`` at
+  ``browser_launcher.py`` L882.
+- ``CDPMethods.get_gui_element_center(selector, timeout=None)``:
+  ``seleniumbase/core/sb_cdp.py`` L1951, assigned onto ``sb.cdp`` at
+  ``browser_launcher.py`` L910.
+  (Note: ``CDPMethods.drag_and_drop`` at ``sb_cdp.py`` L1024 takes two CSS
+  selectors, not coordinates.)
 """
 
 from __future__ import annotations
@@ -100,6 +110,27 @@ def _read_metadata(target: object, mode: SessionMode, candidate: str) -> str:
         value = fn()
         return "" if value is None else str(value)
     return ""
+
+
+def _resolve_drag_center(
+    target: object, mode: SessionMode
+) -> Callable[..., Any] | None:
+    """Resolve the companion ``drag.center`` helper for CDP ``drag.offset``."""
+    for row in STRATEGY_TABLE:
+        if row.capability != "drag.center" or mode not in row.modes:
+            continue
+        path = row.path
+        if (
+            mode is SessionMode.PURE_CDP
+            and row.reach == "via_sb_cdp_namespace"
+            and len(path) > 1
+            and path[0] == "cdp"
+        ):
+            path = path[1:]
+        fn = _resolve_attr_path(target, path)
+        if fn is not None and callable(fn):
+            return fn
+    return None
 
 
 def _eval_js(target: object, mode: SessionMode, script: str) -> Any:
@@ -397,7 +428,15 @@ class SeleniumBaseAdapter:
         """Probe the live session and return currently available capabilities."""
         with self.__normalizer.hold():
             mode = self.__normalizer.mode
-            return frozenset(probe(self.__session, mode))
+            resolved = probe(self.__session, mode)
+            drag_strategy = resolved.get(Capability.DRAG_OFFSET)
+            if (
+                drag_strategy is not None
+                and drag_strategy.row.call == "drag_points"
+                and _resolve_drag_center(self.__session, mode) is None
+            ):
+                resolved.pop(Capability.DRAG_OFFSET, None)
+            return frozenset(resolved)
 
     def snapshot(self) -> PageSnapshot:
         """Capture a sanitized single-pass snapshot of the current page."""
@@ -503,6 +542,24 @@ class SeleniumBaseAdapter:
             mode = self.__normalizer.mode
             strategy = require(probe(self.__session, mode), Capability.CLICK_PLAIN)
             strategy.invoke(selector)
+
+    def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
+        """Drag ``selector`` by ``(dx, dy)`` via the ``drag.offset`` strategy."""
+        with self.__normalizer.hold():
+            mode = self.__normalizer.mode
+            strategy = require(probe(self.__session, mode), Capability.DRAG_OFFSET)
+            if strategy.row.call == "drag_offset":
+                strategy.invoke(selector, dx, dy)
+                return
+            center_fn = _resolve_drag_center(self.__session, mode)
+            if center_fn is None:
+                raise CapabilityMissingError(
+                    "Required capability is unavailable: drag.offset "
+                    "(missing get_gui_element_center)",
+                    code="SV_CAP_MISSING",
+                )
+            cx, cy = center_fn(selector)
+            strategy.invoke(cx, cy, cx + dx, cy + dy)
 
     def run(self, cap: Capability) -> None:
         """Execute one of the supported zero-arg captcha capabilities."""

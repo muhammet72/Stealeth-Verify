@@ -222,6 +222,7 @@ class FakeBrowserAdapter:
         self.snapshot_calls = 0
         self.typed: list[tuple[str, str]] = []
         self.clicked: list[str] = []
+        self.dragged: list[tuple[str, int, int]] = []
         self.ran: list[Capability] = []
 
     @property
@@ -254,6 +255,9 @@ class FakeBrowserAdapter:
 
     def click(self, selector: str) -> None:
         self.clicked.append(selector)
+
+    def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
+        self.dragged.append((selector, dx, dy))
 
     def run(self, cap: Capability) -> None:
         self.ran.append(cap)

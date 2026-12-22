@@ -182,7 +182,7 @@ Each plugin's row in `plugins/AGENTS.md` changes from "Deferred" to "Implemented
 - With the default `Policy()`, GridPlugin never reaches solve() (proven by a test).
 - test_grid.py covers all detect/solve/verify cases listed in the tasks.
 
-### - [ ] Faz 3: SliderPlugin ([cv] extra) & drag.offset adapter capability
+### - [x] Faz 3: SliderPlugin ([cv] extra) & drag.offset adapter capability
 
 **Goal:** Add the drag.offset capability, delegated to upstream SeleniumBase, and a lazily-imported CV SliderPlugin with an injectable offset seam, without breaking existing snapshot entries.
 

@@ -37,7 +37,8 @@
           "unknown",
           "turnstile",
           "visual_qa",
-          "grid"
+          "grid",
+          "slider"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -80,6 +81,19 @@
         "title": "Input Selectors",
         "type": "array"
       },
+      "slider_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the draggable slider handle element.",
+        "title": "Slider Selector"
+      },
       "submit_selector": {
         "anyOf": [
           {
@@ -101,6 +115,19 @@
         },
         "title": "Tile Selectors",
         "type": "array"
+      },
+      "track_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the slider track or piece element, if distinct.",
+        "title": "Track Selector"
       }
     },
     "title": "ChallengeHint",
@@ -205,7 +232,8 @@
           "unknown",
           "turnstile",
           "visual_qa",
-          "grid"
+          "grid",
+          "slider"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -938,7 +966,8 @@
           "unknown",
           "turnstile",
           "visual_qa",
-          "grid"
+          "grid",
+          "slider"
         ],
         "title": "ChallengeType",
         "type": "string"

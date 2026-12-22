@@ -7,14 +7,16 @@
     "click.physical",
     "click.plain",
     "screenshot.element",
-    "dom.read"
+    "dom.read",
+    "drag.offset"
   ],
   "ChallengeType": [
     "none",
     "unknown",
     "turnstile",
     "visual_qa",
-    "grid"
+    "grid",
+    "slider"
   ],
   "SessionMode": [
     "webdriver",

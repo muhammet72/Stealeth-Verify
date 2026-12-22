@@ -21,6 +21,7 @@ class Capability(StrEnum):
     CLICK_PLAIN = "click.plain"
     SCREENSHOT_ELEMENT = "screenshot.element"
     DOM_READ = "dom.read"
+    DRAG_OFFSET = "drag.offset"
 
 
 @runtime_checkable
@@ -59,6 +60,10 @@ class BrowserAdapter(Protocol):
 
     def click(self, selector: str) -> None:
         """Click the element matching ``selector``."""
+        ...
+
+    def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
+        """Drag the element matching ``selector`` by ``(dx, dy)`` pixels."""
         ...
 
     def run(self, cap: Capability) -> None:

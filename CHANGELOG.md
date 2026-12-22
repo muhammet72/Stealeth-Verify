@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Public API
 
+- Added `Capability.DRAG_OFFSET = "drag.offset"` and `BrowserAdapter.drag_by_offset(selector, dx, dy=0)` (delegated to `BaseCase.drag_and_drop_with_offset` on WebDriver/UC and `CDPMethods.get_gui_element_center` + `CDPMethods.gui_drag_drop_points` on CDP/PURE_CDP).
+- Added `ChallengeType.SLIDER = "slider"` and additive optional `ChallengeHint.slider_selector: str | None = None` and `ChallengeHint.track_selector: str | None = None` (frozen, `extra="forbid"`).
+- Added `stealth_verify.plugins.slider.SliderPlugin` (optional `[cv]` extra with lazy `cv2`/`numpy` imports inside `solve()`, raising `TerminalError(SV_EXTRA_MISSING)` when absent; injectable `offset_calculator` seam; `sends_to_external_ai = False`, priority `45`).
 - Added `ChallengeType.GRID = "grid"` and additive optional `ChallengeHint.tile_selectors: tuple[str, ...] = ()` (frozen, `extra="forbid"`).
 - Added `stealth_verify.plugins.grid.GridPlugin` (core, no extra; Vision-backed, `sends_to_external_ai = True`, priority `40`).
 - Added `AsyncVisionProvider` (`async def aanalyze(req)`) and `AsyncAudioProvider` (`async def atranscribe(audio, mime)`) protocols to `stealth_verify.contracts`, keeping `VisionProvider` and `AudioProvider` unchanged.

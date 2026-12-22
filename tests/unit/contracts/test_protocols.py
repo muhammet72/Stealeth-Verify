@@ -57,6 +57,9 @@ class _FakeAdapter:
     def click(self, selector: str) -> None:
         return None
 
+    def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None:
+        return None
+
     def run(self, cap: Capability) -> None:
         return None
 
@@ -68,7 +71,7 @@ def test_browser_adapter_runtime_checkable() -> None:
     assert not isinstance(object(), BrowserAdapter)
 
 
-def test_capability_contains_exact_eight_values() -> None:
+def test_capability_contains_exact_nine_values() -> None:
     assert {cap.value for cap in Capability} == {
         "captcha.auto",
         "captcha.gui_click",
@@ -78,8 +81,10 @@ def test_capability_contains_exact_eight_values() -> None:
         "click.plain",
         "screenshot.element",
         "dom.read",
+        "drag.offset",
     }
     assert "mode.cdp" not in {cap.value for cap in Capability}
+    assert "drag.center" not in {cap.value for cap in Capability}
 
 
 def test_base_plugin_is_abstract() -> None:
