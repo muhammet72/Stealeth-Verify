@@ -112,7 +112,7 @@ Warnings only (never blockers): naming, docstring wording, small refactors, a Se
 
 ## Active phase
 
-**Active phase: Phase 0 — Discovery and skeleton.** Only the `phase-gate` skill proposes a phase change, and the user approves it.
+**Active phase: Phase 1 — Core.** Only the `phase-gate` skill proposes a phase change, and the user approves it.
 
 | Phase | Scope | Gate |
 | --- | --- | --- |
