@@ -1,0 +1,66 @@
+[project]
+name = "stealth-verify"
+version = "0.1.0.dev0"
+description = "Authorized verification challenge detection and solving SDK built on SeleniumBase."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "seleniumbase>=4.60,<5",
+    "google-genai>=2.33",
+    "pillow>=12.3",
+    "pydantic>=2,<3",
+    "pydantic-settings>=2.15",
+    "httpx>=0.29",
+    "typing-extensions>=4.16",
+]
+
+[project.optional-dependencies]
+cv = []
+audio = []
+audio-local = []
+all = ["stealth-verify[cv,audio,audio-local]"]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.15",
+    "mypy>=2.5.0",
+    "pytest>=8.4.2",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stealth_verify"]
+
+[tool.ruff]
+target-version = "py310"
+extend-exclude = [".reference"]
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "T20", "TID"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*.py" = ["T20"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"enum.StrEnum".msg = "Use stealth_verify.contracts._compat.StrEnum for Python 3.10 compatibility."
+"typing.Self".msg = "Use typing_extensions.Self for Python 3.10 compatibility."
+"typing.override".msg = "Use typing_extensions.override for Python 3.10 compatibility."
+"tomllib".msg = "tomllib requires Python 3.11+; avoid it for Python 3.10 compatibility."
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+exclude = ['^\.reference/']
+
+[[tool.mypy.overrides]]
+module = ["stealth_verify.contracts.*", "stealth_verify.core.*"]
+strict = true

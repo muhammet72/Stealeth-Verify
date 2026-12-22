@@ -1,0 +1,1 @@
+"""SeleniumBase browser adapter."""

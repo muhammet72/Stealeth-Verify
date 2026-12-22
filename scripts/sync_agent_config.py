@@ -2,13 +2,16 @@
 """Keep Claude Code and Antigravity agent config in sync.
 
 Canonical sources:
-  - AGENTS.md (root and per section)  -> read by Antigravity (root) and Claude Code (via CLAUDE.md imports)
-  - .agents/rules/*.md                -> Antigravity glob rules that inline the section AGENTS.md files
-  - .agents/skills/<name>/SKILL.md    -> Antigravity skills; copied to .claude/skills/ for Claude Code
+  - AGENTS.md (root and per section)  -> read by Antigravity (root) and
+                                          Claude Code (via CLAUDE.md imports)
+  - .agents/rules/*.md                -> Antigravity glob rules that inline
+                                          the section AGENTS.md files
+  - .agents/skills/<name>/SKILL.md    -> Antigravity skills; copied to
+                                          .claude/skills/ for Claude Code
 
 Usage:
-  python scripts/sync_agent_config.py          # copy skills, then run all checks
-  python scripts/sync_agent_config.py --check  # only check; exit 1 on any problem (for CI)
+  python scripts/sync_agent_config.py          # copy skills, then run checks
+  python scripts/sync_agent_config.py --check  # check only; exit 1 on error
 
 Standard library only. Python >= 3.10.
 """
@@ -72,7 +75,9 @@ def tree_files(base: Path) -> set[Path]:
 def sync_skills() -> None:
     SKILLS_DST.mkdir(parents=True, exist_ok=True)
     src_names = {p.name for p in SKILLS_SRC.iterdir() if p.is_dir()}
-    for stale in [p for p in SKILLS_DST.iterdir() if p.is_dir() and p.name not in src_names]:
+    for stale in [
+        p for p in SKILLS_DST.iterdir() if p.is_dir() and p.name not in src_names
+    ]:
         shutil.rmtree(stale)
         print(f"removed  .claude/skills/{stale.name}")
     for name in sorted(src_names):
@@ -115,9 +120,13 @@ def check_skill_manifests(problems: list[str]) -> None:
             continue
         name = fm.get("name", "")
         if name != skill_dir.name:
-            problems.append(f"{label}: name '{name}' must equal folder name '{skill_dir.name}'")
+            problems.append(
+                f"{label}: name '{name}' must equal folder name '{skill_dir.name}'"
+            )
         if not SKILL_NAME_RE.match(name):
-            problems.append(f"{label}: name '{name}' must be lowercase letters, digits and hyphens")
+            problems.append(
+                f"{label}: name '{name}' must be lowercase letters, digits and hyphens"
+            )
         if not fm.get("description"):
             problems.append(f"{label}: description is empty")
         if len(text.splitlines()) > SKILL_MAX_LINES:
@@ -130,7 +139,9 @@ def check_claude_imports(problems: list[str]) -> None:
     root_claude = ROOT / "CLAUDE.md"
     if not (ROOT / "AGENTS.md").exists():
         problems.append("AGENTS.md is missing at the repository root")
-    if not root_claude.exists() or "@AGENTS.md" not in root_claude.read_text(encoding="utf-8"):
+    if not root_claude.exists() or "@AGENTS.md" not in root_claude.read_text(
+        encoding="utf-8"
+    ):
         problems.append("CLAUDE.md at the root must import @AGENTS.md")
     for rel in SECTION_AGENTS:
         agents = ROOT / rel
@@ -139,9 +150,14 @@ def check_claude_imports(problems: list[str]) -> None:
             continue
         shim = agents.with_name("CLAUDE.md")
         if not shim.exists():
-            problems.append(f"{shim.relative_to(ROOT)} is missing (Claude Code would not load {rel})")
+            problems.append(
+                f"{shim.relative_to(ROOT)} is missing "
+                f"(Claude Code would not load {rel})"
+            )
         elif "@AGENTS.md" not in shim.read_text(encoding="utf-8").splitlines():
-            problems.append(f"{shim.relative_to(ROOT)} must contain a line '@AGENTS.md'")
+            problems.append(
+                f"{shim.relative_to(ROOT)} must contain a line '@AGENTS.md'"
+            )
 
 
 def check_antigravity_rules(problems: list[str]) -> None:
@@ -151,11 +167,15 @@ def check_antigravity_rules(problems: list[str]) -> None:
         text = rule.read_text(encoding="utf-8")
         fm = parse_frontmatter(text)
         if fm is None:
-            problems.append(f"{label}: no YAML frontmatter (Antigravity silently drops it)")
+            problems.append(
+                f"{label}: no YAML frontmatter (Antigravity silently drops it)"
+            )
             continue
         trigger = fm.get("trigger", "")
         if trigger not in VALID_TRIGGERS:
-            problems.append(f"{label}: trigger '{trigger}' must be one of {sorted(VALID_TRIGGERS)}")
+            problems.append(
+                f"{label}: trigger '{trigger}' must be one of {sorted(VALID_TRIGGERS)}"
+            )
         if trigger == "glob" and not (fm.get("globs") or fm.get("glob")):
             problems.append(f"{label}: trigger 'glob' needs 'globs'")
         if trigger == "model_decision" and not fm.get("description"):
@@ -169,11 +189,16 @@ def check_antigravity_rules(problems: list[str]) -> None:
             included.add(path)
             expanded += path.stat().st_size
         if expanded > RULE_MAX_BYTES:
-            problems.append(f"{label}: {expanded} bytes after includes, limit {RULE_MAX_BYTES}")
+            problems.append(
+                f"{label}: {expanded} bytes after includes, limit {RULE_MAX_BYTES}"
+            )
     for rel in SECTION_AGENTS:
         path = (ROOT / rel).resolve()
         if path.exists() and path not in included:
-            problems.append(f"{rel} is not included by any .agents/rules/*.md (Antigravity would not load it)")
+            problems.append(
+                f"{rel} is not included by any .agents/rules/*.md "
+                "(Antigravity would not load it)"
+            )
 
 
 def run_checks() -> list[str]:
@@ -186,7 +211,9 @@ def run_checks() -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--check", action="store_true", help="only check, do not copy")
     args = parser.parse_args(argv)
 

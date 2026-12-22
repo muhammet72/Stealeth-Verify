@@ -9,11 +9,11 @@ so agents can read the real source, examples and docs while planning and coding.
 The reference is gitignored, read-only, and must never be imported or edited.
 
 Usage:
-  python scripts/sync_sb_reference.py                  # match the installed seleniumbase version
+  python scripts/sync_sb_reference.py                  # match installed version
   python scripts/sync_sb_reference.py --version 4.60.4 # a specific version
-  python scripts/sync_sb_reference.py --latest         # newest 4.x tag (before seleniumbase is installed)
-  python scripts/sync_sb_reference.py --check          # exit 1 if missing, modified, or not the installed version
-  python scripts/sync_sb_reference.py --check --allow-missing   # same, but a missing reference passes (CI)
+  python scripts/sync_sb_reference.py --latest         # newest 4.x tag
+  python scripts/sync_sb_reference.py --check          # exit 1 on mismatch
+  python scripts/sync_sb_reference.py --check --allow-missing  # allow missing
 
 Standard library only. Python >= 3.10. Needs git and access to github.com.
 """
@@ -50,7 +50,11 @@ def installed_version() -> str | None:
 
 def latest_version() -> str:
     out = git("ls-remote", "--tags", "--refs", REPO_URL, f"v{MAJOR}.*")
-    versions = [m.group(1) for line in out.splitlines() if (m := TAG_RE.match(line.rsplit("/", 1)[-1]))]
+    versions = [
+        m.group(1)
+        for line in out.splitlines()
+        if (m := TAG_RE.match(line.rsplit("/", 1)[-1]))
+    ]
     if not versions:
         raise SystemExit(f"no v{MAJOR}.x.y tags found at {REPO_URL}")
     return max(versions, key=lambda v: tuple(int(p) for p in v.split(".")))
@@ -60,7 +64,10 @@ def current_tag() -> str | None:
     if not (DEST / ".git").exists():
         return None
     result = subprocess.run(
-        ["git", "describe", "--tags", "--exact-match", "HEAD"], cwd=DEST, capture_output=True, text=True
+        ["git", "describe", "--tags", "--exact-match", "HEAD"],
+        cwd=DEST,
+        capture_output=True,
+        text=True,
     )
     return result.stdout.strip() or None
 
@@ -73,10 +80,13 @@ def checkout(version: str) -> None:
     tag = f"v{version}"
     if not (DEST / ".git").exists():
         DEST.parent.mkdir(parents=True, exist_ok=True)
-        # Blobless clone: full tag history for `git diff vA vB`, file contents fetched on demand.
+        # Blobless clone: full tag history for `git diff vA vB`,
+        # with file contents fetched on demand.
         git("clone", "--filter=blob:none", "--no-checkout", REPO_URL, str(DEST))
     elif is_modified():
-        raise SystemExit(f"{DEST} has local changes; the reference is read-only. Discard them first.")
+        raise SystemExit(
+            f"{DEST} has local changes; the reference is read-only. Discard them first."
+        )
     else:
         git("fetch", "--tags", "--filter=blob:none", "origin", cwd=DEST)
     git("-c", "advice.detachedHead=false", "checkout", "--detach", tag, cwd=DEST)
@@ -101,23 +111,47 @@ def check(allow_missing: bool) -> int:
         for p in problems:
             print(f"reference: {p}; run scripts/sync_sb_reference.py", file=sys.stderr)
         return 1
-    print(f"reference: OK at {tag}" + (f" (installed {installed})" if installed else " (seleniumbase not installed)"))
+    print(
+        f"reference: OK at {tag}"
+        + (
+            f" (installed {installed})"
+            if installed
+            else " (seleniumbase not installed)"
+        )
+    )
     return 0
 
 
 def warn_if_not_ignored() -> None:
     gitignore = ROOT / ".gitignore"
-    if not gitignore.exists() or ".reference/" not in gitignore.read_text(encoding="utf-8").splitlines():
-        print("warning: add '.reference/' to .gitignore; the reference must never be committed", file=sys.stderr)
+    if (
+        not gitignore.exists()
+        or ".reference/" not in gitignore.read_text(encoding="utf-8").splitlines()
+    ):
+        print(
+            "warning: add '.reference/' to .gitignore; "
+            "the reference must never be committed",
+            file=sys.stderr,
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--version", help="SeleniumBase version to check out, e.g. 4.60.4")
+    group.add_argument(
+        "--version", help="SeleniumBase version to check out, e.g. 4.60.4"
+    )
     group.add_argument("--latest", action="store_true", help=f"newest v{MAJOR}.x.y tag")
-    group.add_argument("--check", action="store_true", help="only check; exit 1 on a problem")
-    parser.add_argument("--allow-missing", action="store_true", help="with --check: a missing reference passes")
+    group.add_argument(
+        "--check", action="store_true", help="only check; exit 1 on a problem"
+    )
+    parser.add_argument(
+        "--allow-missing",
+        action="store_true",
+        help="with --check: a missing reference passes",
+    )
     args = parser.parse_args(argv)
 
     warn_if_not_ignored()
@@ -126,10 +160,16 @@ def main(argv: list[str] | None = None) -> int:
 
     version = args.version or (latest_version() if args.latest else installed_version())
     if version is None:
-        print("seleniumbase is not installed; pass --version X or --latest", file=sys.stderr)
+        print(
+            "seleniumbase is not installed; pass --version X or --latest",
+            file=sys.stderr,
+        )
         return 1
     if not re.fullmatch(rf"{MAJOR}\.\d+\.\d+", version):
-        print(f"version {version!r} is outside the supported {MAJOR}.x range", file=sys.stderr)
+        print(
+            f"version {version!r} is outside the supported {MAJOR}.x range",
+            file=sys.stderr,
+        )
         return 1
     checkout(version)
     return 0

@@ -29,3 +29,6 @@ htmlcov/
 latest_logs/
 archived_logs/
 downloaded_files/
+
+# Tool output
+doctor.json
