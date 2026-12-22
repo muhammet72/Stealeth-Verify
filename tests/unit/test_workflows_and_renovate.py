@@ -46,6 +46,7 @@ CI_FORBIDDEN_TOKENS = (
 # Per (workflow_filename, job_name) allowlist beyond default contents: read.
 JOB_PERMISSION_ALLOWLIST: dict[tuple[str, str], dict[str, str]] = {
     ("canary.yml", "report-failure"): {"issues": "write"},
+    ("release.yml", "publish"): {"id-token": "write"},
 }
 
 
@@ -418,3 +419,61 @@ def test_live_eval_workflow_policy() -> None:
     assert artifact_paths == ["eval-report.json"], (
         f"Unexpected artifact paths in live-eval.yml: {artifact_paths!r}"
     )
+
+
+def test_release_workflow_policy() -> None:
+    raw, doc = _load_workflow(WORKFLOWS_DIR / "release.yml")
+
+    assert _triggers(doc) == {"push": {"tags": ["v*"]}}
+    assert "secrets." not in raw, "release.yml must not reference secrets"
+
+    for job_name, job in _iter_jobs(doc):
+        perms = job.get("permissions")
+        if isinstance(perms, dict):
+            assert perms.get("contents") != "write", (
+                f"release.yml:{job_name}: contents: write is forbidden"
+            )
+
+    build_job = doc["jobs"]["build-and-verify"]
+    build_steps = [s for s in build_job.get("steps") or [] if isinstance(s, dict)]
+    build_runs = [s["run"] for s in build_steps if isinstance(s.get("run"), str)]
+    assert any("scripts/verify.py" in cmd for cmd in build_runs), (
+        "release.yml build-and-verify must run scripts/verify.py"
+    )
+    assert any("uv build" in cmd for cmd in build_runs), (
+        "release.yml build-and-verify must run uv build"
+    )
+    for cmd in build_runs:
+        assert "github.ref_name" not in cmd, (
+            "release.yml must reference github.ref_name only through env"
+        )
+    assert any(
+        isinstance(s.get("env"), dict)
+        and any("github.ref_name" in str(v) for v in s["env"].values())
+        for s in build_steps
+    ), "release.yml build-and-verify must pass github.ref_name through env"
+
+    publish_job = doc["jobs"]["publish"]
+    needs = publish_job.get("needs")
+    needs_list = [needs] if isinstance(needs, str) else list(needs or [])
+    assert "build-and-verify" in needs_list
+
+    env_value = publish_job.get("environment")
+    env_name = env_value.get("name") if isinstance(env_value, dict) else env_value
+    assert env_name == "pypi"
+    assert publish_job.get("permissions") == {"id-token": "write"}
+
+    publish_steps = [
+        s
+        for s in publish_job.get("steps") or []
+        if isinstance(s, dict)
+        and isinstance(s.get("uses"), str)
+        and s["uses"].startswith("pypa/gh-action-pypi-publish@")
+    ]
+    assert len(publish_steps) == 1
+    publish_with = publish_steps[0].get("with") or {}
+    assert isinstance(publish_with, dict)
+    for forbidden_key in ("password", "user", "token"):
+        assert forbidden_key not in publish_with, (
+            f"release.yml publish step must not set {forbidden_key!r}"
+        )

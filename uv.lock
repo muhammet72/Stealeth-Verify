@@ -2928,7 +2928,7 @@ wheels = [
 
 [[package]]
 name = "stealth-verify"
-version = "0.1.0.dev0"
+version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "google-genai", version = "2.33.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -2956,14 +2956,14 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "google-genai", specifier = ">=2.33.0" },
-    { name = "httpx", specifier = ">=0.29.0" },
-    { name = "pillow", specifier = ">=12.3.0" },
+    { name = "google-genai", specifier = ">=2.33" },
+    { name = "httpx", specifier = ">=0.29" },
+    { name = "pillow", specifier = ">=12.3" },
     { name = "pydantic", specifier = ">=2,<3" },
-    { name = "pydantic-settings", specifier = ">=2.15.0" },
+    { name = "pydantic-settings", specifier = ">=2.15" },
     { name = "seleniumbase", specifier = ">=4.60,<5" },
     { name = "stealth-verify", extras = ["cv", "audio", "audio-local"], marker = "extra == 'all'" },
-    { name = "typing-extensions", specifier = ">=4.16.0" },
+    { name = "typing-extensions", specifier = ">=4.16" },
 ]
 provides-extras = ["cv", "audio", "audio-local", "all"]
 

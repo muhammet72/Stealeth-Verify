@@ -1002,3 +1002,21 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 18:01] | Konu: Faz 4 - Release workflow (.github/workflows/release.yml) & v0.1.0 packaging prep
+- **Görev / Amaç**: Add tag-triggered trusted-publishing release automation, re-check the PyPI name, and bump the package to 0.1.0 with PyPI metadata, without changing any dependency.
+- **Yapılan Değişiklikler**:
+  - Roadmap Phase 4, loop step "Release workflow & v0.1.0 packaging prep" (attempt 1) meets its acceptance criteria. release.yml triggers only on push of tags matching v*. Top-level permissions are contents: read, and concurrency is set to the release group with cancel-in-progress false. Every action is pinned to the same 40-char SHA used in ci.yml and canary.yml, and checkout sets persist-credentials: false. github.ref_name reaches the tag check only through step env (the check runs as a heredoc script). The upload sets if-no-files-found: error. The publish job needs build-and-verify, uses environment pypi, has job permissions exactly {id-token: write}, and calls pypa/gh-action-pypi-publish with no with: block, so publishing is OIDC trusted publishing only and no secrets are referenced. The generic test_workflow_policy test covers release.yml because it globs every workflow file, and the allowlist entry is limited to ('release.yml', 'publish'). The new test_release_workflow_policy covers every release-specific requirement. ADR 0002 has the dated 2026-12-22 re-check section recorded with httpx (both names returned 404). pyproject.toml is at 0.1.0 with generic authors, keywords and classifiers. Typing :: Typed is correctly included because src/stealth_verify/py.typed exists. [project.urls] is omitted rather than invented, and the dependency lists, extras, entry points and tool sections are unchanged. The uv.lock diff stays inside the stealth-verify package entry. test_packaging.py uses importlib.metadata plus regex only (no tomllib) and covers everything the step listed. No policy, stealth, secret, layer or Python 3.10 compatibility issues. verify.py exits 0 with 433 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `docs/decisions/0002-package-name.md`
+  - `pyproject.toml`
+  - `tests/unit/test_workflows_and_renovate.py`
+  - `uv.lock`
+  - `.github/workflows/release.yml`
+  - `tests/unit/test_packaging.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - PyYAML parses the unquoted `on:` key as True; use the _triggers() helper.; The local uv may normalize requires-dist specifiers in uv.lock (e.g. drop trailing '.0'). Expect small metadata-only lock churn on any `uv sync`.; The PyPI name is not reserved until the first upload; the 2026-12-22 re-check returned 404 for both stealth-verify and stealth_verify.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

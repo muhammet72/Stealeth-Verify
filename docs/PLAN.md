@@ -217,7 +217,7 @@ Warnings only (never blockers): naming, docstring wording, small refactors, a Se
 - No new dependency; pyproject.toml and uv.lock are unchanged in this step.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 4: Release workflow (.github/workflows/release.yml) & v0.1.0 packaging prep
+### - [x] Faz 4: Release workflow (.github/workflows/release.yml) & v0.1.0 packaging prep
 
 **Goal:** Add tag-triggered trusted-publishing release automation, re-check the PyPI name, and bump the package to 0.1.0 with PyPI metadata, without changing any dependency.
 

@@ -1,0 +1,90 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Install Python 3.10
+        run: uv python install 3.10
+
+      - name: Install locked dependencies
+        run: uv sync --locked --python 3.10
+
+      # Pre-fetch drivers outside pytest so SeleniumBase never downloads inside
+      # the socket-guarded test suite (browser_launcher.py L5298-L5355;
+      # sb_install.py L9, L1180-L1257).
+      - name: Pre-fetch SeleniumBase drivers
+        run: |
+          uv run --python 3.10 sbase get chromedriver
+          uv run --python 3.10 sbase get uc_driver
+
+      - name: Run verification checks
+        run: uv run --python 3.10 python scripts/verify.py
+
+      - name: Verify tag matches package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          uv run --python 3.10 python - <<'PY'
+          import importlib.metadata as m
+          import os
+          import sys
+
+          version = m.version("stealth-verify")
+          tag = os.environ["TAG"]
+          expected = f"v{version}"
+          if tag != expected:
+              sys.exit(f"tag {tag} != {expected}")
+          PY
+
+      - name: Build distributions
+        run: uv build
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/stealth-verify/
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
