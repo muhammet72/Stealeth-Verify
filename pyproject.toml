@@ -64,3 +64,15 @@ exclude = ['^\.reference/']
 [[tool.mypy.overrides]]
 module = ["stealth_verify.contracts.*", "stealth_verify.core.*"]
 strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = [".reference", ".venv", "node_modules", ".git", "build", "dist", "*.egg-info"]
+addopts = '--strict-markers -m "not canary and not live"'
+markers = [
+    "golden: recorded Vision request/response tests with no network access",
+    "compat: SeleniumBase API contract and signature snapshot tests",
+    "e2e: end-to-end tests using real SeleniumBase against local fixture pages",
+    "canary: nightly tests against Cloudflare test sitekeys (excluded by default)",
+    "live: live Gemini API tests requiring SV_LIVE=1 and user approval (excluded by default)",
+]

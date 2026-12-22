@@ -214,7 +214,7 @@ PRECONDITION. The ledger says uv is not on PATH. If `uv --version` fails, the Wr
 - The README states that the package is built on SeleniumBase and is for authorized use only. CHANGELOG.md exists.
 - The ledger and CHANGE_HISTORY.md are updated. No file under .reference/ is modified, and nothing imports from it.
 
-### - [ ] Faz 2: Boundaries and test harness
+### - [x] Faz 2: Boundaries and test harness
 
 **Goal:** Enforce the layer import rules with import-linter. Add the pytest configuration (markers, default exclusions, socket block) plus smoke and socket-block tests, and add lint-imports and pytest to verify.py.
 

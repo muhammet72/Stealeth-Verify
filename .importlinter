@@ -1,0 +1,78 @@
+[importlinter]
+root_package = stealth_verify
+include_external_packages = True
+# Note: import-linter disallows external subpackages (e.g. google.genai),
+# so the top-level package `google` is forbidden in contracts/core/adapters/plugins.
+
+[importlinter:contract:contracts-layer]
+name = contracts must not import upper layers or external SDKs
+type = forbidden
+source_modules =
+    stealth_verify.contracts
+forbidden_modules =
+    stealth_verify.core
+    stealth_verify.adapters
+    stealth_verify.providers
+    stealth_verify.plugins
+    seleniumbase
+    google
+    PIL
+    httpx
+
+[importlinter:contract:core-layer]
+name = core must not import outer layers or external SDKs
+type = forbidden
+source_modules =
+    stealth_verify.core
+forbidden_modules =
+    stealth_verify.adapters
+    stealth_verify.providers
+    stealth_verify.plugins
+    seleniumbase
+    google
+    PIL
+    httpx
+
+[importlinter:contract:adapters-layer]
+name = adapters must not import core, sibling layers, or AI/HTTP/image SDKs
+type = forbidden
+source_modules =
+    stealth_verify.adapters
+forbidden_modules =
+    stealth_verify.core
+    stealth_verify.providers
+    stealth_verify.plugins
+    google
+    PIL
+    httpx
+
+[importlinter:contract:providers-layer]
+name = providers must not import core, sibling layers, or seleniumbase
+type = forbidden
+source_modules =
+    stealth_verify.providers
+forbidden_modules =
+    stealth_verify.core
+    stealth_verify.adapters
+    stealth_verify.plugins
+    seleniumbase
+
+[importlinter:contract:plugins-layer]
+name = plugins must not import core, sibling layers, seleniumbase, or google.genai
+type = forbidden
+source_modules =
+    stealth_verify.plugins
+forbidden_modules =
+    stealth_verify.core
+    stealth_verify.adapters
+    stealth_verify.providers
+    seleniumbase
+    google
+
+[importlinter:contract:outer-layers-independence]
+name = adapters, providers, and plugins must remain independent
+type = independence
+modules =
+    stealth_verify.adapters
+    stealth_verify.providers
+    stealth_verify.plugins

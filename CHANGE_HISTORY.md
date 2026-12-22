@@ -95,3 +95,61 @@
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22] | Konu: Faz 2 — Boundaries and test harness
+- **Görev / Amaç**: Katman import kurallarını `import-linter` ile zorlamak, `pytest` yapılandırmasını (markers, varsayılan dışlamalar, üçüncü parti eklentisiz socket engeli), duman/socket-block testlerini eklemek ve `scripts/verify.py` betiğine `lint-imports` ile `pytest` adımlarını dahil etmek.
+- **Yapılan Değişiklikler**:
+  - `.importlinter` oluşturuldu: `root_package = stealth_verify`, `include_external_packages = True`, `AGENTS.md` katman tablosunu yansıtan 5 `forbidden` sözleşmesi (`contracts`, `core`, `adapters`, `providers`, `plugins`) ve `adapters`/`providers`/`plugins` için 1 `independence` sözleşmesi. `import-linter 2.15` harici alt paketleri (`google.genai`) reddettiği için üst paket `google` yasaklandı (daha katı/kapsayıcı).
+  - `pyproject.toml` içine `[tool.pytest.ini_options]` eklendi (`testpaths = ["tests"]`, `norecursedirs` içinde `.reference`, `.venv`, `node_modules`, `addopts = '--strict-markers -m "not canary and not live"'`, `golden`/`compat`/`e2e`/`canary`/`live` işaretleyicileri).
+  - `tests/conftest.py` oluşturuldu: `NetworkBlockedError(RuntimeError)` ve `canary`/`live` dışındaki tüm testlerde `socket.socket.connect`, `socket.socket.connect_ex`, `socket.create_connection`, `socket.getaddrinfo` çağrılarını `monkeypatch` ile engelleyen autouse `block_outbound_network` fixture'ı (`127.0.0.0/8`, `::1`, `'localhost'`, `AF_UNIX` izinli).
+  - `tests/unit/__init__.py`, `tests/unit/test_package_import.py` (7 paket import ve boş olmayan `__doc__` kontrolü) ve `tests/unit/test_socket_block.py` (`192.0.2.1:80` `connect`/`connect_ex`/`create_connection` engeli, `example.invalid` `getaddrinfo` engeli, `127.0.0.1:0` localhost bağlantısı izni) oluşturuldu.
+  - `scripts/verify.py` içinde mevcut 5 kontrol korunarak `mypy src` sonrasında `lint-imports` (`shutil.which` ile aktif ortamdan çözümlenir, yoksa açık hatayla çıkar) ve `pytest` eklendi; ayrıca Windows/Python 3.10 UTF-8 olmayan locale'lerde (`cp1254`, `PYTHONUTF8=0`/tanımsız) `Masaüstü` içeren `_editable_impl_stealth_verify.pth` yolunun yanlış çözümlenmesini önlemek için alt süreçlere `PYTHONPATH` başına `src/` eklendi.
+  - `.agents/memory/ledger.md` güncellendi: eski `uv` kurulu değil notu çözüldü olarak işaretlendi ve roadmap Phase 1 öncesi kullanıcı kararı gerektiren `plugins`/`adapters` → `core` exception sınır gerilimi açık soru olarak kaydedildi.
+- **Değiştirilen Dosyalar**:
+  - `.importlinter`
+  - `pyproject.toml`
+  - `tests/conftest.py`
+  - `tests/unit/__init__.py`
+  - `tests/unit/test_package_import.py`
+  - `tests/unit/test_socket_block.py`
+  - `scripts/verify.py`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `src/`, `.github/`, `.agents/loop/` ve `tests/compatibility/sb_api_snapshot.json` değiştirilmedi.
+  - Açık soru: `plugins`/`adapters`/`providers` katmanlarının `core.exceptions` hatası fırlatma gereksinimi ile import kuralları arasındaki gerilim Phase 1 öncesi kullanıcı tarafından karara bağlanmalıdır.
+  - `import-linter` alt harici paketleri reddettiğinden `google` yasaklandı; ileride başka bir `google.*` paketi gerekirse bu kural gözden geçirilmelidir.
+- **Doğrulama / Test**:
+  - `uv run lint-imports` -> PASS (6 kept, 0 broken)
+  - Geçici `import seleniumbase` ihlali testi (`src/stealth_verify/core/__init__.py`) -> FAIL (exit 1, `core-layer` BROKEN), dosya geri yüklendi
+  - `uv run pytest --markers` -> PASS (`golden`, `compat`, `e2e`, `canary`, `live` listelendi)
+  - Geçici bilinmeyen marker testi -> FAIL (exit 2, `--strict-markers`)
+  - Geçici `canary`/`live` seçim testi -> PASS (1 passed, 2 deselected)
+  - `uv run python scripts/verify.py` -> PASS (7/7 check green, 12 passed)
+
+### 🕒 [2026-12-22 10:28] | Konu: Faz 2 - Boundaries and test harness
+- **Görev / Amaç**: Enforce the layer import rules with import-linter. Add the pytest configuration (markers, default exclusions, socket block) plus smoke and socket-block tests, and add lint-imports and pytest to verify.py.
+- **Yapılan Değişiklikler**:
+  - This step passes and has no blockers. The work stays within the step and within roadmap Phase 0. The changes are `.importlinter`, the pytest config in pyproject.toml, `tests/conftest.py`, the unit tests, `verify.py`, the ledger and `CHANGE_HISTORY.md`. No files under `src/`, `.github/` or the sb snapshot changed, and no new dependencies were added (import-linter and pytest were already in the dev group).
+
+- **Layer contracts:** `.importlinter` has 5 forbidden contracts and 1 independence contract. They match the layer table and the task's forbidden lists. `google.genai` was replaced by the top-level `google` package, because import-linter rejects external subpackages. That rule is stricter than asked, so no rule was weakened.
+- **pytest config:** `testpaths`, `norecursedirs` (including `.reference`, `.venv` and `node_modules`), `--strict-markers`, an addopts filter that excludes canary and live, and all 5 markers with descriptions are present.
+- **Network block:** the conftest block patches `connect`, `connect_ex`, `create_connection` and `getaddrinfo` with `monkeypatch`. It allows only 127.0.0.0/8, ::1, localhost and AF_UNIX. It raises `NetworkBlockedError(RuntimeError)` naming the blocked host, skips tests marked canary or live, and uses no third-party plugin.
+- **Tests:** the tests cover a TEST-NET-1 connect (via `connect`, `connect_ex` and `create_connection`), DNS lookup of `example.invalid`, and a localhost round-trip. The package-import tests check every layer's `__doc__`.
+- **verify.py:** all 5 existing checks are kept in order. lint-imports and pytest are appended after mypy, and the script still stops at the first failure.
+- **Ledger:** it records the open question about plugins and the adapter needing exceptions that live in core.
+
+The verify run exited 0: 6 contracts kept, 12 tests passed. `CHANGE_HISTORY.md` reports that the temporary violation tests were run and reverted: the seleniumbase import in core, the unknown marker, and the canary/live deselection.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `pyproject.toml`
+  - `scripts/verify.py`
+  - `.importlinter`
+  - `tests/conftest.py`
+  - `tests/unit/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Windows + Python 3.10 + a non-UTF-8 locale (cp1254) mis-decodes the editable-install .pth path containing 'Masaüstü'. verify.py prepends src/ to PYTHONPATH for child processes. Running `uv run pytest` directly without PYTHONUTF8=1 may still fail with ModuleNotFoundError.; `from conftest import ...` depends on tests/ having no __init__.py and on pytest's prepend import mode. Do not add tests/__init__.py.; The socket block rejects getaddrinfo(None, ...). Local fixture servers in Phase 2 should bind to an explicit '127.0.0.1'.; The verify.py lint-imports resolver falls back to the global PATH. Prefer the venv Scripts dir.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 2)
+

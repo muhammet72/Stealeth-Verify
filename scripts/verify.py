@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -18,13 +20,42 @@ CHECKS: list[tuple[str, list[str]]] = [
     ("ruff check", [sys.executable, "-m", "ruff", "check", "."]),
     ("ruff format --check", [sys.executable, "-m", "ruff", "format", "--check", "."]),
     ("mypy src", [sys.executable, "-m", "mypy", "src"]),
+    ("lint-imports", ["lint-imports"]),
+    ("pytest", [sys.executable, "-m", "pytest"]),
 ]
 
 
+def _resolve_command(name: str, cmd: list[str]) -> list[str] | None:
+    if cmd[0] == sys.executable:
+        return cmd
+    scripts_dir = str(Path(sys.executable).parent)
+    resolved = shutil.which(cmd[0], path=scripts_dir) or shutil.which(cmd[0])
+    if resolved is None:
+        print(
+            f"FAILED: {name} ('{cmd[0]}' not found in {scripts_dir} or PATH)",
+            file=sys.stderr,
+            flush=True,
+        )
+        return None
+    return [resolved, *cmd[1:]]
+
+
+def _build_env() -> dict[str, str]:
+    env = os.environ.copy()
+    src_dir = str(ROOT / "src")
+    existing = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = f"{src_dir}{os.pathsep}{existing}" if existing else src_dir
+    return env
+
+
 def main() -> int:
+    env = _build_env()
     for name, cmd in CHECKS:
         print(f"==> {name}", flush=True)
-        result = subprocess.run(cmd, cwd=ROOT, shell=False)
+        resolved_cmd = _resolve_command(name, cmd)
+        if resolved_cmd is None:
+            return 1
+        result = subprocess.run(resolved_cmd, cwd=ROOT, env=env, shell=False)
         if result.returncode != 0:
             print(
                 f"FAILED: {name} (exit {result.returncode})",
