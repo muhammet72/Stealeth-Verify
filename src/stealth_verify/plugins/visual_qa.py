@@ -80,15 +80,16 @@ def _format_answer(
     answer_format: str | None, parts: tuple[str, ...], value: str
 ) -> str:
     """Format a field answer using ``answer_format`` or join ``parts``."""
+    parts_joined = "".join(parts) if parts else value
     if answer_format:
         try:
-            return answer_format.format(*parts, value=value)
-        except (IndexError, KeyError, ValueError):
+            return answer_format.format(*parts, value=value, parts_joined=parts_joined)
+        except (AttributeError, IndexError, KeyError, ValueError):
             raise TerminalError(
                 "Invalid answer_format for VisualQAPlugin.",
                 code="SV_CONFIG_INVALID",
             ) from None
-    return "".join(parts) if parts else value
+    return parts_joined
 
 
 class VisualQAPlugin(BasePlugin):

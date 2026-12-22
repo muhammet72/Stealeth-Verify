@@ -105,6 +105,13 @@ class InputField(BaseModel):
     pattern: str | None = Field(
         default=None, description="HTML pattern attribute regex, if present."
     )
+    filled: bool = Field(
+        default=False,
+        description=(
+            "Whether the input currently holds a non-empty value "
+            "(boolean only; never exposes the raw value)."
+        ),
+    )
 
 
 class IframeInfo(BaseModel):
@@ -282,6 +289,29 @@ class DebugArtifact(BaseModel):
     )
     size_bytes: int = Field(ge=0, description="Size of the artifact payload in bytes.")
     redacted: bool = Field(description="Whether sensitive input values were redacted.")
+    url: str | None = Field(
+        default=None,
+        description=(
+            "Sanitized page URL with query string, fragment, and userinfo removed."
+        ),
+    )
+    masked_regions: int = Field(
+        default=0,
+        ge=0,
+        description="Number of input bounding-box regions masked in the screenshot.",
+    )
+    truncated: bool = Field(
+        default=False,
+        description=(
+            "True when the screenshot payload was compressed or dropped "
+            "to fit max_bytes."
+        ),
+    )
+
+    @field_validator("url")
+    @classmethod
+    def _clean_url(cls, value: str | None) -> str | None:
+        return None if value is None else _strip_url_sensitive_parts(value)
 
 
 class VerificationResult(BaseModel):

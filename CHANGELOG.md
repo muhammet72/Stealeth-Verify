@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Public API
+
+- Added optional `InputField.filled: bool = False` (boolean only; never exposes raw input values) so embedded widgets that retain hidden token inputs can be verified.
+- Added additive optional fields on `DebugArtifact`: `url: str | None = None` (automatically stripped of query strings, fragments, and userinfo), `masked_regions: int = 0`, and `truncated: bool = False`.
+
+### Added
+
+- Implemented `DebugPolicy(enabled=True)` end-to-end: when enabled, `VerificationResult.debug_artifacts` captures a sanitized URL and viewport PNG with visible input bounding boxes masked solid black (`redact=True`, fail-closed when JS geometry is unavailable) and enforces `max_bytes` via compression/downscaling or drop. When disabled (default), no screenshot work runs and `debug_artifacts` remains `None`.
+- Added synthetic embedded Turnstile fixture (`tests/fixtures/pages/turnstile/embedded/index.html`) and headless E2E coverage for embedded Turnstile verification, cross-domain redirect blocking (`tests/e2e/test_redirect_policy_e2e.py`), and `DebugPolicy` artifacts.
+
+### Fixed
+
+- Added the documented `{parts_joined}` placeholder in `VisualQAPlugin._format_answer` (falling back to `value` when `parts` is empty) and caught `AttributeError` on invalid format strings as `TerminalError(SV_CONFIG_INVALID)`.
+- Held the per-session lock across the full `StealthVerifier.verify()` execution via `SeleniumBaseAdapter.session_guard()` and `Orchestrator.run(..., session_guard=...)` so concurrent `verify()` calls on the same session return `FAILED` / `SV_SESSION_BUSY` instead of interleaving.
+- Hardened `GeminiVisionProvider` error classification against `genai_errors.APIError` with `code=None` (preventing `TypeError` -> `SV_INTERNAL`) and mapped `httpx.TransportError` to retryable `SV_VISION_UPSTREAM`.
+- Updated `TurnstilePlugin.verify()` to treat a filled `cf-turnstile-response` input (`InputField.filled=True`) as solved on non-interstitial pages in addition to widget disappearance.
+- Added `if: always()` to both doctor report steps in `.github/workflows/ci.yml` so diagnostics are uploaded on failing CI runs.
+
+### Changed
+
+- Extended `python -m stealth_verify doctor` (JSON and human output) to report `session_mode` (`null` / `n/a (static check)` for static inspection) and `active_patches`.
+- Updated `README.md` to accurately distinguish `default_plugins()` from third-party entry points and document `*.domain` patterns, `answer_format`, `allow_mode_switch`, `ChallengeHint.challenge_type`, `DebugPolicy`, and per-verifier session locking.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

@@ -17,10 +17,13 @@ from __future__ import annotations
 
 import importlib.metadata
 import io
+import json
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
+from typing import Any
 
 from stealth_verify.adapters.seleniumbase._sanitize import (
     hostname_of,
@@ -37,7 +40,12 @@ from stealth_verify.adapters.seleniumbase.session import (
     SessionLockRegistry,
     SessionNormalizer,
 )
-from stealth_verify.contracts import Capability, PageSnapshot, SessionMode
+from stealth_verify.contracts import (
+    Capability,
+    DebugArtifact,
+    PageSnapshot,
+    SessionMode,
+)
 from stealth_verify.contracts.errors import (
     CapabilityMissingError,
     PolicyViolationError,
@@ -92,6 +100,218 @@ def _read_metadata(target: object, mode: SessionMode, candidate: str) -> str:
         value = fn()
         return "" if value is None else str(value)
     return ""
+
+
+def _eval_js(target: object, mode: SessionMode, script: str) -> Any:
+    """Evaluate ``script`` via ``STRATEGY_TABLE`` JS helpers, or return ``None``."""
+    for row in STRATEGY_TABLE:
+        if row.capability != "dom.read" or row.candidate not in (
+            "evaluate",
+            "execute_script",
+        ):
+            continue
+        if mode not in row.modes:
+            continue
+        path = row.path
+        if (
+            mode is SessionMode.PURE_CDP
+            and row.reach == "via_sb_cdp_namespace"
+            and len(path) > 1
+            and path[0] == "cdp"
+        ):
+            path = path[1:]
+        fn = _resolve_attr_path(target, path)
+        if fn is None or not callable(fn):
+            continue
+        try:
+            return fn(script)
+        except Exception:
+            return None
+    fallback = getattr(target, "execute_script", None)
+    if callable(fallback):
+        try:
+            return fallback(script)
+        except Exception:
+            return None
+    return None
+
+
+def _read_inputs_filled(
+    target: object, mode: SessionMode, selectors: Sequence[str]
+) -> list[bool] | None:
+    """Return non-empty boolean flags for ``selectors`` without reading raw values."""
+    if not selectors:
+        return []
+    selectors_json = json.dumps(list(selectors))
+    script = (
+        "return JSON.stringify((function(sels){return sels.map(function(s){"
+        "try{var el=document.querySelector(s);"
+        'return Boolean(el&&typeof el.value==="string"&&el.value.trim().length>0);'
+        "}catch(e){return false;}});})(" + selectors_json + "))"
+    )
+    raw = _eval_js(target, mode, script)
+    if raw is None:
+        return None
+    parsed: Any
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return None
+    elif isinstance(raw, list):
+        parsed = raw
+    else:
+        return None
+    if not isinstance(parsed, list) or len(parsed) != len(selectors):
+        return None
+    return [bool(item) for item in parsed]
+
+
+def _collect_input_mask_regions(
+    target: object, mode: SessionMode
+) -> tuple[MaskRegion, ...] | None:
+    """Collect visible input element bounding boxes scaled by ``devicePixelRatio``."""
+    script = (
+        "return JSON.stringify((function(){"
+        "var dpr=window.devicePixelRatio||1;"
+        "var out=[];"
+        'var els=document.querySelectorAll("input,textarea,select,[contenteditable]");'
+        "for(var i=0;i<els.length;i++){"
+        "var r=els[i].getBoundingClientRect();"
+        "if(r.width>0&&r.height>0){"
+        "out.push([Math.floor(r.left*dpr),Math.floor(r.top*dpr),"
+        "Math.ceil(r.width*dpr),Math.ceil(r.height*dpr)]);"
+        "}}return out;})())"
+    )
+    raw = _eval_js(target, mode, script)
+    if raw is None:
+        return None
+    parsed: Any
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+        except ValueError:
+            return None
+    elif isinstance(raw, list):
+        parsed = raw
+    else:
+        return None
+    if not isinstance(parsed, list):
+        return None
+    regions: list[MaskRegion] = []
+    for item in parsed:
+        if not isinstance(item, (list, tuple)) or len(item) != 4:
+            return None
+        try:
+            raw_x, raw_y, raw_w, raw_h = (int(v) for v in item)
+        except (TypeError, ValueError):
+            return None
+        right = raw_x + raw_w
+        bottom = raw_y + raw_h
+        if right <= 0 or bottom <= 0 or raw_w <= 0 or raw_h <= 0:
+            continue
+        x = max(0, raw_x)
+        y = max(0, raw_y)
+        regions.append(MaskRegion(x=x, y=y, width=right - x, height=bottom - y))
+    return tuple(regions)
+
+
+def _capture_viewport_png(target: object, mode: SessionMode) -> bytes | None:
+    """Capture a viewport PNG via ``STRATEGY_TABLE`` or WebDriver fallbacks."""
+    for row in STRATEGY_TABLE:
+        if row.capability != "screenshot.element" or row.call != "screenshot_file":
+            continue
+        if mode not in row.modes:
+            continue
+        path = row.path
+        if (
+            mode is SessionMode.PURE_CDP
+            and row.reach == "via_sb_cdp_namespace"
+            and len(path) > 1
+            and path[0] == "cdp"
+        ):
+            path = path[1:]
+        fn = _resolve_attr_path(target, path)
+        if fn is None or not callable(fn):
+            continue
+        try:
+            with tempfile.TemporaryDirectory(prefix="sv-debug-") as tmpdir:
+                name = "debug.png"
+                fn(name, folder=tmpdir)
+                out_path = Path(tmpdir) / name
+                if out_path.is_file():
+                    return out_path.read_bytes()
+        except Exception:
+            return None
+
+    png_fn = getattr(target, "get_screenshot_as_png", None)
+    if callable(png_fn):
+        try:
+            return bytes(png_fn())
+        except Exception:
+            return None
+
+    save_fn = getattr(target, "save_screenshot", None)
+    if callable(save_fn):
+        try:
+            with tempfile.TemporaryDirectory(prefix="sv-debug-") as tmpdir:
+                out_path = Path(tmpdir) / "debug.png"
+                save_fn(str(out_path))
+                if out_path.is_file():
+                    return out_path.read_bytes()
+        except Exception:
+            return None
+    return None
+
+
+def _encode_png(image: Any) -> bytes:
+    buf = io.BytesIO()
+    image.save(buf, format="PNG", optimize=True, compress_level=9)
+    return buf.getvalue()
+
+
+def fit_png_to_max_bytes(png_bytes: bytes, max_bytes: int) -> tuple[bytes | None, bool]:
+    """Ensure PNG bytes fit within ``max_bytes`` via lossless/lossy shrinking or drop.
+
+    Imports ``PIL.Image`` lazily inside the function. Returns ``(data, truncated)``.
+    """
+    if max_bytes <= 0:
+        return None, True
+    if len(png_bytes) <= max_bytes:
+        return png_bytes, False
+
+    from PIL import Image
+
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        base = img.copy() if img.mode in ("RGB", "RGBA") else img.convert("RGB")
+
+    data = _encode_png(base)
+    if len(data) <= max_bytes:
+        return data, True
+
+    rgb = base if base.mode == "RGB" else base.convert("RGB")
+    quantized = rgb.quantize(colors=64)
+    data = _encode_png(quantized)
+    if len(data) <= max_bytes:
+        return data, True
+
+    current = rgb
+    for _ in range(8):
+        new_w = max(1, int(current.width * 0.75))
+        new_h = max(1, int(current.height * 0.75))
+        if (new_w, new_h) == current.size:
+            break
+        current = current.resize((new_w, new_h), Image.Resampling.LANCZOS)
+        data = _encode_png(current)
+        if len(data) <= max_bytes:
+            return data, True
+        q_data = _encode_png(current.quantize(colors=64))
+        if len(q_data) <= max_bytes:
+            return q_data, True
+        if new_w == 1 and new_h == 1:
+            break
+
+    return None, True
 
 
 def mask_image_regions(
@@ -169,6 +389,10 @@ class SeleniumBaseAdapter:
         """Installed SeleniumBase version string, or ``'unknown'``."""
         return self._sb_version
 
+    def session_guard(self) -> AbstractContextManager[None]:
+        """Hold this session's lock for a whole verify() call (reentrant per thread)."""
+        return self.__normalizer.hold()
+
     def capabilities(self) -> frozenset[Capability]:
         """Probe the live session and return currently available capabilities."""
         with self.__normalizer.hold():
@@ -184,6 +408,18 @@ class SeleniumBaseAdapter:
             strategy = require(probe(self.__session, mode), Capability.DOM_READ)
             html = str(strategy.invoke())
             parsed = parse_html_snapshot(html, dom_max_len=self._dom_max_len)
+            inputs = parsed.inputs
+            if inputs:
+                filled_flags = _read_inputs_filled(
+                    self.__session,
+                    mode,
+                    [field.selector for field in inputs],
+                )
+                if filled_flags is not None:
+                    inputs = tuple(
+                        field.model_copy(update={"filled": flag}) if flag else field
+                        for field, flag in zip(inputs, filled_flags, strict=True)
+                    )
             return PageSnapshot(
                 url=raw_url,
                 domain=hostname_of(raw_url),
@@ -191,7 +427,7 @@ class SeleniumBaseAdapter:
                 mode=mode,
                 dom_summary=parsed.dom_summary,
                 iframes=parsed.iframes,
-                inputs=parsed.inputs,
+                inputs=inputs,
                 captured_at=self._clock(),
             )
 
@@ -208,6 +444,51 @@ class SeleniumBaseAdapter:
                     strategy.invoke(selector, tmpdir, name)
                     return (Path(tmpdir) / name).read_bytes()
             return bytes(strategy.invoke(selector))
+
+    def capture_debug_artifact(
+        self,
+        *,
+        url: str | None = None,
+        max_bytes: int = 200_000,
+        redact: bool = True,
+    ) -> DebugArtifact:
+        """Capture an optional redacted debug screenshot bounded by ``max_bytes``."""
+        with self.__normalizer.hold():
+            mode = self.__normalizer.mode
+            raw_url = (
+                url
+                if url is not None
+                else _read_metadata(self.__session, mode, "get_current_url")
+            )
+            png_bytes = _capture_viewport_png(self.__session, mode)
+            masked_count = 0
+            if png_bytes is not None and redact:
+                regions = _collect_input_mask_regions(self.__session, mode)
+                if regions is None:
+                    # Fail closed: never emit unmasked pixels when redact=True.
+                    png_bytes = None
+                else:
+                    from PIL import Image
+
+                    with Image.open(io.BytesIO(png_bytes)) as img:
+                        img_w, img_h = img.size
+                    clamped = clamp_regions(regions, img_w, img_h)
+                    masked_count = len(clamped)
+                    png_bytes = mask_image_regions(png_bytes, clamped)
+
+            if png_bytes is not None:
+                final_png, truncated = fit_png_to_max_bytes(png_bytes, max_bytes)
+            else:
+                final_png, truncated = None, False
+
+            return DebugArtifact(
+                screenshot_png=final_png,
+                size_bytes=len(final_png) if final_png is not None else 0,
+                redacted=redact,
+                url=raw_url or None,
+                masked_regions=masked_count,
+                truncated=truncated,
+            )
 
     def type_text(self, selector: str, text: str) -> None:
         """Type ``text`` into ``selector`` via the ``type.human`` strategy."""
@@ -276,5 +557,6 @@ class SeleniumBaseAdapter:
 __all__ = [
     "DEFAULT_DOM_MAX_LEN",
     "SeleniumBaseAdapter",
+    "fit_png_to_max_bytes",
     "mask_image_regions",
 ]

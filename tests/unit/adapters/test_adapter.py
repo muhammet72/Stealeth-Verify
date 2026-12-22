@@ -403,3 +403,148 @@ def test_second_thread_gets_sv_session_busy() -> None:
 
     assert len(caught) == 1
     assert caught[0].code == "SV_SESSION_BUSY"
+
+
+def test_snapshot_populates_input_filled_flag_without_raw_value(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    raw_html = (
+        "<html><body>"
+        '<input id="empty_box" value="">'
+        '<input id="cf-turnstile-response" type="hidden" value="SECRET_TOKEN_123">'
+        "</body></html>"
+    )
+    seen_scripts: list[str] = []
+
+    def fake_exec(script: str) -> str:
+        seen_scripts.append(script)
+        assert "el.value.trim().length>0" in script
+        return "[false, true]"
+
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/form",
+            "get_title": lambda: "Form",
+            "get_page_source": lambda: raw_html,
+            "execute_script": fake_exec,
+        },
+    )
+    snap = SeleniumBaseAdapter(sb).snapshot()
+
+    assert len(seen_scripts) == 1
+    assert [f.field_id for f in snap.inputs] == ["empty_box", "cf-turnstile-response"]
+    assert [f.filled for f in snap.inputs] == [False, True]
+    assert "SECRET_TOKEN_123" not in snap.model_dump_json()
+    assert "SECRET_TOKEN_123" not in caplog.text
+
+
+def test_capture_debug_artifact_redacts_inputs_and_strips_url() -> None:
+    img = Image.new("RGB", (40, 40), (200, 100, 50))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    raw_png = buf.getvalue()
+
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://user:pw@portal.example.test/p?tok=s#h",
+            "save_screenshot": lambda name, folder=None: (
+                (Path(folder) / name).write_bytes(raw_png) if folder else None
+            ),
+            "execute_script": lambda script: "[[5, 5, 10, 10]]",
+        },
+    )
+    adapter = SeleniumBaseAdapter(sb)
+
+    redacted = adapter.capture_debug_artifact(max_bytes=200_000, redact=True)
+    assert redacted.redacted is True
+    assert redacted.url == "https://portal.example.test/p"
+    assert redacted.masked_regions == 1
+    assert redacted.truncated is False
+    assert redacted.screenshot_png is not None
+    assert redacted.size_bytes == len(redacted.screenshot_png)
+    with Image.open(io.BytesIO(redacted.screenshot_png)) as out_img:
+        assert out_img.getpixel((8, 8)) == (0, 0, 0)
+        assert out_img.getpixel((30, 30)) == (200, 100, 50)
+
+    unredacted = adapter.capture_debug_artifact(max_bytes=200_000, redact=False)
+    assert unredacted.redacted is False
+    assert unredacted.masked_regions == 0
+    assert unredacted.screenshot_png is not None
+    with Image.open(io.BytesIO(unredacted.screenshot_png)) as raw_out:
+        assert raw_out.getpixel((8, 8)) == (200, 100, 50)
+
+
+def test_capture_debug_artifact_fails_closed_when_js_regions_unavailable() -> None:
+    raw_png = _make_png(20, 20, (200, 100, 50))
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/p?tok=s",
+            "save_screenshot": lambda name, folder=None: (
+                (Path(folder) / name).write_bytes(raw_png) if folder else None
+            ),
+            "execute_script": lambda script: (_ for _ in ()).throw(
+                RuntimeError("js failed")
+            ),
+        },
+    )
+    artifact = SeleniumBaseAdapter(sb).capture_debug_artifact(
+        max_bytes=200_000, redact=True
+    )
+    assert artifact.redacted is True
+    assert artifact.screenshot_png is None
+    assert artifact.size_bytes == 0
+    assert artifact.masked_regions == 0
+    assert artifact.url == "https://portal.example.test/p"
+
+
+def test_capture_debug_artifact_enforces_max_bytes() -> None:
+    import random
+
+    rng = random.Random(42)
+    img = Image.new("RGB", (180, 180))
+    img.putdata(
+        [
+            (rng.randrange(256), rng.randrange(256), rng.randrange(256))
+            for _ in range(180 * 180)
+        ]
+    )
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    noisy_png = buf.getvalue()
+    assert len(noisy_png) > 10_000
+
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/p",
+            "save_screenshot": lambda name, folder=None: (
+                (Path(folder) / name).write_bytes(noisy_png) if folder else None
+            ),
+            "execute_script": lambda script: "[]",
+        },
+    )
+    adapter = SeleniumBaseAdapter(sb)
+
+    shrunk = adapter.capture_debug_artifact(max_bytes=5_000, redact=True)
+    assert shrunk.truncated is True
+    assert shrunk.screenshot_png is not None
+    assert shrunk.size_bytes == len(shrunk.screenshot_png)
+    assert shrunk.size_bytes <= 5_000
+
+    dropped = adapter.capture_debug_artifact(max_bytes=16, redact=True)
+    assert dropped.truncated is True
+    assert dropped.screenshot_png is None
+    assert dropped.size_bytes == 0
+
+    zero_cap = adapter.capture_debug_artifact(max_bytes=0, redact=True)
+    assert zero_cap.truncated is True
+    assert zero_cap.screenshot_png is None
+    assert zero_cap.size_bytes == 0

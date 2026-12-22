@@ -6,6 +6,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager, ExitStack
 from datetime import datetime, timezone
 
 from stealth_verify.contracts import (
@@ -15,6 +16,8 @@ from stealth_verify.contracts import (
     Budget,
     ChallengeHint,
     ChallengeType,
+    DebugArtifact,
+    DebugPolicy,
     Detection,
     PageSnapshot,
     SessionMode,
@@ -42,7 +45,7 @@ from stealth_verify.core.exceptions import (
     status_for,
 )
 from stealth_verify.core.policy import PolicyEngine
-from stealth_verify.core.redaction import hash_answer
+from stealth_verify.core.redaction import hash_answer, strip_query
 from stealth_verify.core.registry import PluginRegistry
 
 logger = logging.getLogger(__name__)
@@ -166,6 +169,11 @@ class Orchestrator:
         self,
         adapter: BrowserAdapter,
         hint: ChallengeHint | None = None,
+        *,
+        session_guard: Callable[[], AbstractContextManager[None]] | None = None,
+        debug_capture: (
+            Callable[[str | None, DebugPolicy], DebugArtifact | None] | None
+        ) = None,
     ) -> VerificationResult:
         """Run verification on ``adapter`` and always emit one audit record.
 
@@ -185,6 +193,7 @@ class Orchestrator:
         session_mode: SessionMode | None = None
         sb_version = "unknown"
         domain = ""
+        last_url: str | None = None
         plugin_name: str | None = None
         challenge_type = ChallengeType.NONE
         policy_decision: PolicyDecisionLabel = "not_evaluated"
@@ -193,10 +202,16 @@ class Orchestrator:
         error_code: str | None = None
         error_message: str | None = None
         ambiguous_plugins: tuple[str, ...] = ()
+        debug_artifact: DebugArtifact | None = None
+        lock_acquired = False
         last_retry_code = "SV_VERIFY_FAILED"
         last_retry_message = _description_for("SV_VERIFY_FAILED")
 
+        stack = ExitStack()
         try:
+            if session_guard is not None:
+                stack.enter_context(session_guard())
+            lock_acquired = True
             try:
                 session_mode = adapter.mode
             except Exception:
@@ -217,6 +232,7 @@ class Orchestrator:
                 tracker.check_time()
                 snapshot = adapter.snapshot()
                 domain = snapshot.domain
+                last_url = snapshot.url
 
                 winner: BasePlugin | None = None
                 winner_det: Detection | None = None
@@ -292,6 +308,7 @@ class Orchestrator:
                 tracker.check_time()
                 verify_snapshot = adapter.snapshot()
                 domain = verify_snapshot.domain
+                last_url = verify_snapshot.url
                 verify_ctx = self._build_context(
                     adapter=adapter,
                     snapshot=verify_snapshot,
@@ -347,6 +364,35 @@ class Orchestrator:
             error_code = "SV_INTERNAL"
             error_message = f"Unexpected internal error: {type(exc).__name__}"
         finally:
+            debug_policy = self._policy_engine.debug_policy
+            if debug_policy.enabled and lock_acquired:
+                try:
+                    clean_url = strip_query(last_url) if last_url else None
+                    if debug_capture is not None:
+                        captured = debug_capture(clean_url, debug_policy)
+                    else:
+                        captured = DebugArtifact(
+                            screenshot_png=None,
+                            size_bytes=0,
+                            redacted=debug_policy.redact,
+                            url=clean_url,
+                        )
+                    if captured is not None:
+                        if (
+                            captured.screenshot_png is not None
+                            and len(captured.screenshot_png) > debug_policy.max_bytes
+                        ):
+                            captured = captured.model_copy(
+                                update={
+                                    "screenshot_png": None,
+                                    "size_bytes": 0,
+                                    "truncated": True,
+                                }
+                            )
+                        debug_artifact = captured
+                except Exception:
+                    logger.warning("Debug artifact capture failed.")
+            stack.close()
             record = AuditRecord(
                 timestamp=timestamp,
                 audit_id=audit_id,
@@ -382,6 +428,7 @@ class Orchestrator:
             error_code=error_code,
             error_message=error_message,
             audit_id=audit_id,
+            debug_artifacts=debug_artifact,
         )
 
 

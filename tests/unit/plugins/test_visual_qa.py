@@ -496,7 +496,52 @@ def test_solve_applies_answer_format() -> None:
     assert adapter.clicked == ["#submit"]
 
 
-@pytest.mark.parametrize("bad_format", ["{0}-{5}", "{unknown}", "{0"])
+@pytest.mark.parametrize(
+    ("parts", "value", "expected"),
+    [
+        (("12", "34"), "1234", "1234"),
+        ((), "FALLBACK", "FALLBACK"),
+    ],
+)
+def test_solve_applies_parts_joined_answer_format(
+    parts: tuple[str, ...],
+    value: str,
+    expected: str,
+) -> None:
+    plugin = VisualQAPlugin()
+    field = _make_field()
+    snap = make_snapshot(inputs=(field,))
+    det = Detection(
+        plugin=plugin.name,
+        challenge_type=ChallengeType.VISUAL_QA,
+        confidence=1.0,
+        image_selector="#img",
+        submit_selector="#submit",
+        inputs=(field,),
+    )
+    adapter = _RecordingBrowserAdapter(snapshots=[snap])
+    vision = FakeVisionProvider(
+        responses=[
+            _make_response(
+                {field.field_id: FieldAnswer(value=value, parts=parts, confidence=0.95)}
+            )
+        ]
+    )
+    ctx = SolveContext(
+        adapter=adapter,
+        snapshot=snap,
+        attempt=1,
+        vision=vision,
+        answer_format="{parts_joined}",
+    )
+
+    plugin.solve(ctx, det)
+
+    assert adapter.typed == [(field.selector, expected)]
+    assert adapter.clicked == ["#submit"]
+
+
+@pytest.mark.parametrize("bad_format", ["{0}-{5}", "{unknown}", "{0", "{value.x}"])
 def test_solve_bad_answer_format_raises_sv_config_invalid(bad_format: str) -> None:
     plugin = VisualQAPlugin()
     field = _make_field()

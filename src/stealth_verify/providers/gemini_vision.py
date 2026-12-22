@@ -235,19 +235,34 @@ def _classify_call_error(exc: Exception) -> RetryableError | TerminalError | Non
             code="SV_VISION_UPSTREAM",
         )
     if isinstance(exc, genai_errors.APIError):
-        code = exc.code
-        if code == 429 or code >= 500 or isinstance(exc, genai_errors.ServerError):
+        code = (
+            exc.code
+            if isinstance(exc.code, int) and not isinstance(exc.code, bool)
+            else None
+        )
+        if (
+            code == 429
+            or isinstance(exc, genai_errors.ServerError)
+            or (code is not None and code >= 500)
+        ):
             return RetryableError(
                 f"Vision upstream error (status {code}).",
                 code="SV_VISION_UPSTREAM",
             )
-        if 400 <= code < 500 or isinstance(exc, genai_errors.ClientError):
+        if isinstance(exc, genai_errors.ClientError) or (
+            code is not None and 400 <= code < 500
+        ):
             return TerminalError(
                 f"Vision request rejected (status {code}).",
                 code="SV_VISION_REQUEST",
             )
         return RetryableError(
             f"Vision upstream API error (status {code}).",
+            code="SV_VISION_UPSTREAM",
+        )
+    if isinstance(exc, httpx.TransportError):
+        return RetryableError(
+            "Vision upstream connection failed.",
             code="SV_VISION_UPSTREAM",
         )
     return None

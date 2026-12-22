@@ -141,10 +141,12 @@ class TurnstilePlugin(BasePlugin):
         )
 
     def verify(self, ctx: SolveContext, det: Detection) -> bool:
-        """Return True only when all Turnstile markers and tracked selectors vanish."""
+        """Return True when the token input is filled or Turnstile markers vanish."""
         snap = ctx.snapshot
         if _is_interstitial_title(snap.title):
             return False
+        if any(_is_token_input(field) and field.filled for field in snap.inputs):
+            return True
         if any(_is_turnstile_iframe(iframe) for iframe in snap.iframes):
             return False
         if any(_is_token_input(field) for field in snap.inputs):

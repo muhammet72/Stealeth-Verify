@@ -141,6 +141,35 @@ with SB(uc=True, headless=True) as sb:
 
 `StealthVerifier` constructs `GeminiVisionProvider` lazily only when `vision_provider` is `None` and both `Settings.gemini_api_key` and `Settings.vision_model_primary` are set.
 
+### Policy options, `ChallengeHint`, and `DebugPolicy`
+
+`Policy` supports exact hostnames and single-leading-wildcard `*.domain` patterns, per-domain `answer_format` templates (including `{parts_joined}`), explicit `allow_mode_switch` (default `False`), and opt-in redacted `DebugPolicy` artifacts (default `enabled=False`, `max_bytes=200_000`, `redact=True`):
+
+```python
+from stealth_verify import (
+    ChallengeHint,
+    ChallengeType,
+    DebugPolicy,
+    Policy,
+    StealthVerifier,
+)
+
+policy = Policy(
+    allowed_domains=("*.your-org.example",),
+    plugins={"turnstile": True, "visual_qa": True},
+    allow_mode_switch=False,
+    answer_format={"portal.your-org.example": "{parts_joined}"},
+    debug_artifacts=DebugPolicy(enabled=True, max_bytes=200_000, redact=True),
+)
+# Optionally force a specific plugin via ChallengeHint.challenge_type.
+hint = ChallengeHint(challenge_type=ChallengeType.TURNSTILE)
+verifier = StealthVerifier(policy=policy)
+```
+
+Reuse a single immutable `StealthVerifier` instance per session (or share one safely across multiple sessions). Per-session locks (`SV_SESSION_BUSY`) are scoped to the verifier instance, so two separate `StealthVerifier` instances operating concurrently on the same raw `sb` session will not block each other.
+
+When `DebugPolicy(enabled=True, redact=True)` is set, `VerificationResult.debug_artifacts` contains a sanitized URL (query strings, fragments, and userinfo removed) and a PNG viewport screenshot with all visible input bounding boxes masked in solid black and compressed/dropped to stay strictly within `max_bytes`. If bounding-box collection fails while `redact=True`, no unmasked screenshot is attached.
+
 ## Diagnostics (`doctor`)
 
 Inspect the installed SeleniumBase version, capability strategy table, and any drift against expected upstream definitions without launching a browser:
@@ -154,7 +183,7 @@ Exits `0` when SeleniumBase is installed (even if drift is reported) and `2` if 
 
 ## Supported challenges
 
-Built-in plugins are registered by default on `StealthVerifier()` (via `[project.entry-points."stealth_verify.plugins"]`) and **disabled by default** under `Policy()`:
+Built-in plugins (`turnstile`, `visual_qa`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed, and are **disabled by default** under `Policy()`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and are loaded only when explicitly listed in `Settings.enabled_plugins`.
 
 | Challenge | Plugin | Status | Notes |
 | --- | --- | --- | --- |

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Embedded Widget Challenge</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .card { max-width: 380px; padding: 16px; border: 1px solid #cbd2d9; }
+      .cf-turnstile {
+        width: 300px;
+        height: 65px;
+        border: 1px solid #7b8794;
+        background: #f5f7fa;
+        display: flex;
+        align-items: center;
+        padding-left: 16px;
+        box-sizing: border-box;
+        cursor: pointer;
+        user-select: none;
+      }
+      .tick {
+        width: 22px;
+        height: 22px;
+        border: 2px solid #52606d;
+        margin-right: 12px;
+        box-sizing: border-box;
+        background: #ffffff;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Synthetic Embedded Check</h1>
+      <p>Click the synthetic checkbox container to populate the hidden token field in place.</p>
+      <div class="cf-turnstile" id="synthetic-box" role="checkbox" aria-checked="false" tabindex="0">
+        <span class="tick" aria-hidden="true"></span>
+        <span>Confirm local embedded test</span>
+      </div>
+      <input type="hidden" id="cf-turnstile-response" name="cf-turnstile-response" value="">
+      <p id="result" aria-live="polite"></p>
+    </main>
+    <script>
+      (function () {
+        var box = document.getElementById("synthetic-box");
+        var token = document.querySelector('input[name="cf-turnstile-response"]');
+        var result = document.getElementById("result");
+        box.addEventListener("click", function (event) {
+          if (!event.isTrusted) {
+            return;
+          }
+          var rect = box.getBoundingClientRect();
+          var inside =
+            event.clientX >= rect.left &&
+            event.clientX <= rect.right &&
+            event.clientY >= rect.top &&
+            event.clientY <= rect.bottom;
+          if (!inside) {
+            return;
+          }
+          if (token) {
+            token.value = "synthetic-local-token-ok";
+          }
+          box.setAttribute("aria-checked", "true");
+          result.textContent = "ok";
+        });
+      })();
+    </script>
+  </body>
+</html>

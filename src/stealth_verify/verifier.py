@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING
 
 from stealth_verify.config import Settings
@@ -14,6 +15,8 @@ from stealth_verify.contracts import (
     BasePlugin,
     BrowserAdapter,
     ChallengeHint,
+    DebugArtifact,
+    DebugPolicy,
     Policy,
     VerificationResult,
     VisionProvider,
@@ -157,7 +160,33 @@ class StealthVerifier:
             raise TypeError(
                 f"hint must be a ChallengeHint or None, got {type(hint).__name__}."
             )
-        return self._orchestrator.run(adapter, hint)
+        guard_attr = getattr(adapter, "session_guard", None)
+        session_guard: Callable[[], AbstractContextManager[None]] | None = (
+            guard_attr if callable(guard_attr) else None
+        )
+        capture_attr = getattr(adapter, "capture_debug_artifact", None)
+        debug_capture: (
+            Callable[[str | None, DebugPolicy], DebugArtifact | None] | None
+        ) = None
+        if callable(capture_attr):
+
+            def _capture_debug(
+                url: str | None, cfg: DebugPolicy
+            ) -> DebugArtifact | None:
+                result: DebugArtifact | None = capture_attr(
+                    url=url,
+                    max_bytes=cfg.max_bytes,
+                    redact=cfg.redact,
+                )
+                return result
+
+            debug_capture = _capture_debug
+        return self._orchestrator.run(
+            adapter,
+            hint,
+            session_guard=session_guard,
+            debug_capture=debug_capture,
+        )
 
 
 __all__ = ["StealthVerifier"]

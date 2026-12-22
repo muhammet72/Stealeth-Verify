@@ -291,6 +291,18 @@ def test_ci_workflow_excludes_canary_and_live_and_uses_verify_script() -> None:
                 )
 
 
+def test_ci_workflow_doctor_steps_run_always() -> None:
+    _, doc = _load_workflow(WORKFLOWS_DIR / "ci.yml")
+    doctor_steps = {
+        step.get("name"): step
+        for step in _iter_steps(doc)
+        if step.get("name") in {"Generate doctor report", "Upload doctor report"}
+    }
+    assert set(doctor_steps) == {"Generate doctor report", "Upload doctor report"}
+    for name, step in doctor_steps.items():
+        assert step.get("if") == "always()", f"{name!r} must set if: always()"
+
+
 def test_pyproject_addopts_excludes_canary_and_live() -> None:
     text = PYPROJECT_PATH.read_text(encoding="utf-8")
     match = re.search(r"""(?m)^\s*addopts\s*=\s*(?:'([^']*)'|"([^"]*)")\s*$""", text)

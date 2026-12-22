@@ -8,7 +8,20 @@ import sys
 from collections.abc import Sequence
 from typing import Any
 
-from stealth_verify.adapters.seleniumbase import capabilities
+from stealth_verify.adapters.seleniumbase import capabilities, patches
+
+
+def _matching_patches(sb_version: str | None) -> list[str]:
+    if not sb_version:
+        return []
+    matched: list[str] = []
+    for patch in patches.ACTIVE_PATCHES:
+        try:
+            if patches.version_in_range(sb_version, patch.applies_to):
+                matched.append(patch.name)
+        except ValueError:
+            continue
+    return matched
 
 
 def _format_table(rows: list[dict[str, Any]]) -> list[str]:
@@ -30,9 +43,15 @@ def _format_table(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def _format_report(report: dict[str, Any]) -> str:
+    session_mode = report.get("session_mode")
+    mode_label = session_mode if session_mode is not None else "n/a (static check)"
+    active_patches = report.get("active_patches") or []
+    patches_label = ", ".join(active_patches) if active_patches else "none"
     lines = [
         f"SeleniumBase installed: {report['installed']}",
         f"SeleniumBase version:   {report['sb_version'] or '-'}",
+        f"Session mode:           {mode_label}",
+        f"Active patches:         {patches_label}",
         "",
         "Methods:",
         *_format_table(report["methods"]),
@@ -52,7 +71,9 @@ def _format_report(report: dict[str, Any]) -> str:
 
 
 def _run_doctor(as_json: bool) -> int:
-    report = capabilities.static_report()
+    report = dict(capabilities.static_report())
+    report["active_patches"] = _matching_patches(report.get("sb_version"))
+    report["session_mode"] = None
     if as_json:
         sys.stdout.write(json.dumps(report, sort_keys=True, indent=2) + "\n")
     else:

@@ -23,9 +23,16 @@ def test_doctor_json_cli_output() -> None:
     assert proc.returncode == 0, proc.stderr
     data = json.loads(proc.stdout)
     assert isinstance(data, dict)
-    assert {"sb_version", "methods", "dom_read_candidates", "drift"}.issubset(
-        data.keys()
-    )
+    assert {
+        "sb_version",
+        "methods",
+        "dom_read_candidates",
+        "drift",
+        "active_patches",
+        "session_mode",
+    }.issubset(data.keys())
+    assert isinstance(data["active_patches"], list)
+    assert data["session_mode"] is None
     assert proc.stdout == json.dumps(data, sort_keys=True, indent=2) + "\n"
 
 
@@ -39,6 +46,8 @@ def test_doctor_human_cli_output() -> None:
     )
     assert proc.returncode == 0, proc.stderr
     assert "SeleniumBase version:" in proc.stdout
+    assert "Session mode:" in proc.stdout
+    assert "Active patches:" in proc.stdout
     assert "via_sb_cdp_namespace" in proc.stdout
     assert "runtime_assignment" in proc.stdout
     assert "class_method" in proc.stdout

@@ -50,9 +50,11 @@ jobs:
         run: uv run --python ${{ matrix.python-version }} python scripts/verify.py
 
       - name: Generate doctor report
+        if: always()
         run: uv run --python ${{ matrix.python-version }} python -m stealth_verify doctor --json > doctor.json
 
       - name: Upload doctor report
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: doctor-${{ matrix.python-version }}

@@ -424,3 +424,92 @@ def test_allowed_domain_without_plugin_flag_blocks_turnstile() -> None:
     assert result.error_code == "SV_POLICY_PLUGIN"
     assert plugin.solve_calls == 0
     assert adapter.ran == []
+
+
+def test_verify_true_when_embedded_token_input_filled() -> None:
+    plugin = TurnstilePlugin()
+    token_input = InputField(
+        field_id="cf-turnstile-response",
+        selector="#cf-turnstile-response",
+        filled=True,
+    )
+    snap = make_snapshot(
+        title="Portal Check",
+        iframes=(_make_turnstile_iframe(),),
+        inputs=(token_input,),
+    )
+    det = Detection(
+        plugin=plugin.name,
+        challenge_type=ChallengeType.TURNSTILE,
+        confidence=0.95,
+        iframe_selector='iframe[id="cf-widget"]',
+        inputs=(
+            InputField(
+                field_id="cf-turnstile-response",
+                selector="#cf-turnstile-response",
+                filled=False,
+            ),
+        ),
+    )
+    ctx = SolveContext(
+        adapter=FakeBrowserAdapter(snapshots=[snap]), snapshot=snap, attempt=1
+    )
+
+    assert plugin.verify(ctx, det) is True
+
+
+def test_verify_false_when_embedded_token_unfilled_or_interstitial_title() -> None:
+    plugin = TurnstilePlugin()
+    det = Detection(
+        plugin=plugin.name,
+        challenge_type=ChallengeType.TURNSTILE,
+        confidence=0.95,
+        iframe_selector='iframe[id="cf-widget"]',
+        inputs=(_make_token_input(),),
+    )
+
+    unfilled_snap = make_snapshot(
+        title="Portal Check",
+        iframes=(_make_turnstile_iframe(),),
+        inputs=(
+            InputField(
+                field_id="cf-turnstile-response",
+                selector="#cf-turnstile-response",
+                filled=False,
+            ),
+        ),
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=FakeBrowserAdapter(snapshots=[unfilled_snap]),
+                snapshot=unfilled_snap,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+
+    interstitial_snap = make_snapshot(
+        title="Just a moment...",
+        iframes=(_make_turnstile_iframe(),),
+        inputs=(
+            InputField(
+                field_id="cf-turnstile-response",
+                selector="#cf-turnstile-response",
+                filled=True,
+            ),
+        ),
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=FakeBrowserAdapter(snapshots=[interstitial_snap]),
+                snapshot=interstitial_snap,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )

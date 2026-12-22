@@ -353,3 +353,30 @@ def test_policy_external_ai_rejects_non_crop_only() -> None:
     bad: Any = "full_page"
     with pytest.raises(ValidationError):
         ExternalAIPolicy(enabled=True, provider="gemini", send=bad)
+
+
+def test_input_field_filled_default_and_frozen() -> None:
+    default_field = InputField(field_id="token", selector="#token")
+    assert default_field.filled is False
+
+    filled_field = InputField(field_id="token", selector="#token", filled=True)
+    assert filled_field.filled is True
+    with pytest.raises(ValidationError):
+        filled_field.filled = False  # type: ignore[misc]
+
+
+def test_debug_artifact_sanitizes_url_and_defaults() -> None:
+    artifact = DebugArtifact(
+        screenshot_png=b"secret-png-bytes",
+        size_bytes=16,
+        redacted=True,
+        url="https://user:pw@Portal.Example.COM:8443/check?token=abc#frag",
+    )
+    assert artifact.url == "https://portal.example.com:8443/check"
+    assert artifact.masked_regions == 0
+    assert artifact.truncated is False
+    assert "secret-png-bytes" not in repr(artifact)
+
+    minimal = DebugArtifact(size_bytes=0, redacted=True)
+    assert minimal.url is None
+    assert minimal.screenshot_png is None

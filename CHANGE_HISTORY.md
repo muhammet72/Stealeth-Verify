@@ -10,6 +10,50 @@
 
 ## 🕒 KRONOLOJİK DEĞİŞİKLİK GEÇMİŞİ
 
+### 🕒 [2026-12-22] | Konu: v0.1.0 Pre-Release Fixes (Turnstile `filled`, `DebugPolicy`, CI `if: always()`, Redirect E2E, README)
+- **Görev / Amaç**: Kullanıcının onayladığı 5 `v0.1.0` öncesi düzeltme/özelliği (`InputField.filled` + gömülü Turnstile `verify()`, `DebugPolicy(enabled=True)`, `ci.yml` doctor `if: always()`, verifier-level cross-domain redirect E2E ve `README.md` eşitlemesi) katman sınırlarını koruyarak uygulamak.
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/contracts/models.py` & `tests/unit/contracts/snapshots/model_schemas.json`: `InputField.filled: bool = False` (ham değer asla açığa çıkmaz) ve `DebugArtifact` üzerine geriye dönük uyumlu `url`, `masked_regions`, `truncated` alanları eklendi (`url` query/fragment/userinfo temizler).
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`: `_eval_js`, `_read_inputs_filled` (tek satır JS IIFE, yalnızca boolean), `_collect_input_mask_regions`, `_capture_viewport_png`, `fit_png_to_max_bytes` (lazy PIL) ve `capture_debug_artifact()` eklendi. `redact=True` iken JS bölge toplama başarısız olursa fail-closed (`screenshot_png=None`).
+  - `src/stealth_verify/plugins/turnstile.py`: `verify()` interstitial başlık kontrolünden sonra `cf-turnstile-response` alanının `filled=True` olmasını çözülmüş olarak kabul ediyor.
+  - `src/stealth_verify/core/policy.py`, `src/stealth_verify/core/orchestrator.py`, `src/stealth_verify/verifier.py`: `PolicyEngine.debug_policy`, `Orchestrator.run(..., debug_capture=...)` (kilit tutulurken `finally` içinde yakalama, `max_bytes` savunma kontrolü) ve `StealthVerifier.verify()` bağlantısı eklendi.
+  - `.github/workflows/ci.yml`: `Generate doctor report` ve `Upload doctor report` adımlarına `if: always()` eklendi.
+  - `README.md`: `default_plugins()` vs entry-point ayrımı, `*.domain`, `answer_format`, `allow_mode_switch`, `ChallengeHint.challenge_type`, `DebugPolicy` ve oturum başına tek `StealthVerifier` notu eklendi.
+  - Testler & fixture: `tests/fixtures/pages/turnstile/embedded/index.html`, `/redirect-turnstile` (`tests/fixtures/server.py`), `tests/e2e/test_redirect_policy_e2e.py`, genişletilmiş `tests/e2e/test_turnstile_e2e.py`, ve `test_models.py`/`test_turnstile.py`/`test_adapter.py`/`test_orchestrator.py`/`test_verifier.py`/`test_workflows_and_renovate.py` güncellendi.
+- **Doğrulama / Test**:
+  - `uv run pytest tests/unit/contracts --update-snapshot` -> **PASS** (46 passed).
+  - `uv run python scripts/verify.py` -> **PASS** (`455 passed, 5 deselected in 155.62s`, `ruff`, `mypy` 33 files, `lint-imports` 6/6, `doctor --json`, `sync_agent_config`, `sync_sb_reference v4.60.4`).
+  - `uv run python -m stealth_verify doctor` -> **PASS** (`Session mode: n/a (static check)`, `Active patches: none`, `Drift entries: 0`).
+
+### 🕒 [2026-12-22] | Konu: Claude Code Opus 5.5 Phase 0–4 Audit & Bug Fixes
+- **Görev / Amaç**: `docs/architecture.md` (Revised Architecture v2) kapsamında Phase 0–4 denetimini Claude Code (`claude-opus-5-5`, 56 tur) ile yürütmek ve tespit edilen 4 hatayı düzeltip yeniden doğrulamak.
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/plugins/visual_qa.py`: `_format_answer` içine `parts_joined` yer tutucusu eklendi (`parts` boşsa `value`), `AttributeError` yakalanıp `SV_CONFIG_INVALID` olarak eşlendi.
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`, `src/stealth_verify/core/orchestrator.py`, `src/stealth_verify/verifier.py`: `SeleniumBaseAdapter.session_guard()` ve `Orchestrator.run(..., session_guard=...)` ile oturum kilidi tek adapter çağrısı yerine tüm `verify()` boyunca tutuluyor (eşzamanlı çağrılarda `FAILED` / `SV_SESSION_BUSY`, tek audit kaydı). `core/` içinde `seleniumbase`/`adapters` importu yok.
+  - `src/stealth_verify/providers/gemini_vision.py`: `_classify_call_error` içinde `APIError.code=None` (ve `bool`) güvenli kontrolü yapıldı, `httpx.TransportError` -> `RetryableError(SV_VISION_UPSTREAM)` olarak eşlendi.
+  - `src/stealth_verify/__main__.py`: `doctor` JSON ve insan çıktısına `session_mode` (`None` / `n/a (static check)`) ve `active_patches` alanları eklendi.
+  - `tests/unit/plugins/test_visual_qa.py`, `tests/unit/test_verifier.py`, `tests/unit/providers/test_gemini_vision.py`, `tests/unit/test_main_cli.py`: 4 düzeltme için regresyon testleri eklendi.
+  - `CHANGELOG.md`: `[Unreleased]` altına 4 düzeltme/değişiklik eklendi.
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/plugins/visual_qa.py`
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`
+  - `src/stealth_verify/core/orchestrator.py`
+  - `src/stealth_verify/verifier.py`
+  - `src/stealth_verify/providers/gemini_vision.py`
+  - `src/stealth_verify/__main__.py`
+  - `tests/unit/plugins/test_visual_qa.py`
+  - `tests/unit/test_verifier.py`
+  - `tests/unit/providers/test_gemini_vision.py`
+  - `tests/unit/test_main_cli.py`
+  - `CHANGELOG.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Korumalı dosyalar (`.github/**`, `pyproject.toml`, `uv.lock`, `policy.py`, `patches.py`, `sb_api_snapshot.json`) değiştirilmedi.
+  - Açık maddeler: gerçek Turnstile widget `verify()` kontrat genişlemesi, `ci.yml` doctor artifact `if: always()`, `DebugPolicy` uygulaması, `SV_EXTRA_MISSING` (Phase 5), verifier-düzeyi cross-domain redirect E2E ve README güncellemeleri.
+- **Doğrulama / Test**:
+  - `uv run python scripts/verify.py` -> **PASS** (`442 passed, 5 deselected in 162.90s`, `ruff`, `mypy` 33 files, `lint-imports` 6/6, `doctor --json`, `sync_agent_config`, `sync_sb_reference v4.60.4`).
+  - `uv run python -m stealth_verify doctor` -> **PASS** (`Session mode: n/a (static check)`, `Active patches: none`, `Drift entries: 0`).
+
 ### 🕒 [2026-12-22] | Konu: Live Gemini Vision Golden Recording & Multi-Part Prompt Fix
 - **Görev / Amaç**: Kullanıcı onaylı canlı Gemini Vision golden kaydını (`visual_qa_color_plus_number`) çalıştırmak ve tespit edilen format uyumsuzluğunu kök nedeninden düzeltmek.
 - **Yapılan Değişiklikler**:

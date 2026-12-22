@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import pytest
 from conftest import (
     FakeBrowserAdapter,
@@ -14,13 +16,18 @@ from conftest import (
 import stealth_verify
 from stealth_verify import (
     AuditRecord,
+    BasePlugin,
     CallbackAuditSink,
     ChallengeHint,
     ChallengeType,
+    Detection,
+    PageSnapshot,
     Policy,
     SessionMode,
+    SolveContext,
     Status,
     StealthVerifier,
+    VerificationResult,
 )
 
 from .adapters.conftest import fake_sb
@@ -223,3 +230,113 @@ def test_verify_wraps_raw_seleniumbase_session_and_respects_default_policy() -> 
     with pytest.raises(TypeError):
         hint_verifier.verify(raw_sb, hint="bad-hint")  # type: ignore[arg-type]
     assert empty_audit == []
+
+
+def test_concurrent_verify_on_same_session_returns_sv_session_busy() -> None:
+    entered_solve = threading.Event()
+    release_solve = threading.Event()
+
+    class _BlockingPlugin(BasePlugin):
+        name = "blocking"
+        challenge_type = ChallengeType.TURNSTILE
+        priority = 10
+        requires = frozenset()
+        sends_to_external_ai = False
+
+        def detect(
+            self, snap: PageSnapshot, hint: ChallengeHint | None
+        ) -> Detection | None:
+            return Detection(
+                plugin=self.name,
+                challenge_type=self.challenge_type,
+                confidence=1.0,
+            )
+
+        def solve(self, ctx: SolveContext, det: Detection) -> None:
+            entered_solve.set()
+            assert release_solve.wait(timeout=5.0), "Timed out waiting to release solve"
+
+        def verify(self, ctx: SolveContext, det: Detection) -> bool:
+            return True
+
+    raw_sb = fake_sb(
+        "sb_basecase",
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/check",
+            "get_title": lambda: "Check",
+            "get_page_source": lambda: "<html><body>challenge</body></html>",
+        },
+    )
+    records: list[AuditRecord] = []
+    verifier = StealthVerifier(
+        policy=Policy(
+            allowed_domains=("portal.example.test",),
+            plugins={"blocking": True},
+        ),
+        plugins=(_BlockingPlugin(),),
+        audit_sinks=(CallbackAuditSink(records.append),),
+        clock=FakeClock(),
+        sleep=FakeSleep(),
+    )
+    holder: list[VerificationResult] = []
+    thread_a = threading.Thread(target=lambda: holder.append(verifier.verify(raw_sb)))
+    thread_a.start()
+    try:
+        assert entered_solve.wait(timeout=5.0), "Thread A did not reach solve()"
+        concurrent_result = verifier.verify(raw_sb)
+    finally:
+        release_solve.set()
+        thread_a.join(timeout=5.0)
+
+    assert not thread_a.is_alive()
+    assert len(holder) == 1
+    assert holder[0].status is Status.SOLVED
+    assert concurrent_result.status is Status.FAILED
+    assert concurrent_result.error_code == "SV_SESSION_BUSY"
+    assert concurrent_result.attempts == 0
+    assert len(records) == 2
+    assert {r.error_code for r in records} == {None, "SV_SESSION_BUSY"}
+    assert {r.status for r in records} == {Status.SOLVED, Status.FAILED}
+    busy_records = [r for r in records if r.error_code == "SV_SESSION_BUSY"]
+    assert len(busy_records) == 1
+    assert busy_records[0].audit_id == concurrent_result.audit_id
+
+
+def test_debug_policy_does_not_leak_gemini_api_key() -> None:
+    from pydantic import SecretStr
+
+    from stealth_verify import DebugPolicy, Settings
+
+    dummy_key = "AIzaDUMMYNOTAREALKEY1234567890"
+    raw_sb = fake_sb(
+        "sb_basecase",
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/page?key=queryval",
+            "get_title": lambda: "Page",
+            "get_page_source": lambda: "<html><body>plain</body></html>",
+        },
+    )
+    verifier = StealthVerifier(
+        settings=Settings(
+            gemini_api_key=SecretStr(dummy_key),
+            vision_model_primary="test-model",
+        ),
+        policy=Policy(
+            allowed_domains=("portal.example.test",),
+            debug_artifacts=DebugPolicy(enabled=True, max_bytes=200_000, redact=True),
+        ),
+        audit_sinks=(),
+        clock=FakeClock(),
+        sleep=FakeSleep(),
+    )
+
+    result = verifier.verify(raw_sb)
+
+    assert result.debug_artifacts is not None
+    assert result.debug_artifacts.url == "https://portal.example.test/page"
+    assert dummy_key not in repr(result)
+    assert dummy_key not in result.model_dump_json()
+    assert dummy_key not in repr(result.debug_artifacts)
+    assert dummy_key not in result.debug_artifacts.model_dump_json()

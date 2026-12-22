@@ -74,6 +74,15 @@ class _FixtureHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if parsed.path == "/redirect-turnstile":
+            port = self.server.server_address[1]
+            target = f"http://localhost:{port}/turnstile/challenge/index.html"
+            self.send_response(HTTPStatus.FOUND)
+            self.send_header("Location", target)
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         super().do_GET()
 
     def _read_form_body(self) -> dict[str, list[str]] | None:

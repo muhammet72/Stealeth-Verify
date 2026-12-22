@@ -17,6 +17,8 @@ from conftest import (
 from stealth_verify.contracts import (
     Budget,
     ChallengeType,
+    DebugArtifact,
+    DebugPolicy,
     Detection,
     ExternalAIPolicy,
     FieldAnswer,
@@ -378,3 +380,71 @@ def test_base_exception_propagates_and_writes_audit() -> None:
 
     assert len(records) == 1
     assert records[0].status == Status.FAILED
+
+
+def test_debug_policy_disabled_skips_capture_and_returns_none() -> None:
+    calls = 0
+
+    def _capture(url: str | None, cfg: DebugPolicy) -> DebugArtifact | None:
+        nonlocal calls
+        calls += 1
+        return DebugArtifact(size_bytes=0, redacted=cfg.redact, url=url)
+
+    plugin = make_fake_plugin(name="p1", verify_results=[True])
+    orch = _make_orchestrator(
+        (plugin,),
+        Policy(
+            allowed_domains=("example.com",),
+            plugins={"p1": True},
+            debug_artifacts=DebugPolicy(enabled=False),
+        ),
+    )
+    adapter = FakeBrowserAdapter(snapshots=[make_snapshot(domain="example.com")])
+
+    result = orch.run(adapter, debug_capture=_capture)
+
+    assert result.status is Status.SOLVED
+    assert result.debug_artifacts is None
+    assert calls == 0
+
+
+def test_debug_policy_enabled_populates_sanitized_artifact_and_caps_size() -> None:
+    captured_args: list[tuple[str | None, DebugPolicy]] = []
+
+    def _capture(url: str | None, cfg: DebugPolicy) -> DebugArtifact | None:
+        captured_args.append((url, cfg))
+        return DebugArtifact(
+            screenshot_png=b"x" * (cfg.max_bytes + 5),
+            size_bytes=cfg.max_bytes + 5,
+            redacted=cfg.redact,
+            url=url,
+        )
+
+    plugin = make_fake_plugin(name="p1", verify_results=[True])
+    orch = _make_orchestrator(
+        (plugin,),
+        Policy(
+            allowed_domains=("example.com",),
+            plugins={"p1": True},
+            debug_artifacts=DebugPolicy(enabled=True, max_bytes=32, redact=True),
+        ),
+    )
+    adapter = FakeBrowserAdapter(
+        snapshots=[
+            make_snapshot(
+                domain="example.com",
+                url="https://example.com/check?secret=abc#frag",
+            )
+        ]
+    )
+
+    result = orch.run(adapter, debug_capture=_capture)
+
+    assert len(captured_args) == 1
+    assert captured_args[0][0] == "https://example.com/check"
+    assert result.debug_artifacts is not None
+    assert result.debug_artifacts.url == "https://example.com/check"
+    assert result.debug_artifacts.redacted is True
+    assert result.debug_artifacts.screenshot_png is None
+    assert result.debug_artifacts.size_bytes == 0
+    assert result.debug_artifacts.truncated is True

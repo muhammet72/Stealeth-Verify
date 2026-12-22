@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from stealth_verify.contracts import BasePlugin, PageSnapshot, Policy
+from stealth_verify.contracts import BasePlugin, DebugPolicy, PageSnapshot, Policy
 from stealth_verify.core.exceptions import PolicyViolationError
 
 
@@ -57,9 +57,15 @@ class PolicyEngine:
         self._plugins: Mapping[str, bool] = MappingProxyType(dict(policy.plugins))
         self._external_ai_enabled: bool = bool(policy.external_ai.enabled)
         self._allow_mode_switch: bool = bool(policy.allow_mode_switch)
+        self._debug_policy: DebugPolicy = policy.debug_artifacts
         self._answer_format: Mapping[str, str] = MappingProxyType(
             {_normalize_domain(k): v for k, v in policy.answer_format.items()}
         )
+
+    @property
+    def debug_policy(self) -> DebugPolicy:
+        """Return the frozen debug artifact policy."""
+        return self._debug_policy
 
     def may_detect(self) -> bool:
         """Detection is read-only and is always permitted."""

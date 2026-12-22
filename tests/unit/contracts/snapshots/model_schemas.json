@@ -100,6 +100,13 @@
     "additionalProperties": false,
     "description": "Optional redacted debug payload attached to VerificationResult.",
     "properties": {
+      "masked_regions": {
+        "default": 0,
+        "description": "Number of input bounding-box regions masked in the screenshot.",
+        "minimum": 0,
+        "title": "Masked Regions",
+        "type": "integer"
+      },
       "redacted": {
         "description": "Whether sensitive input values were redacted.",
         "title": "Redacted",
@@ -124,6 +131,25 @@
         "minimum": 0,
         "title": "Size Bytes",
         "type": "integer"
+      },
+      "truncated": {
+        "default": false,
+        "description": "True when the screenshot payload was compressed or dropped to fit max_bytes.",
+        "title": "Truncated",
+        "type": "boolean"
+      },
+      "url": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Sanitized page URL with query string, fragment, and userinfo removed.",
+        "title": "Url"
       }
     },
     "required": [
@@ -194,6 +220,12 @@
             "description": "Stable identifier derived from the input selector.",
             "title": "Field Id",
             "type": "string"
+          },
+          "filled": {
+            "default": false,
+            "description": "Whether the input currently holds a non-empty value (boolean only; never exposes the raw value).",
+            "title": "Filled",
+            "type": "boolean"
           },
           "label_text": {
             "anyOf": [
@@ -481,6 +513,12 @@
         "title": "Field Id",
         "type": "string"
       },
+      "filled": {
+        "default": false,
+        "description": "Whether the input currently holds a non-empty value (boolean only; never exposes the raw value).",
+        "title": "Filled",
+        "type": "boolean"
+      },
       "label_text": {
         "anyOf": [
           {
@@ -624,6 +662,12 @@
             "description": "Stable identifier derived from the input selector.",
             "title": "Field Id",
             "type": "string"
+          },
+          "filled": {
+            "default": false,
+            "description": "Whether the input currently holds a non-empty value (boolean only; never exposes the raw value).",
+            "title": "Filled",
+            "type": "boolean"
           },
           "label_text": {
             "anyOf": [
@@ -891,6 +935,13 @@
         "additionalProperties": false,
         "description": "Optional redacted debug payload attached to VerificationResult.",
         "properties": {
+          "masked_regions": {
+            "default": 0,
+            "description": "Number of input bounding-box regions masked in the screenshot.",
+            "minimum": 0,
+            "title": "Masked Regions",
+            "type": "integer"
+          },
           "redacted": {
             "description": "Whether sensitive input values were redacted.",
             "title": "Redacted",
@@ -915,6 +966,25 @@
             "minimum": 0,
             "title": "Size Bytes",
             "type": "integer"
+          },
+          "truncated": {
+            "default": false,
+            "description": "True when the screenshot payload was compressed or dropped to fit max_bytes.",
+            "title": "Truncated",
+            "type": "boolean"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Sanitized page URL with query string, fragment, and userinfo removed.",
+            "title": "Url"
           }
         },
         "required": [
@@ -1087,6 +1157,12 @@
             "description": "Stable identifier derived from the input selector.",
             "title": "Field Id",
             "type": "string"
+          },
+          "filled": {
+            "default": false,
+            "description": "Whether the input currently holds a non-empty value (boolean only; never exposes the raw value).",
+            "title": "Filled",
+            "type": "boolean"
           },
           "label_text": {
             "anyOf": [

@@ -578,6 +578,8 @@ def test_field_max_length_and_pattern_validation() -> None:
         TimeoutError(f"timeout {DUMMY_KEY}"),
         httpx.ReadTimeout(f"read timeout {DUMMY_KEY}"),
         httpx.ConnectTimeout(f"connect timeout {DUMMY_KEY}"),
+        httpx.ConnectError(f"connect error {DUMMY_KEY}"),
+        genai_errors.APIError(None, {"message": DUMMY_KEY}),
         genai_errors.ClientError(429, {"message": DUMMY_KEY}),
         genai_errors.ServerError(500, {"message": DUMMY_KEY}),
         genai_errors.ServerError(503, {"message": DUMMY_KEY}),

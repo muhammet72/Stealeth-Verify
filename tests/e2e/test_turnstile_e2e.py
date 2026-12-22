@@ -61,6 +61,7 @@ def test_turnstile_e2e_flows(fixture_server: FixtureServer) -> None:
     from seleniumbase import sb_cdp
 
     challenge_url = f"{fixture_server.base_url}/turnstile/challenge/index.html"
+    embedded_url = f"{fixture_server.base_url}/turnstile/embedded/index.html"
     pending_url = f"{fixture_server.base_url}/turnstile/pending/index.html"
     no_challenge_url = f"{fixture_server.base_url}/turnstile/no_challenge/index.html"
 
@@ -81,6 +82,20 @@ def test_turnstile_e2e_flows(fixture_server: FixtureServer) -> None:
             assert result_ok.status is Status.SOLVED
             assert result_ok.plugin == "turnstile"
             assert cdp.get_text("#result").strip() == "ok"
+
+            # Embedded widget keeping hidden cf-turnstile-response filled -> SOLVED.
+            cdp.open(embedded_url)
+            result_embedded = verifier_ok.verify(cdp)
+            assert result_embedded.status is Status.SOLVED
+            assert result_embedded.plugin == "turnstile"
+            assert cdp.get_text("#result").strip() == "ok"
+            embedded_snap = adapter.snapshot()
+            token_fields = [
+                f for f in embedded_snap.inputs if "cf-turnstile-response" in f.selector
+            ]
+            assert token_fields
+            assert token_fields[0].filled is True
+            assert "synthetic-local-token-ok" not in embedded_snap.model_dump_json()
 
             # Policy-enabled pending -> FAILED / SV_VERIFY_FAILED within max_attempts=2.
             cdp.open(pending_url)
