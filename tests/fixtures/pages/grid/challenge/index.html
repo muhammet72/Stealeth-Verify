@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Grid Verification</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 360px; padding: 16px; border: 1px solid #cbd2d9; }
+      .grid { display: grid; grid-template-columns: repeat(2, 80px); gap: 6px; margin-top: 12px; }
+      .tile { padding: 0; border: 2px solid #9aa5b1; background: #fff; cursor: pointer; width: 84px; height: 84px; }
+      .tile.selected { border-color: #1d4ed8; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Select all images with circles</h1>
+      <img id="gridImage" src="challenge.png" alt="Synthetic 2x2 grid challenge" width="160" height="160">
+      <div class="grid" role="group" aria-label="Grid tiles">
+        <button id="tile1" class="tile" type="button" data-index="1" aria-pressed="false">
+          <img src="tile_1.png" alt="Tile 1" width="80" height="80">
+        </button>
+        <button id="tile2" class="tile" type="button" data-index="2" aria-pressed="false">
+          <img src="tile_2.png" alt="Tile 2" width="80" height="80">
+        </button>
+        <button id="tile3" class="tile" type="button" data-index="3" aria-pressed="false">
+          <img src="tile_3.png" alt="Tile 3" width="80" height="80">
+        </button>
+        <button id="tile4" class="tile" type="button" data-index="4" aria-pressed="false">
+          <img src="tile_4.png" alt="Tile 4" width="80" height="80">
+        </button>
+      </div>
+      <p id="error" class="error" role="alert"></p>
+      <form id="gridForm" method="post" action="/submit/grid/challenge">
+        <input id="tilesInput" name="tiles" type="hidden" value="">
+        <button id="submitBtn" type="submit">Verify</button>
+      </form>
+    </main>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var form = document.getElementById("gridForm");
+        var input = document.getElementById("tilesInput");
+        var selected = [];
+
+        if (params.get("fail") === "1") {
+          form.action = "/submit/grid/challenge?fail=1";
+        }
+        if (params.get("error") === "1") {
+          document.getElementById("error").textContent = "Incorrect selection, please try again.";
+          document.getElementById("gridImage").src = "challenge.png?r=" + Date.now();
+        }
+
+        document.querySelectorAll(".tile").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var idx = btn.getAttribute("data-index");
+            var pos = selected.indexOf(idx);
+            if (pos === -1) {
+              selected.push(idx);
+              btn.classList.add("selected");
+              btn.setAttribute("aria-pressed", "true");
+            } else {
+              selected.splice(pos, 1);
+              btn.classList.remove("selected");
+              btn.setAttribute("aria-pressed", "false");
+            }
+            selected.sort(function (a, b) { return Number(a) - Number(b); });
+            input.value = selected.join(",");
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

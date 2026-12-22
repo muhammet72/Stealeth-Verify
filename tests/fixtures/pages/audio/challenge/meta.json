@@ -1,0 +1,15 @@
+{
+  "case": "audio_challenge",
+  "plugin": "audio",
+  "expected_status": "solved",
+  "fields": {
+    "audioInput": {
+      "value": "4827"
+    }
+  },
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 5042
+  },
+  "refresh": "?fail=1 always rejects; wrong answer reloads with error"
+}

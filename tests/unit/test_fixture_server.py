@@ -160,3 +160,77 @@ def test_case_submit_validates_meta_redirects_and_rejects_invalid_paths(
     ):
         bad_resp = post(bad_path, {"captchaInput": expected})
         assert bad_resp.code == 404
+
+
+def test_grid_slider_and_audio_routes(local_server: FixtureServer) -> None:
+    opener = build_opener(_NoRedirectHandler())
+
+    def post(path: str, payload: dict[str, str]) -> HTTPError:
+        data = urlencode(payload).encode("utf-8")
+        req = Request(
+            f"{local_server.base_url}{path}",
+            data=data,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            method="POST",
+        )
+        with pytest.raises(HTTPError) as exc_info:
+            opener.open(req, timeout=5)
+        return exc_info.value
+
+    # Same-origin audio asset serves audio/wav matching committed fixture bytes.
+    with urlopen(
+        f"{local_server.base_url}/audio/challenge/challenge.wav", timeout=5
+    ) as resp:
+        assert resp.status == 200
+        assert resp.headers.get_content_type() == "audio/wav"
+        assert (
+            resp.read()
+            == (PAGES_ROOT / "audio" / "challenge" / "challenge.wav").read_bytes()
+        )
+
+    grid_meta = json.loads(
+        (PAGES_ROOT / "grid" / "challenge" / "meta.json").read_text(encoding="utf-8")
+    )
+    grid_val = str(grid_meta["fields"]["tiles"]["value"])
+    assert (
+        post("/submit/grid/challenge", {"tiles": grid_val}).headers.get("Location")
+        == "/grid/challenge/done.html"
+    )
+    assert (
+        post("/submit/grid/challenge", {"tiles": "2,3"}).headers.get("Location")
+        == "/grid/challenge/index.html?error=1"
+    )
+
+    slider_meta = json.loads(
+        (PAGES_ROOT / "slider" / "challenge" / "meta.json").read_text(encoding="utf-8")
+    )
+    slider_val = str(slider_meta["fields"]["offset"]["value"])
+    assert (
+        post("/submit/slider/challenge", {"offset": slider_val}).headers.get("Location")
+        == "/slider/challenge/done.html"
+    )
+    assert (
+        post(
+            "/submit/slider/challenge", {"offset": str(int(slider_val) + 3)}
+        ).headers.get("Location")
+        == "/slider/challenge/done.html"
+    )
+    assert (
+        post("/submit/slider/challenge", {"offset": "20"}).headers.get("Location")
+        == "/slider/challenge/index.html?error=1"
+    )
+
+    audio_meta = json.loads(
+        (PAGES_ROOT / "audio" / "challenge" / "meta.json").read_text(encoding="utf-8")
+    )
+    audio_val = str(audio_meta["fields"]["audioInput"]["value"])
+    assert (
+        post("/submit/audio/challenge", {"audioInput": audio_val}).headers.get(
+            "Location"
+        )
+        == "/audio/challenge/done.html"
+    )
+    assert (
+        post("/submit/audio/challenge", {"audioInput": "9999"}).headers.get("Location")
+        == "/audio/challenge/index.html?error=1"
+    )

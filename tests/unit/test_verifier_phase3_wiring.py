@@ -21,7 +21,7 @@ from stealth_verify import (
     Status,
     StealthVerifier,
 )
-from stealth_verify.contracts import IframeInfo
+from stealth_verify.contracts import Capability, ChallengeHint, IframeInfo
 from stealth_verify.providers.gemini_vision import GeminiVisionProvider
 
 
@@ -37,7 +37,13 @@ class _FakeEntryPoint:
 
 def test_default_verifier_registers_builtin_plugins_in_order() -> None:
     verifier = StealthVerifier(audit_sinks=())
-    assert verifier._registry.names() == ("turnstile", "visual_qa")
+    assert verifier._registry.names() == (
+        "turnstile",
+        "visual_qa",
+        "slider",
+        "grid",
+        "audio",
+    )
 
 
 def test_explicit_empty_plugins_gives_empty_registry() -> None:
@@ -118,6 +124,75 @@ def test_enabled_plugins_skips_duplicate_builtin_registration(
             audit_sinks=(),
         )
 
-    assert verifier._registry.names() == ("turnstile", "visual_qa")
+    assert verifier._registry.names() == (
+        "turnstile",
+        "visual_qa",
+        "slider",
+        "grid",
+        "audio",
+    )
     assert fake_ep.load_calls == 0
     assert "already registered" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("plugin_name", "hint", "capabilities"),
+    [
+        (
+            "grid",
+            ChallengeHint(
+                image_selector="#gridImage",
+                tile_selectors=("#tile1", "#tile2"),
+                submit_selector="#submitBtn",
+            ),
+            frozenset({Capability.SCREENSHOT_ELEMENT, Capability.CLICK_PLAIN}),
+        ),
+        (
+            "slider",
+            ChallengeHint(
+                image_selector="#sliderBg",
+                slider_selector="#sliderHandle",
+            ),
+            frozenset({Capability.SCREENSHOT_ELEMENT, Capability.DRAG_OFFSET}),
+        ),
+        (
+            "audio",
+            ChallengeHint(
+                audio_selector="#challengeAudio",
+                input_selectors=("#audioInput",),
+                submit_selector="#submitBtn",
+            ),
+            frozenset(
+                {
+                    Capability.MEDIA_READ,
+                    Capability.TYPE_HUMAN,
+                    Capability.CLICK_PLAIN,
+                }
+            ),
+        ),
+    ],
+)
+def test_default_policy_blocks_new_builtin_plugins(
+    plugin_name: str,
+    hint: ChallengeHint,
+    capabilities: frozenset[Capability],
+) -> None:
+    verifier = StealthVerifier(
+        policy=Policy(),
+        audit_sinks=(),
+        clock=FakeClock(),
+        sleep=FakeSleep(),
+    )
+    snap = make_snapshot(domain="example.com")
+    adapter = FakeBrowserAdapter(snapshots=[snap], capabilities=capabilities)
+
+    result = verifier.verify(adapter, hint=hint)
+
+    assert result.status == Status.BLOCKED
+    assert result.plugin == plugin_name
+    assert result.error_code == "SV_POLICY_DOMAIN"
+    assert adapter.ran == []
+    assert adapter.clicked == []
+    assert adapter.typed == []
+    assert adapter.dragged == []
+    assert adapter.media_reads == []

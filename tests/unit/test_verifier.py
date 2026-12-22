@@ -33,6 +33,7 @@ from stealth_verify import (
 from .adapters.conftest import fake_sb
 
 EXPECTED_EXPORTS = (
+    "AsyncStealthVerifier",
     "StealthVerifier",
     "Settings",
     "Policy",

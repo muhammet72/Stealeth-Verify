@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Slider Verification</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 320px; padding: 16px; border: 1px solid #cbd2d9; }
+      .stage { position: relative; width: 260px; height: 100px; margin-top: 12px; }
+      #sliderPiece { position: absolute; left: 0; top: 28px; pointer-events: none; }
+      .track { position: relative; width: 260px; height: 36px; margin-top: 12px; background: #e4e7eb; border: 1px solid #9aa5b1; }
+      #sliderHandle { position: absolute; left: 0; top: 0; width: 44px; height: 36px; background: #1d4ed8; color: #fff; text-align: center; line-height: 36px; cursor: grab; user-select: none; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Slide to verify</h1>
+      <div class="stage">
+        <img id="sliderBg" src="background.png" alt="Synthetic slider background" width="260" height="100">
+        <img id="sliderPiece" src="piece.png" alt="Synthetic slider piece" width="44" height="44">
+      </div>
+      <div id="sliderTrack" class="track">
+        <div id="sliderHandle" role="slider" aria-label="Slider handle" aria-valuemin="0" aria-valuemax="216" aria-valuenow="0">&rarr;</div>
+      </div>
+      <p id="error" class="error" role="alert"></p>
+      <form id="sliderForm" method="post" action="/submit/slider/challenge">
+        <input id="offsetInput" name="offset" type="hidden" value="0">
+      </form>
+    </main>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var form = document.getElementById("sliderForm");
+        var handle = document.getElementById("sliderHandle");
+        var piece = document.getElementById("sliderPiece");
+        var input = document.getElementById("offsetInput");
+        var dragging = false;
+        var startX = 0;
+
+        if (params.get("fail") === "1") {
+          form.action = "/submit/slider/challenge?fail=1";
+        }
+        if (params.get("error") === "1") {
+          document.getElementById("error").textContent = "Slider did not align, please try again.";
+        }
+
+        handle.addEventListener("mousedown", function (evt) {
+          dragging = true;
+          startX = evt.clientX;
+        });
+
+        document.addEventListener("mousemove", function (evt) {
+          if (!dragging) { return; }
+          var dx = Math.round(evt.clientX - startX);
+          handle.style.left = dx + "px";
+          piece.style.left = dx + "px";
+          handle.setAttribute("aria-valuenow", String(dx));
+        });
+
+        document.addEventListener("mouseup", function (evt) {
+          if (!dragging) { return; }
+          dragging = false;
+          var dx = Math.round(evt.clientX - startX);
+          input.value = String(dx);
+          form.submit();
+        });
+      })();
+    </script>
+  </body>
+</html>

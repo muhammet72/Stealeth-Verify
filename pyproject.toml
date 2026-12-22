@@ -39,14 +39,17 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-cv = []
-audio = []
-audio-local = []
+cv = ["opencv-python-headless>=4.10", "numpy>=1.26"]
+audio = ["SpeechRecognition>=3.10"]
+audio-local = ["faster-whisper>=1.0"]
 all = ["stealth-verify[cv,audio,audio-local]"]
 
 [project.entry-points."stealth_verify.plugins"]
 turnstile = "stealth_verify.plugins.turnstile:TurnstilePlugin"
 visual_qa = "stealth_verify.plugins.visual_qa:VisualQAPlugin"
+grid = "stealth_verify.plugins.grid:GridPlugin"
+slider = "stealth_verify.plugins.slider:SliderPlugin"
+audio = "stealth_verify.plugins.audio:AudioPlugin"
 
 [dependency-groups]
 dev = [

@@ -233,7 +233,7 @@ Each plugin's row in `plugins/AGENTS.md` changes from "Deferred" to "Implemented
 - Existing snapshot entries are unchanged, and any additive snapshot change has a CHANGE_HISTORY entry.
 - No transcript, audio bytes or full URL appears in logs (asserted with caplog in at least one test).
 
-### - [ ] Faz 5: Registration, extras, golden, synthetic fixtures, offline E2E & docs
+### - [x] Faz 5: Registration, extras, golden, synthetic fixtures, offline E2E & docs
 
 **Goal:** Wire the new plugins and the async API into the package, declare the approved optional extras, and prove everything end to end with deterministic local fixtures and offline tests. Then update the user docs.
 

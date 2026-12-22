@@ -40,8 +40,10 @@ def _expected_answer() -> str:
     return str(data["fields"]["answer"]["value"])
 
 
-def _load_case_fields(plugin: str, case: str) -> dict[str, str] | None:
-    """Load expected field values from an allowlisted ``meta.json``."""
+def _load_case_fields(
+    plugin: str, case: str
+) -> dict[str, tuple[str, int | None]] | None:
+    """Load expected field values and optional int tolerance from ``meta.json``."""
     pages_root = PAGES_ROOT.resolve()
     meta_path = (pages_root / plugin / case / "meta.json").resolve()
     if not meta_path.is_relative_to(pages_root) or not meta_path.is_file():
@@ -50,18 +52,38 @@ def _load_case_fields(plugin: str, case: str) -> dict[str, str] | None:
     fields = data.get("fields")
     if not isinstance(fields, dict) or not fields:
         return None
-    expected: dict[str, str] = {}
+    expected: dict[str, tuple[str, int | None]] = {}
     for field_id, spec in fields.items():
         if not isinstance(field_id, str) or not isinstance(spec, dict):
             return None
         if "value" not in spec:
             return None
-        expected[field_id] = str(spec["value"])
+        raw_tol = spec.get("tolerance")
+        tol: int | None = None
+        if raw_tol is not None:
+            if isinstance(raw_tol, bool) or not isinstance(raw_tol, int) or raw_tol < 0:
+                return None
+            tol = raw_tol
+        expected[field_id] = (str(spec["value"]), tol)
     return expected
+
+
+def _field_matches(submitted: str, expected_val: str, tolerance: int | None) -> bool:
+    if tolerance is None:
+        return submitted == expected_val
+    try:
+        return abs(int(submitted) - int(expected_val)) <= tolerance
+    except ValueError:
+        return False
 
 
 class _FixtureHandler(SimpleHTTPRequestHandler):
     """Serves static fixture files plus submit and redirect routes."""
+
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".wav": "audio/wav",
+    }
 
     def do_GET(self) -> None:
         parsed = urlsplit(self.path)
@@ -140,8 +162,8 @@ class _FixtureHandler(SimpleHTTPRequestHandler):
         if form is None:
             return
         ok = (not force_fail) and all(
-            form.get(field_id, [""])[0].strip() == expected_val
-            for field_id, expected_val in expected_fields.items()
+            _field_matches(form.get(field_id, [""])[0].strip(), expected_val, tolerance)
+            for field_id, (expected_val, tolerance) in expected_fields.items()
         )
         if ok:
             self._send_see_other(f"/{plugin}/{case}/done.html")

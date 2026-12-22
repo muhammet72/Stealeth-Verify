@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Grid Refresh</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 360px; padding: 16px; border: 1px solid #cbd2d9; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Select all images with circles</h1>
+      <img id="gridImage" src="../challenge/challenge.png" alt="Synthetic 2x2 grid challenge" width="160" height="160">
+      <p id="error" class="error" role="alert">Incorrect selection, please try again.</p>
+      <form id="gridForm" method="post" action="/submit/grid/challenge?fail=1">
+        <input id="tilesInput" name="tiles" type="hidden" value="2,3">
+        <button id="submitBtn" type="submit">Retry</button>
+      </form>
+    </main>
+  </body>
+</html>

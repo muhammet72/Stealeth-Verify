@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Slider Refresh</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 320px; padding: 16px; border: 1px solid #cbd2d9; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Slide to verify</h1>
+      <img id="sliderBg" src="../challenge/background.png" alt="Synthetic slider background" width="260" height="100">
+      <p id="error" class="error" role="alert">Slider did not align, please try again.</p>
+      <form id="sliderForm" method="post" action="/submit/slider/challenge?fail=1">
+        <input id="offsetInput" name="offset" type="hidden" value="10">
+        <button id="submitBtn" type="submit">Retry</button>
+      </form>
+    </main>
+  </body>
+</html>

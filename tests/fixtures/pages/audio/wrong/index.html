@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Audio Refresh</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 420px; padding: 16px; border: 1px solid #cbd2d9; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Enter the numbers you hear</h1>
+      <audio id="challengeAudio" controls src="../challenge/challenge.wav"></audio>
+      <p id="error" class="error" role="alert">Incorrect audio answer, please try again.</p>
+      <form id="audioForm" method="post" action="/submit/audio/challenge?fail=1">
+        <input id="audioInput" name="audioInput" type="text" value="0000" autocomplete="off">
+        <button id="submitBtn" type="submit">Retry</button>
+      </form>
+    </main>
+  </body>
+</html>

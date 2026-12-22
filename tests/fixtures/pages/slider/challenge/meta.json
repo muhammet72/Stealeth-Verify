@@ -1,0 +1,17 @@
+{
+  "case": "slider_challenge",
+  "plugin": "slider",
+  "expected_status": "solved",
+  "fields": {
+    "offset": {
+      "value": "140",
+      "gap_x": 140,
+      "tolerance": 4
+    }
+  },
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 4042
+  },
+  "refresh": "?fail=1 always rejects; wrong offset reloads with error"
+}

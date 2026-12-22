@@ -6,10 +6,16 @@ import json
 from pathlib import Path
 
 from fixtures.generate import (
+    AUDIO_SEED,
     FORM_IMAGE_SEED,
+    GRID_SEED,
     PAGES_ROOT,
+    SLIDER_SEED,
     VISUAL_QA_SEED,
+    render_audio_challenge,
     render_form_image,
+    render_grid_challenge,
+    render_slider_challenge,
     render_visual_qa_color_plus_number,
 )
 
@@ -38,6 +44,43 @@ def test_visual_qa_color_plus_number_regenerates_byte_identically() -> None:
 
     assert regenerated_png == committed_png
     assert regenerated_meta == committed_meta
+
+
+def test_grid_challenge_regenerates_byte_identically() -> None:
+    case_dir = PAGES_ROOT / "grid" / "challenge"
+    committed_comp = (case_dir / "challenge.png").read_bytes()
+    committed_meta = json.loads((case_dir / "meta.json").read_text(encoding="utf-8"))
+
+    regen_comp, regen_tiles, regen_meta = render_grid_challenge(GRID_SEED)
+
+    assert regen_comp == committed_comp
+    assert regen_meta == committed_meta
+    for name, data in regen_tiles.items():
+        assert (case_dir / name).read_bytes() == data
+
+
+def test_slider_challenge_regenerates_byte_identically() -> None:
+    case_dir = PAGES_ROOT / "slider" / "challenge"
+    committed_bg = (case_dir / "background.png").read_bytes()
+    committed_piece = (case_dir / "piece.png").read_bytes()
+    committed_meta = json.loads((case_dir / "meta.json").read_text(encoding="utf-8"))
+
+    regen_bg, regen_piece, regen_meta = render_slider_challenge(SLIDER_SEED)
+
+    assert regen_bg == committed_bg
+    assert regen_piece == committed_piece
+    assert regen_meta == committed_meta
+
+
+def test_audio_challenge_regenerates_byte_identically() -> None:
+    case_dir = PAGES_ROOT / "audio" / "challenge"
+    committed_wav = (case_dir / "challenge.wav").read_bytes()
+    committed_meta = json.loads((case_dir / "meta.json").read_text(encoding="utf-8"))
+
+    regen_wav, regen_meta = render_audio_challenge(AUDIO_SEED)
+
+    assert regen_wav == committed_wav
+    assert regen_meta == committed_meta
 
 
 def test_fixture_pages_contain_no_external_http_references() -> None:

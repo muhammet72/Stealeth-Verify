@@ -1223,3 +1223,39 @@ What was checked:
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 21:06] | Konu: Faz 5 - Registration, extras, golden, synthetic fixtures, offline E2E & docs
+- **Görev / Amaç**: Wire the new plugins and the async API into the package, declare the approved optional extras, and prove everything end to end with deterministic local fixtures and offline tests. Then update the user docs.
+- **Yapılan Değişiklikler**:
+  - Step 5 of Phase 5 (registration, extras, golden, fixtures, offline E2E, docs) meets the acceptance criteria and has no rubric blockers. pyproject keeps version 0.1.0 and the 7 runtime deps unchanged. The extras and the grid/slider/audio entry points match the plan, and the `all` extra is kept. `default_plugins()` returns all 5 plugins, and the registry orders them by priority: turnstile, visual_qa, slider, grid, audio. `AsyncStealthVerifier` is exported lazily from the root through a module `__getattr__`, and a subprocess lazy-import test checks that no heavy modules load. Test expectations were extended, not weakened. `test_default_policy_blocks_new_builtin_plugins` (parametrized over grid, slider and audio) checks SV_POLICY_DOMAIN with no clicks, typing, drags or media reads. The golden grid replay runs offline through `GeminiVisionProvider` with a fake client and checks the schema, the parts and the clicks [#tile1, #tile4, #submitBtn]. Fixtures are seeded, regenerate byte-identically and contain no `http`. The server adds a `.wav` MIME type and an optional integer tolerance for the slider. The E2E tests use `fixture_server` with `SB(headless=True)` on loopback only. CHANGELOG keeps `[Unreleased]` above `[0.1.0]`. README python blocks use valid constructors (`LocalWhisperAudioProvider()` defaults are valid). `verify.py` exited 0 with 563 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `CHANGELOG.md`
+  - `README.md`
+  - `pyproject.toml`
+  - `src/stealth_verify/__init__.py`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `src/stealth_verify/plugins/__init__.py`
+  - `tests/fixtures/generate.py`
+  - `tests/fixtures/server.py`
+  - `tests/unit/plugins/test_entry_points.py`
+  - `tests/unit/test_fixture_server.py`
+  - `tests/unit/test_fixtures_deterministic.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `tests/unit/test_packaging.py`
+  - `tests/unit/test_verifier.py`
+  - `tests/unit/test_verifier_phase3_wiring.py`
+  - `uv.lock`
+  - `tests/e2e/test_async_verifier_e2e.py`
+  - `tests/e2e/test_audio_e2e.py`
+  - `tests/e2e/test_grid_e2e.py`
+  - `tests/e2e/test_slider_e2e.py`
+  - `tests/fixtures/pages/audio/`
+  - `tests/fixtures/pages/grid/`
+  - `tests/fixtures/pages/slider/`
+  - `tests/golden/grid/`
+  - `tests/golden/test_grid_golden.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Audio hints must set `challenge_type=ChallengeType.AUDIO`. Otherwise VisualQAPlugin (priority 50) claims the `input_selectors` first.; Slider E2E simulates a missing cv extra by monkeypatching sys.modules['cv2'] and sys.modules['numpy'] to None and using the `offset_calculator` seam.; OPEN QUESTION (user decision): should AudioPlugin keep `sends_to_external_ai=True` when used with LocalWhisperAudioProvider (fully local)? Today, enabling audio requires `external_ai.enabled=True` even for local Whisper. This is not yet recorded in the ledger or CHANGE_HISTORY.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

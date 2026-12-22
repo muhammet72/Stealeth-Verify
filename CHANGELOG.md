@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Public API
 
+- Exported `AsyncStealthVerifier` lazily from the package root (`stealth_verify.__all__`) without eagerly importing heavy dependencies.
+- Registered built-in `grid`, `slider`, and `audio` plugins in `stealth_verify.plugins.default_plugins()` (ordered `turnstile`, `visual_qa`, `slider`, `grid`, `audio`) and under `[project.entry-points."stealth_verify.plugins"]`; all remain denied by default under `Policy()`.
+- Populated optional extras in `pyproject.toml` (`cv = ["opencv-python-headless>=4.10", "numpy>=1.26"]`, `audio = ["SpeechRecognition>=3.10"]`, `audio-local = ["faster-whisper>=1.0"]`, `all`) and refreshed `uv.lock` without modifying the 7 runtime dependencies or version `0.1.0`.
 - Added `Capability.MEDIA_READ = "media.read"` and `BrowserAdapter.read_media(selector) -> tuple[bytes, str]` (implemented on `SeleniumBaseAdapter` by reusing `dom.read` script-evaluation strategies with same-origin enforcement and `max_media_bytes`, without logging URLs or bytes).
 - Added `ChallengeType.AUDIO = "audio"` and additive optional `ChallengeHint.audio_selector: str | None = None` (frozen, `extra="forbid"`).
 - Added `stealth_verify.providers.audio_stt` (`SpeechRecognitionAudioProvider` for `[audio]` and `LocalWhisperAudioProvider` for `[audio-local]`, exported from `stealth_verify.providers`) with lazy imports, exact `SV_EXTRA_MISSING` messages, offline injectable seams, instance-level model caching, and `asyncio.to_thread` `atranscribe()`.
@@ -20,12 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `stealth_verify.plugins.grid.GridPlugin` (core, no extra; Vision-backed, `sends_to_external_ai = True`, priority `40`).
 - Added `AsyncVisionProvider` (`async def aanalyze(req)`) and `AsyncAudioProvider` (`async def atranscribe(audio, mime)`) protocols to `stealth_verify.contracts`, keeping `VisionProvider` and `AudioProvider` unchanged.
 - Added `GeminiVisionProvider.aanalyze(req)` sharing request preparation, caching, validation, and error classification with `analyze()`.
-- Added `stealth_verify.async_verifier.AsyncStealthVerifier` (`averify`, `aclose`, async context manager) reusing `StealthVerifier` in a dedicated thread pool while running native async providers and `async_sleep` on the caller's event loop (root export deferred until Phase 5 integration).
+- Added `stealth_verify.async_verifier.AsyncStealthVerifier` (`averify`, `aclose`, async context manager) reusing `StealthVerifier` in a dedicated thread pool while running native async providers and `async_sleep` on the caller's event loop (now also lazily exported from `stealth_verify`).
 - Added optional `InputField.filled: bool = False` (boolean only; never exposes raw input values) so embedded widgets that retain hidden token inputs can be verified.
 - Added additive optional fields on `DebugArtifact`: `url: str | None = None` (automatically stripped of query strings, fragments, and userinfo), `masked_regions: int = 0`, and `truncated: bool = False`.
 
 ### Added
 
+- Added deterministic synthetic fixtures (positive, wrong-answer refresh, and no-challenge pages, zero `http` references) for `grid`, `slider`, and `audio` in `tests/fixtures/generate.py` and `tests/fixtures/pages/`, deterministic `.wav` MIME and optional integer tolerance validation in `tests/fixtures/server.py`, offline golden replay test `tests/golden/test_grid_golden.py`, and headless loopback E2E suites for grid, slider, audio, and `AsyncStealthVerifier`.
 - Implemented `DebugPolicy(enabled=True)` end-to-end: when enabled, `VerificationResult.debug_artifacts` captures a sanitized URL and viewport PNG with visible input bounding boxes masked solid black (`redact=True`, fail-closed when JS geometry is unavailable) and enforces `max_bytes` via compression/downscaling or drop. When disabled (default), no screenshot work runs and `debug_artifacts` remains `None`.
 - Added synthetic embedded Turnstile fixture (`tests/fixtures/pages/turnstile/embedded/index.html`) and headless E2E coverage for embedded Turnstile verification, cross-domain redirect blocking (`tests/e2e/test_redirect_policy_e2e.py`), and `DebugPolicy` artifacts.
 
@@ -39,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Updated `README.md` with `AsyncStealthVerifier` usage, Grid/Slider/Audio policy-enable examples, optional extras install commands, and the finalized built-in plugins table.
 - Extended `python -m stealth_verify doctor` (JSON and human output) to report `session_mode` (`null` / `n/a (static check)` for static inspection) and `active_patches`.
 - Updated `README.md` to accurately distinguish `default_plugins()` from third-party entry points and document `*.domain` patterns, `answer_format`, `allow_mode_switch`, `ChallengeHint.challenge_type`, `DebugPolicy`, and per-verifier session locking.
 

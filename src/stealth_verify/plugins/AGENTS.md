@@ -8,9 +8,9 @@ Each plugin recognizes one challenge type, solves it, and verifies that it was s
 | --- | --- | --- |
 | `turnstile.py` | 3 | Implemented. Declares `requires = frozenset()` and walks SeleniumBase capabilities inside `solve()`: `captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard` (raises `SV_CAP_MISSING` if none available). |
 | `visual_qa.py` | 3 | Implemented. Crop + sanitized `det.inputs` context → `VisionProvider` → `answer_format` validation → `type.human` → single `click.plain` submit. `requires = {screenshot.element, type.human, click.plain}`, `sends_to_external_ai = True`. Solving requires `ChallengeHint.image_selector` and `ChallengeHint.submit_selector` because `PageSnapshot` has no `img`/`canvas`/`button` metadata. |
-| `grid.py` | 5 | Implemented (user decision, roadmap Phase 5). Core, no extra; crop + sanitized context → `VisionProvider` → 1-based tile indexes → `click.plain` tiles (+ optional submit); `requires = {screenshot.element, click.plain}`, `sends_to_external_ai = True`, priority `40`. |
-| `slider.py` | 5 | Implemented (user decision, roadmap Phase 5). Optional `[cv]` extra (`cv2`/`numpy` lazy-imported only inside `solve()`; raises `SV_EXTRA_MISSING` when absent); injectable `offset_calculator` seam; `requires = {screenshot.element, drag.offset}`, `sends_to_external_ai = False`, priority `45`. |
-| `audio.py` | 5 | Implemented (user decision, roadmap Phase 5). Optional `[audio]` / `[audio-local]` extras via lazy STT providers in `providers/audio_stt.py` (`SV_EXTRA_MISSING` when absent); `requires = {media.read, type.human, click.plain}`, `sends_to_external_ai = True`, priority `35`. |
+| `grid.py` | 5 | Implemented & registered (entry point + `default_plugins()`, denied by default under `Policy()`). Core, no extra; crop + sanitized context → `VisionProvider` → 1-based tile indexes → `click.plain` tiles (+ optional submit); `requires = {screenshot.element, click.plain}`, `sends_to_external_ai = True`, priority `40`. |
+| `slider.py` | 5 | Implemented & registered (entry point + `default_plugins()`, denied by default under `Policy()`). Optional `[cv]` extra (`opencv-python-headless>=4.10`, `numpy>=1.26`, lazy-imported only inside `_cv_gap_offset()`; raises `SV_EXTRA_MISSING` when absent); injectable `offset_calculator` seam; `requires = {screenshot.element, drag.offset}`, `sends_to_external_ai = False`, priority `45`. |
+| `audio.py` | 5 | Implemented & registered (entry point + `default_plugins()`, denied by default under `Policy()`). Optional `[audio]` (`SpeechRecognition>=3.10`) / `[audio-local]` (`faster-whisper>=1.0`) extras via lazy STT providers in `providers/audio_stt.py` (`SV_EXTRA_MISSING` when absent); `requires = {media.read, type.human, click.plain}`, `sends_to_external_ai = True`, priority `35`. |
 
 ## Import rule
 
@@ -56,4 +56,4 @@ Required for every plugin:
 
 - Copy a real site's HTML, images, or selectors as a fixture.
 - Add business logic specific to one site (login flows, scraping, downloads). That is the host application's job.
-- Start implementing the deferred plugins (grid, slider, audio) without a user decision.
+- Eagerly import optional extras (`cv2`, `numpy`, `speech_recognition`, `faster_whisper`) at module level.

@@ -10,7 +10,14 @@
 uv add stealth-verify
 ```
 
-Optional extras (`cv`, `audio`, `audio-local`, and `all`) are declared as empty placeholders reserved for Phase 5.
+Optional extras (`cv`, `audio`, `audio-local`, and `all`) install the dependencies for slider OpenCV matching and audio speech-to-text providers only when needed:
+
+```bash
+uv add "stealth-verify[cv]"           # opencv-python-headless>=4.10, numpy>=1.26
+uv add "stealth-verify[audio]"        # SpeechRecognition>=3.10
+uv add "stealth-verify[audio-local]"  # faster-whisper>=1.0
+uv add "stealth-verify[all]"          # all optional extras
+```
 
 ## Quickstart
 
@@ -141,6 +148,85 @@ with SB(uc=True, headless=True) as sb:
 
 `StealthVerifier` constructs `GeminiVisionProvider` lazily only when `vision_provider` is `None` and both `Settings.gemini_api_key` and `Settings.vision_model_primary` are set.
 
+### Async API (`AsyncStealthVerifier`)
+
+`AsyncStealthVerifier` wraps the immutable sync pipeline on a dedicated thread pool while running native async providers (`aanalyze` / `atranscribe`) and `async_sleep` on the caller's event loop. Always call `await verifier.aclose()` or use `async with`.
+
+```python
+import asyncio
+from seleniumbase import SB
+from stealth_verify import AsyncStealthVerifier, Policy
+
+
+async def run() -> None:
+    policy = Policy(
+        allowed_domains=("portal.your-org.example",),
+        plugins={"turnstile": True},
+    )
+    async with AsyncStealthVerifier(policy=policy) as verifier:
+        with SB(uc=True, headless=True) as sb:
+            sb.open("https://portal.your-org.example")
+            result = await verifier.averify(sb)
+            assert result.status is not None
+
+
+asyncio.run(run())
+```
+
+### Grid, Slider, and Audio plugins (opt-in)
+
+All five built-in plugins (`turnstile`, `visual_qa`, `grid`, `slider`, `audio`) are registered by default via `default_plugins()` and **denied by default** under `Policy()`.
+
+- **Grid (`grid`, core — no extra)**: crops the grid image, asks a `VisionProvider` for 1-based tile indexes, clicks them, and optionally clicks submit. Requires `Policy.plugins["grid"] = True` and `external_ai.enabled = True`.
+- **Slider (`slider`, optional `[cv]` extra)**: crops the background (and optional piece) image, computes horizontal offset via OpenCV (`cv2`/`numpy`, lazy-imported; or pass `SliderPlugin(offset_calculator=...)`), and drags the handle. Runs locally (`sends_to_external_ai = False`). Requires `Policy.plugins["slider"] = True`.
+- **Audio (`audio`, optional `[audio]` or `[audio-local]` extra)**: reads same-origin `<audio>` bytes via `media.read`, transcribes with an injected `AudioProvider` (`SpeechRecognitionAudioProvider` or `LocalWhisperAudioProvider` from `stealth_verify.providers`), types the answer, and submits. Currently `sends_to_external_ai = True`, so both `Policy.plugins["audio"] = True` and `external_ai.enabled = True` are required.
+
+```python
+from stealth_verify import (
+    ChallengeHint,
+    ChallengeType,
+    ExternalAIPolicy,
+    Policy,
+    StealthVerifier,
+)
+from stealth_verify.providers import LocalWhisperAudioProvider
+
+policy = Policy(
+    allowed_domains=("portal.your-org.example",),
+    plugins={"grid": True, "slider": True, "audio": True},
+    external_ai=ExternalAIPolicy(enabled=True, provider="gemini"),
+)
+verifier = StealthVerifier(
+    policy=policy,
+    audio_provider=LocalWhisperAudioProvider(),
+)
+
+grid_hint = ChallengeHint(
+    image_selector="#gridImage",
+    tile_selectors=("#tile1", "#tile2", "#tile3", "#tile4"),
+    submit_selector="#submitBtn",
+)
+slider_hint = ChallengeHint(
+    image_selector="#sliderBg",
+    track_selector="#sliderPiece",
+    slider_selector="#sliderHandle",
+)
+audio_hint = ChallengeHint(
+    challenge_type=ChallengeType.AUDIO,
+    audio_selector="#challengeAudio",
+    input_selectors=("#audioInput",),
+    submit_selector="#submitBtn",
+)
+```
+
+Install the matching optional extra before using OpenCV matching or STT backends (missing extras raise `TerminalError` with code `SV_EXTRA_MISSING`):
+
+```bash
+pip install "stealth-verify[cv]"
+pip install "stealth-verify[audio]"
+pip install "stealth-verify[audio-local]"
+```
+
 ### Policy options, `ChallengeHint`, and `DebugPolicy`
 
 `Policy` supports exact hostnames and single-leading-wildcard `*.domain` patterns, per-domain `answer_format` templates (including `{parts_joined}`), explicit `allow_mode_switch` (default `False`), and opt-in redacted `DebugPolicy` artifacts (default `enabled=False`, `max_bytes=200_000`, `redact=True`):
@@ -183,13 +269,15 @@ Exits `0` when SeleniumBase is installed (even if drift is reported) and `2` if 
 
 ## Supported challenges
 
-Built-in plugins (`turnstile`, `visual_qa`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed, and are **disabled by default** under `Policy()`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and are loaded only when explicitly listed in `Settings.enabled_plugins`.
+Built-in plugins (`turnstile`, `visual_qa`, `slider`, `grid`, `audio`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed, and are **disabled by default** under `Policy()`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and are loaded only when explicitly listed in `Settings.enabled_plugins`.
 
 | Challenge | Plugin | Status | Notes |
 | --- | --- | --- | --- |
 | Cloudflare Turnstile | `turnstile` | Implemented | Delegates to SeleniumBase capabilities (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`). Requires `Policy.plugins["turnstile"] = True`. |
 | Visual Q&A | `visual_qa` | Implemented (opt-in) | Crops only the target element and sends sanitized field context to `GeminiVisionProvider`. Requires `Policy.plugins["visual_qa"] = True`, `Policy.external_ai.enabled = True`, and `ChallengeHint(image_selector=..., input_selectors=..., submit_selector=...)`. |
-| Grid / Slider / Audio | — | Deferred (Phase 5) | Pending user decision. |
+| Grid selection | `grid` | Implemented (opt-in) | Core (no extra). Crops the grid image, requests 1-based tile indexes from a `VisionProvider`, clicks tiles (+ optional submit). Requires `Policy.plugins["grid"] = True` and `Policy.external_ai.enabled = True`. |
+| Slider puzzle | `slider` | Implemented (opt-in) | Optional `[cv]` extra (lazy `cv2`/`numpy` import, or custom `offset_calculator`). Local only (`sends_to_external_ai = False`). Requires `Policy.plugins["slider"] = True`. |
+| Audio challenge | `audio` | Implemented (opt-in) | Optional `[audio]` / `[audio-local]` extras via `stealth_verify.providers`. Same-origin `media.read` + STT + type + submit. Requires `Policy.plugins["audio"] = True` and `Policy.external_ai.enabled = True`. |
 
 ## Automated update pipeline
 

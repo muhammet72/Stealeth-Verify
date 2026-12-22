@@ -1,0 +1,20 @@
+{
+  "case": "grid_challenge",
+  "plugin": "grid",
+  "expected_status": "solved",
+  "fields": {
+    "tiles": {
+      "value": "1,4",
+      "indexes": [
+        1,
+        4
+      ],
+      "grid_size": 4
+    }
+  },
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 3042
+  },
+  "refresh": "?fail=1 always rejects; wrong answer reloads with error"
+}

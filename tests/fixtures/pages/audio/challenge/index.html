@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Audio Verification</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 420px; padding: 16px; border: 1px solid #cbd2d9; }
+      .field { margin-top: 12px; display: block; width: 100%; box-sizing: border-box; }
+      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Enter the numbers you hear</h1>
+      <audio id="challengeAudio" controls src="challenge.wav"></audio>
+      <p id="error" class="error" role="alert"></p>
+      <form id="audioForm" method="post" action="/submit/audio/challenge">
+        <label for="audioInput">Digits</label>
+        <input id="audioInput" class="field" name="audioInput" type="text" autocomplete="off">
+        <button id="submitBtn" class="field" type="submit">Verify</button>
+      </form>
+    </main>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var form = document.getElementById("audioForm");
+        if (params.get("fail") === "1") {
+          form.action = "/submit/audio/challenge?fail=1";
+        }
+        if (params.get("error") === "1") {
+          document.getElementById("error").textContent = "Incorrect audio answer, please try again.";
+          document.getElementById("challengeAudio").src = "challenge.wav?r=" + Date.now();
+        }
+      })();
+    </script>
+  </body>
+</html>
