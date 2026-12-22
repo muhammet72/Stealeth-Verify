@@ -19,3 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Base exception `StealthVerifyError` and subclasses `RetryableError`, `TerminalError`, `CapabilityMissingError(TerminalError)`, `PolicyViolationError`, and `BudgetExceededError`.
   - Frozen `ErrorCodeInfo`, immutable `ERROR_CODES` (`MappingProxyType`), and `status_for(code)` covering all 18 `SV_` error codes (`SV_RETRYABLE`, `SV_TIMEOUT`, `SV_VERIFY_FAILED`, `SV_VISION_LOW_CONFIDENCE`, `SV_VISION_UPSTREAM`, `SV_TERMINAL`, `SV_CONFIG_INVALID`, `SV_EXTRA_MISSING`, `SV_SESSION_BUSY`, `SV_VISION_REQUEST`, `SV_INTERNAL`, `SV_CAP_MISSING`, `SV_POLICY_DOMAIN`, `SV_POLICY_PLUGIN`, `SV_POLICY_EXTERNAL_AI`, `SV_POLICY_MODE_SWITCH`, `SV_BUDGET_TIME`, `SV_BUDGET_VISION`).
 - Added `stealth_verify.config.Settings` (`pydantic-settings`, `SV_` prefix, frozen, no `.env`/secrets loading, `SecretStr` `gemini_api_key`, no hard-coded model names, no policy fields).
+- Added `stealth_verify.core.audit`:
+  - Frozen `AuditRecord` dataclass with single-line sorted JSON serialization (`to_json()`), storing answer hashes only (no images, raw answers, cookies, or full URLs).
+  - `AuditSink` protocol, `FileAuditSink` (thread-safe UTF-8 JSONL append, `mkdir_parents=False` by default), `LoggingAuditSink`, `CallbackAuditSink`, and fault-isolating `write_all()`.
+- Added `stealth_verify.core.registry`:
+  - `ENTRY_POINT_GROUP`, `EntryPointLike` protocol, and immutable priority-ordered `PluginRegistry` with default-deny entry-point filtering before `.load()`.

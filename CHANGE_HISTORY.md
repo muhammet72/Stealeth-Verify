@@ -370,3 +370,20 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 11:39] | Konu: Faz 4 - Audit and registry
+- **Görev / Amaç**: Implement the JSONL audit record with every architecture field (answers stored as hashes only, no images) and pluggable file, logging and callback sinks. Implement the priority-ordered plugin registry with default-deny entry-point discovery: a third-party plugin loads only if its name is in `enabled_plugins`, and it is checked before `.load()` runs.
+- **Yapılan Değişiklikler**:
+  - Step 4 (Audit and registry) meets every task and acceptance criterion. `AuditRecord` (core/audit.py) is a frozen dataclass. It has all the fields from the architecture "Audit log" section (docs/architecture.md:444) plus `error_code`, `answer_hashes` and `ambiguous_plugins`. It has no image, raw answer, cookie or full-URL field. `to_json()` produces one sorted line with compact separators, `ensure_ascii=False`, and enums turned into their string values. `FileAuditSink` appends under a per-instance lock and only creates parent folders if asked (`mkdir_parents=False` by default). `LoggingAuditSink` and `CallbackAuditSink` match the spec. `write_all` handles each sink separately and logs only the sink class name and the exception type. `PluginRegistry` (core/registry.py) checks built-ins and raises `ValueError` on bad input. It skips an entry point unless its name is in `enabled_plugins`, and also skips it if the name collides with a built-in, both before `.load()` runs, so a built-in always wins. It then checks that the loaded object is a `BasePlugin` subclass with a matching name (checked before instantiation where possible) and valid `requires`. Failures are skipped with a warning that names only the entry point. Plugins are stored in a sorted tuple (priority descending, then name ascending), and there is no module-level state. The modules import only stdlib and `stealth_verify.contracts`. The tests cover every required case using fake entry points, with no real metadata changes. The CHANGELOG `### Public API` entry and the 5 ledger design choices are present. No hard boundary or import rule is broken, no new dependency was added, nothing uses 3.11+ features, and `scripts/verify.py` exits 0 with 138 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `src/stealth_verify/core/audit.py`
+  - `src/stealth_verify/core/registry.py`
+  - `tests/unit/core/test_audit.py`
+  - `tests/unit/core/test_registry.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - AuditRecord.policy_decision is Literal['allowed','denied','not_evaluated'], so the orchestrator must map PolicyDecision to these labels.; `answer_hashes` must contain only `core.redaction.hash_answer` outputs, never raw text.; write_all never raises. A FileAuditSink without mkdir_parents fails with FileNotFoundError on a missing parent folder, but write_all swallows it with a warning.; Registry warnings name only the entry point and never include exception messages.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

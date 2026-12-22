@@ -321,7 +321,7 @@ Settings has NO policy fields. Record in the ledger why `enabled_plugins` only c
 - `core/policy.py`, `core/budget.py` and `core/redaction.py` import only stdlib and `stealth_verify.contracts` / `stealth_verify.core`. mypy strict, ruff, lint-imports and the layering test pass.
 - `uv run python scripts/verify.py` exits 0.
 
-### - [ ] Faz 4: Audit and registry
+### - [x] Faz 4: Audit and registry
 
 **Goal:** Implement the JSONL audit record with every architecture field (answers stored as hashes only, no images) and pluggable file, logging and callback sinks. Implement the priority-ordered plugin registry with default-deny entry-point discovery: a third-party plugin loads only if its name is in `enabled_plugins`, and it is checked before `.load()` runs.
 
