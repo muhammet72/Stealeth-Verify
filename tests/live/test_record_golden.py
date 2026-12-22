@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from stealth_verify.adapters.seleniumbase._sanitize import parse_html_snapshot
 from stealth_verify.config import Settings
 from stealth_verify.contracts import InputField, VisionRequest
 from stealth_verify.providers.gemini_vision import GeminiVisionProvider, prompt_sha256
@@ -57,9 +58,31 @@ def test_record_visual_qa_color_plus_number(live_settings: Settings) -> None:
         )
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    expected_value = meta["expected_answer"]
-    expected_field_id = meta.get("field_id", "captchaInput")
-    context_text = tuple(meta.get("context_text", ()))
+    fields_meta = meta["fields"]
+    expected_field_id = next(iter(fields_meta))
+    expected_value = fields_meta[expected_field_id]["value"]
+
+    html_path = case_dir / "index.html"
+    if not html_path.is_file():
+        pytest.fail(f"Missing fixture page {html_path}; generate fixtures first.")
+    parsed = parse_html_snapshot(
+        html_path.read_text(encoding="utf-8"), dom_max_len=2000
+    )
+    matched_field = next(
+        (field for field in parsed.inputs if field.field_id == expected_field_id),
+        None,
+    )
+    if matched_field is None:
+        pytest.fail(f"Input field {expected_field_id!r} not found in {html_path}.")
+    context_items: list[str] = []
+    for attr in (
+        matched_field.placeholder,
+        matched_field.aria_label,
+        matched_field.label_text,
+    ):
+        if attr and attr not in context_items:
+            context_items.append(attr)
+    context_text = tuple(context_items)
 
     image_bytes = image_path.read_bytes()
     image_sha256 = hashlib.sha256(image_bytes).hexdigest()
@@ -81,8 +104,12 @@ def test_record_visual_qa_color_plus_number(live_settings: Settings) -> None:
         or actual_answer.value != expected_value
     ):
         pytest.fail(
-            f"Recording aborted for {case_name}: model output did not match "
-            "meta.json expected answer (accuracy finding, golden not updated)."
+            f"Recording aborted for {case_name}: model={response.model!r}, "
+            f"refused={response.refused!r}, expected={expected_value!r}, "
+            f"actual_value={actual_answer.value if actual_answer else None!r}, "
+            f"actual_parts={actual_answer.parts if actual_answer else None!r}, "
+            f"confidence={actual_answer.confidence if actual_answer else None!r} "
+            "(accuracy finding, golden not updated)."
         )
 
     payload = {

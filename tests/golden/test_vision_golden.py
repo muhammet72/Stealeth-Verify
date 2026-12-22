@@ -101,10 +101,12 @@ def test_visual_qa_color_plus_number_prompt_hash_and_replay(
     assert resp.refused is False
     assert resp.model == response_data["model"]
     assert set(resp.fields.keys()) == {"captchaInput"}
+    expected_entry = response_data["fields"]["captchaInput"]
     answer = resp.fields["captchaInput"]
     assert answer.value == "Mavi99214"
-    assert answer.parts == ("Mavi", "99214")
-    assert answer.confidence == pytest.approx(0.93)
+    assert answer.parts == tuple(expected_entry["parts"])
+    assert answer.confidence == pytest.approx(expected_entry["confidence"])
+    assert answer.confidence >= 0.7
 
 
 def test_visual_qa_color_plus_number_rejects_extra_field() -> None:

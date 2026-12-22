@@ -10,6 +10,26 @@
 
 ## 🕒 KRONOLOJİK DEĞİŞİKLİK GEÇMİŞİ
 
+### 🕒 [2026-12-22] | Konu: Live Gemini Vision Golden Recording & Multi-Part Prompt Fix
+- **Görev / Amaç**: Kullanıcı onaylı canlı Gemini Vision golden kaydını (`visual_qa_color_plus_number`) çalıştırmak ve tespit edilen format uyumsuzluğunu kök nedeninden düzeltmek.
+- **Yapılan Değişiklikler**:
+  - `tests/live/test_record_golden.py`: `meta.json`'ın `fields.captchaInput.value` şemasına hizalandı, `context_text` `index.html`'den `parse_html_snapshot` ile çıkarıldı ve uyuşmazlık mesajına sentetik `model`/`refused`/`value`/`parts`/`confidence` alanları eklendi.
+  - `src/stealth_verify/providers/gemini_vision.py`: Tüm prompt-injection savunmaları korunarak `SYSTEM_INSTRUCTION` içinde her cevabın bileşenlerinin `parts` listesine sırayla konulması ve aksi alan deseninde belirtilmedikçe `value` alanının boşluksuz birleştirilmesi açıkça belirtildi (`gemini-3.5-flash-lite` ilk denemede `value='Mavi 99214'`, `parts=('Mavi', '99214')`, `confidence=0.95` döndürmüştü).
+  - `tests/golden/test_vision_golden.py`: Canlı kaydedilen `parts` ve `confidence` (`>= 0.7`) değerlerini sabit `0.93` yerine golden dosyasından doğrulayacak şekilde güncellendi (`value == "Mavi99214"` korundu).
+  - `tests/golden/visual_qa_color_plus_number.json`: Gerçek `gemini-3.5-flash-lite` yanıtıyla kaydedildi (`source="live-recorded"`, `value="Mavi99214"`, `parts=["Mavi", "99214"]`, `confidence=0.99`, `recorded_at="2026-12-22"`).
+- **Değiştirilen Dosyalar**:
+  - `src/stealth_verify/providers/gemini_vision.py`
+  - `tests/live/test_record_golden.py`
+  - `tests/golden/test_vision_golden.py`
+  - `tests/golden/visual_qa_color_plus_number.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `prompt_sha256` güncellendi (yeni `SYSTEM_INSTRUCTION` ve `label_text` bağlamı). Hiçbir gizli bilgi/`.env` dosyası okunmadı veya kaydedilmedi.
+- **Doğrulama / Test**:
+  - Canlı kayıt (`SV_LIVE=1`, `--env-file .env`): `tests/live/test_record_golden.py` -> **1 passed in 3.27s**.
+  - Çevrimdışı `uv run python scripts/verify.py` -> **PASS** (`390 passed, 1 deselected in 152.29s`, `ruff`, `mypy`, `lint-imports` 6/6, `doctor --json`).
+
 ### 🕒 [2026-12-22] | Konu: claude-gemini-loop Bootstrap
 - **Görev / Amaç**: Stealeth-Verify projesinde `claude-gemini-loop` entegrasyonu için git deposunu ve kalıcı bellek dosyalarını hazırlamak.
 - **Yapılan Değişiklikler**:

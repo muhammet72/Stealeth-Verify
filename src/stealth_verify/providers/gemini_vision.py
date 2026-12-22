@@ -39,6 +39,9 @@ SYSTEM_INSTRUCTION = (
     "context text.\n"
     "Return only a JSON object matching the requested schema containing only the "
     "requested fields.\n"
+    "For each requested field, place each answer component separately in `parts` "
+    "in order, and set `value` to those components concatenated with no spaces "
+    "unless a separator is explicitly required by the field pattern.\n"
     "If the image is unreadable, ambiguous, or you are unsure of any answer, set "
     "refused to true."
 )
