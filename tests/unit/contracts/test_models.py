@@ -1,0 +1,342 @@
+"""Tests for contracts Pydantic models, constraints, and policy validation."""
+
+from __future__ import annotations
+
+import inspect
+from typing import Any
+
+import pytest
+from pydantic import BaseModel, ValidationError
+
+import stealth_verify.contracts as contracts
+from stealth_verify.contracts import (
+    Budget,
+    ChallengeHint,
+    ChallengeType,
+    DebugArtifact,
+    DebugPolicy,
+    Detection,
+    ExternalAIPolicy,
+    FieldAnswer,
+    IframeInfo,
+    InputField,
+    PageSnapshot,
+    Policy,
+    SessionMode,
+    Status,
+    VerificationResult,
+    VisionRequest,
+    VisionResponse,
+)
+
+
+def _all_contract_models() -> list[type[BaseModel]]:
+    models: list[type[BaseModel]] = []
+    for name in contracts.__all__:
+        obj = getattr(contracts, name)
+        if inspect.isclass(obj) and issubclass(obj, BaseModel) and obj is not BaseModel:
+            models.append(obj)
+    return sorted(models, key=lambda cls: cls.__name__)
+
+
+def _sample_instances() -> list[BaseModel]:
+    field = InputField(field_id="captcha_input", selector="#captcha")
+    iframe = IframeInfo(
+        selector="iframe.cf", name="cf", src_domain="challenges.example.com", title="t"
+    )
+    snap = PageSnapshot(
+        url="https://example.com/login",
+        domain="example.com",
+        title="Login",
+        mode=SessionMode.CDP,
+        dom_summary="<form/>",
+        iframes=(iframe,),
+        inputs=(field,),
+        captured_at=1.0,
+    )
+    answer = FieldAnswer(value="Mavi99214", parts=("Mavi", "99214"), confidence=0.9)
+    artifact = DebugArtifact(screenshot_png=b"png", size_bytes=3, redacted=True)
+    return [
+        field,
+        iframe,
+        snap,
+        answer,
+        VisionRequest(
+            image=b"img",
+            mime="image/png",
+            context_text=("Enter code",),
+            expected_fields=(field,),
+        ),
+        VisionResponse(fields={"captcha_input": answer}, refused=False, model="m"),
+        Budget(),
+        artifact,
+        VerificationResult(
+            status=Status.SOLVED,
+            challenge_type=ChallengeType.VISUAL_QA,
+            plugin="visual_qa",
+            attempts=1,
+            elapsed_time=0.5,
+            vision_calls=1,
+            sb_version="4.60.4",
+            session_mode=SessionMode.CDP,
+            error_code=None,
+            error_message=None,
+            audit_id="audit-1",
+            debug_artifacts=artifact,
+        ),
+        ChallengeHint(
+            image_selector="#img",
+            input_selectors=("#captcha",),
+            submit_selector="#submit",
+            challenge_type=ChallengeType.VISUAL_QA,
+        ),
+        ExternalAIPolicy(),
+        DebugPolicy(),
+        Policy(),
+        Detection(
+            plugin="visual_qa",
+            challenge_type=ChallengeType.VISUAL_QA,
+            confidence=0.8,
+            image_selector="#img",
+            iframe_selector=None,
+            inputs=(field,),
+            submit_selector="#submit",
+        ),
+    ]
+
+
+def test_all_expected_models_are_exported_and_frozen() -> None:
+    expected = {
+        "Budget",
+        "ChallengeHint",
+        "DebugArtifact",
+        "DebugPolicy",
+        "Detection",
+        "ExternalAIPolicy",
+        "FieldAnswer",
+        "IframeInfo",
+        "InputField",
+        "PageSnapshot",
+        "Policy",
+        "VerificationResult",
+        "VisionRequest",
+        "VisionResponse",
+    }
+    found = {cls.__name__ for cls in _all_contract_models()}
+    assert found == expected
+
+    samples = _sample_instances()
+    assert {type(item).__name__ for item in samples} == expected
+    for item in samples:
+        first_field = next(iter(type(item).model_fields))
+        with pytest.raises((ValidationError, TypeError)):
+            setattr(item, first_field, None)
+
+
+def test_every_model_field_has_non_empty_description() -> None:
+    models = _all_contract_models()
+    assert models
+    missing: list[str] = []
+    for model_cls in models:
+        for field_name, field_info in model_cls.model_fields.items():
+            desc = field_info.description
+            if not isinstance(desc, str) or not desc.strip():
+                missing.append(f"{model_cls.__name__}.{field_name}")
+    assert not missing, f"Fields missing non-empty description: {missing}"
+
+
+def test_extra_fields_forbidden() -> None:
+    with pytest.raises(ValidationError):
+        Budget(unknown_option=1)  # type: ignore[call-arg]
+
+
+@pytest.mark.parametrize("bad_confidence", [-0.01, 1.01, -10.0, 2.0])
+def test_confidence_bounds(bad_confidence: float) -> None:
+    with pytest.raises(ValidationError):
+        FieldAnswer(value="abc", confidence=bad_confidence)
+    with pytest.raises(ValidationError):
+        Detection(
+            plugin="p",
+            challenge_type=ChallengeType.TURNSTILE,
+            confidence=bad_confidence,
+        )
+
+
+def test_vision_request_context_text_length() -> None:
+    ok = VisionRequest(image=b"x", mime="image/png", context_text=("a" * 200,))
+    assert len(ok.context_text[0]) == 200
+
+    with pytest.raises(ValidationError):
+        VisionRequest(image=b"x", mime="image/png", context_text=("a" * 201,))
+
+
+def test_budget_defaults_and_bounds() -> None:
+    default = Budget()
+    assert default.max_attempts == 3
+    assert default.max_total_seconds == 60.0
+    assert default.max_vision_calls == 4
+
+    ok = Budget(max_attempts=1, max_total_seconds=0.1, max_vision_calls=0)
+    assert ok.max_vision_calls == 0
+
+    for kwargs in (
+        {"max_attempts": 0},
+        {"max_total_seconds": 0.0},
+        {"max_total_seconds": -1.0},
+        {"max_vision_calls": -1},
+    ):
+        with pytest.raises(ValidationError):
+            Budget(**kwargs)
+
+
+def test_page_snapshot_strips_url_and_normalizes_domain() -> None:
+    snap = PageSnapshot(
+        url="https://user:secret@Example.COM:8443/login?token=abc#frag",
+        domain="EXAMPLE.COM",
+        title="Login",
+        mode=SessionMode.UC,
+        dom_summary="",
+        captured_at=10.0,
+    )
+    assert snap.url == "https://example.com:8443/login"
+    assert snap.domain == "example.com"
+
+
+def test_page_snapshot_ipv6_and_hostless_urls() -> None:
+    ipv6 = PageSnapshot(
+        url="http://user:pw@[::1]:8080/test?x=1#y",
+        domain="::1",
+        title="Local",
+        mode=SessionMode.WEBDRIVER,
+        dom_summary="",
+        captured_at=1.0,
+    )
+    assert ipv6.url == "http://[::1]:8080/test"
+    assert ipv6.domain == "::1"
+
+    blank = PageSnapshot(
+        url="about:blank?foo=bar#baz",
+        domain="",
+        title="",
+        mode=SessionMode.PURE_CDP,
+        dom_summary="",
+        captured_at=1.0,
+    )
+    assert blank.url == "about:blank"
+    assert blank.domain == ""
+
+
+@pytest.mark.parametrize(
+    ("url", "domain"),
+    [
+        ("https://example.com/login", "evil.example"),
+        ("https://sub.example.com/login", "example.com"),
+        ("about:blank", "example.com"),
+        ("file:///tmp/page.html", "localhost"),
+    ],
+)
+def test_page_snapshot_rejects_domain_mismatch(url: str, domain: str) -> None:
+    with pytest.raises(ValidationError):
+        PageSnapshot(
+            url=url,
+            domain=domain,
+            title="Test",
+            mode=SessionMode.CDP,
+            dom_summary="",
+            captured_at=1.0,
+        )
+
+
+def test_repr_hides_sensitive_values_and_bytes() -> None:
+    answer = FieldAnswer(
+        value="SECRET_ANSWER_123",
+        parts=("SECRET_PART_A", "99214"),
+        confidence=0.95,
+    )
+    assert "SECRET_ANSWER_123" not in repr(answer)
+    assert "SECRET_PART_A" not in repr(answer)
+
+    req = VisionRequest(image=b"UNIQUE_PNG_SECRET_BYTES", mime="image/png")
+    assert "UNIQUE_PNG_SECRET_BYTES" not in repr(req)
+
+    artifact = DebugArtifact(
+        screenshot_png=b"DEBUG_PNG_SECRET_BYTES", size_bytes=22, redacted=True
+    )
+    assert "DEBUG_PNG_SECRET_BYTES" not in repr(artifact)
+
+    result = VerificationResult(
+        status=Status.SOLVED,
+        challenge_type=ChallengeType.TURNSTILE,
+        plugin="turnstile",
+        attempts=1,
+        elapsed_time=1.0,
+        vision_calls=0,
+        sb_version="4.60.4",
+        session_mode=None,
+        error_code=None,
+        error_message=None,
+        audit_id="a1",
+        debug_artifacts=artifact,
+    )
+    assert result.session_mode is None
+    assert "DEBUG_PNG_SECRET_BYTES" not in repr(result)
+    assert "debug_artifacts" not in repr(result)
+
+
+def test_policy_defaults_are_deny_all() -> None:
+    policy = Policy()
+    assert policy.allowed_domains == ()
+    assert policy.plugins == {}
+    assert policy.external_ai.enabled is False
+    assert policy.external_ai.provider is None
+    assert policy.external_ai.send == "crop_only"
+    assert policy.debug_artifacts.enabled is False
+    assert policy.debug_artifacts.max_bytes == 200_000
+    assert policy.debug_artifacts.redact is True
+    assert policy.allow_mode_switch is False
+    assert policy.answer_format == {}
+
+
+def test_policy_normalizes_valid_domains() -> None:
+    policy = Policy(
+        allowed_domains=[
+            "  Portal.Example.COM. ",
+            "*.Internal-System.Local.",
+            "a.b.example.org",
+        ]
+    )
+    assert policy.allowed_domains == (
+        "portal.example.com",
+        "*.internal-system.local",
+        "a.b.example.org",
+    )
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "",
+        "   ",
+        ".",
+        "*",
+        "*.*",
+        "*.*.example.com",
+        "*.com",
+        "*.",
+        "*.example.",
+        "sub.*.example.com",
+        "*example.com",
+        "example.*",
+        "*..com",
+        "*.a..b",
+    ],
+)
+def test_policy_rejects_allow_all_and_invalid_wildcards(pattern: str) -> None:
+    with pytest.raises(ValidationError):
+        Policy(allowed_domains=(pattern,))
+
+
+def test_policy_external_ai_rejects_non_crop_only() -> None:
+    bad: Any = "full_page"
+    with pytest.raises(ValidationError):
+        ExternalAIPolicy(enabled=True, provider="gemini", send=bad)

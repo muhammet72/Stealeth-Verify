@@ -1,0 +1,116 @@
+"""Tests for BrowserAdapter, Provider protocols, Capability, and BasePlugin."""
+
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from stealth_verify.contracts import (
+    BasePlugin,
+    BrowserAdapter,
+    Capability,
+    ChallengeHint,
+    ChallengeType,
+    Detection,
+    PageSnapshot,
+    SessionMode,
+    SolveContext,
+)
+
+
+class _FakeAdapter:
+    @property
+    def mode(self) -> SessionMode:
+        return SessionMode.CDP
+
+    @property
+    def sb_version(self) -> str:
+        return "4.60.4"
+
+    def capabilities(self) -> frozenset[Capability]:
+        return frozenset({Capability.DOM_READ})
+
+    def snapshot(self) -> PageSnapshot:
+        return PageSnapshot(
+            url="https://example.com/",
+            domain="example.com",
+            title="Example",
+            mode=SessionMode.CDP,
+            dom_summary="",
+            captured_at=0.0,
+        )
+
+    def crop(self, selector: str) -> bytes:
+        return b""
+
+    def type_text(self, selector: str, text: str) -> None:
+        return None
+
+    def click(self, selector: str) -> None:
+        return None
+
+    def run(self, cap: Capability) -> None:
+        return None
+
+
+def test_browser_adapter_runtime_checkable() -> None:
+    adapter = _FakeAdapter()
+    assert isinstance(adapter, BrowserAdapter)
+    assert not isinstance(None, BrowserAdapter)
+    assert not isinstance(object(), BrowserAdapter)
+
+
+def test_capability_contains_exact_eight_values() -> None:
+    assert {cap.value for cap in Capability} == {
+        "captcha.auto",
+        "captcha.gui_click",
+        "captcha.gui_keyboard",
+        "type.human",
+        "click.physical",
+        "click.plain",
+        "screenshot.element",
+        "dom.read",
+    }
+    assert "mode.cdp" not in {cap.value for cap in Capability}
+
+
+def test_base_plugin_is_abstract() -> None:
+    class _Incomplete(BasePlugin):
+        name = "incomplete"
+        challenge_type = ChallengeType.UNKNOWN
+        priority = 10
+        requires = frozenset()
+
+    with pytest.raises(TypeError):
+        _Incomplete()  # type: ignore[abstract]
+
+    class _Complete(BasePlugin):
+        name = "complete"
+        challenge_type = ChallengeType.TURNSTILE
+        priority = 10
+        requires = frozenset({Capability.CAPTCHA_AUTO})
+
+        def detect(
+            self, snap: PageSnapshot, hint: ChallengeHint | None
+        ) -> Detection | None:
+            return None
+
+        def solve(self, ctx: SolveContext, det: Detection) -> None:
+            return None
+
+        def verify(self, ctx: SolveContext, det: Detection) -> bool:
+            return True
+
+    plugin = _Complete()
+    assert plugin.sends_to_external_ai is False
+
+
+def test_solve_context_is_frozen_dataclass() -> None:
+    adapter = _FakeAdapter()
+    snap = adapter.snapshot()
+    ctx = SolveContext(adapter=adapter, snapshot=snap, attempt=1)
+    assert ctx.attempt == 1
+    assert ctx.allow_mode_switch is False
+    with pytest.raises(FrozenInstanceError):
+        ctx.attempt = 2  # type: ignore[misc]

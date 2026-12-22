@@ -1,0 +1,1263 @@
+{
+  "Budget": {
+    "additionalProperties": false,
+    "description": "Execution limits enforced by the orchestrator per verify() call.",
+    "properties": {
+      "max_attempts": {
+        "default": 3,
+        "description": "Maximum number of solve attempts per verify() call.",
+        "minimum": 1,
+        "title": "Max Attempts",
+        "type": "integer"
+      },
+      "max_total_seconds": {
+        "default": 60.0,
+        "description": "Maximum total elapsed time in seconds.",
+        "exclusiveMinimum": 0.0,
+        "title": "Max Total Seconds",
+        "type": "number"
+      },
+      "max_vision_calls": {
+        "default": 4,
+        "description": "Maximum number of external Vision API calls.",
+        "minimum": 0,
+        "title": "Max Vision Calls",
+        "type": "integer"
+      }
+    },
+    "title": "Budget",
+    "type": "object"
+  },
+  "ChallengeHint": {
+    "$defs": {
+      "ChallengeType": {
+        "description": "Category of verification challenge detected on a page.",
+        "enum": [
+          "none",
+          "unknown",
+          "turnstile",
+          "visual_qa"
+        ],
+        "title": "ChallengeType",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Caller-supplied selector hints to skip heuristic challenge detection.",
+    "properties": {
+      "challenge_type": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/ChallengeType"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional expected challenge type hint."
+      },
+      "image_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the challenge image or canvas element.",
+        "title": "Image Selector"
+      },
+      "input_selectors": {
+        "default": [],
+        "description": "CSS selectors for the challenge answer input elements.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Input Selectors",
+        "type": "array"
+      },
+      "submit_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the form submit control.",
+        "title": "Submit Selector"
+      }
+    },
+    "title": "ChallengeHint",
+    "type": "object"
+  },
+  "DebugArtifact": {
+    "additionalProperties": false,
+    "description": "Optional redacted debug payload attached to VerificationResult.",
+    "properties": {
+      "redacted": {
+        "description": "Whether sensitive input values were redacted.",
+        "title": "Redacted",
+        "type": "boolean"
+      },
+      "screenshot_png": {
+        "anyOf": [
+          {
+            "format": "binary",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional redacted PNG screenshot bytes.",
+        "title": "Screenshot Png"
+      },
+      "size_bytes": {
+        "description": "Size of the artifact payload in bytes.",
+        "minimum": 0,
+        "title": "Size Bytes",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "size_bytes",
+      "redacted"
+    ],
+    "title": "DebugArtifact",
+    "type": "object"
+  },
+  "DebugPolicy": {
+    "additionalProperties": false,
+    "description": "Policy controlling debug screenshot capture and redaction.",
+    "properties": {
+      "enabled": {
+        "default": false,
+        "description": "Enable capture of debug artifacts.",
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "max_bytes": {
+        "default": 200000,
+        "description": "Maximum size in bytes allowed for debug artifacts.",
+        "minimum": 0,
+        "title": "Max Bytes",
+        "type": "integer"
+      },
+      "redact": {
+        "default": true,
+        "description": "Mask sensitive input values inside debug screenshots.",
+        "title": "Redact",
+        "type": "boolean"
+      }
+    },
+    "title": "DebugPolicy",
+    "type": "object"
+  },
+  "Detection": {
+    "$defs": {
+      "ChallengeType": {
+        "description": "Category of verification challenge detected on a page.",
+        "enum": [
+          "none",
+          "unknown",
+          "turnstile",
+          "visual_qa"
+        ],
+        "title": "ChallengeType",
+        "type": "string"
+      },
+      "InputField": {
+        "additionalProperties": false,
+        "description": "Metadata describing a challenge answer input element.",
+        "properties": {
+          "aria_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Input aria-label attribute text, if present.",
+            "title": "Aria Label"
+          },
+          "field_id": {
+            "description": "Stable identifier derived from the input selector.",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "label_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Associated label element text, if present.",
+            "title": "Label Text"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HTML maxlength attribute value, if present.",
+            "title": "Max Length"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HTML pattern attribute regex, if present.",
+            "title": "Pattern"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Input placeholder attribute text, if present.",
+            "title": "Placeholder"
+          },
+          "selector": {
+            "description": "CSS selector targeting the input element.",
+            "title": "Selector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field_id",
+          "selector"
+        ],
+        "title": "InputField",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Structured result emitted when a plugin detects a challenge.",
+    "properties": {
+      "challenge_type": {
+        "$ref": "#/$defs/ChallengeType",
+        "description": "Detected verification challenge type."
+      },
+      "confidence": {
+        "description": "Detection confidence score in the range [0.0, 1.0].",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "iframe_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the detected challenge iframe.",
+        "title": "Iframe Selector"
+      },
+      "image_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the detected challenge image or canvas.",
+        "title": "Image Selector"
+      },
+      "inputs": {
+        "default": [],
+        "description": "Input fields associated with the detected challenge.",
+        "items": {
+          "$ref": "#/$defs/InputField"
+        },
+        "title": "Inputs",
+        "type": "array"
+      },
+      "plugin": {
+        "description": "Name of the plugin that produced this detection.",
+        "title": "Plugin",
+        "type": "string"
+      },
+      "submit_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the submit control associated with the challenge.",
+        "title": "Submit Selector"
+      }
+    },
+    "required": [
+      "plugin",
+      "challenge_type",
+      "confidence"
+    ],
+    "title": "Detection",
+    "type": "object"
+  },
+  "ExternalAIPolicy": {
+    "additionalProperties": false,
+    "description": "Policy controlling outbound data sharing with external AI providers.",
+    "properties": {
+      "enabled": {
+        "default": false,
+        "description": "Allow sending cropped challenge images to external AI.",
+        "title": "Enabled",
+        "type": "boolean"
+      },
+      "provider": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Authorized external AI provider name (e.g. 'gemini').",
+        "title": "Provider"
+      },
+      "send": {
+        "const": "crop_only",
+        "default": "crop_only",
+        "description": "Scope of image data permitted to leave the host.",
+        "title": "Send",
+        "type": "string"
+      }
+    },
+    "title": "ExternalAIPolicy",
+    "type": "object"
+  },
+  "FieldAnswer": {
+    "additionalProperties": false,
+    "description": "Validated answer for a single challenge input field.",
+    "properties": {
+      "confidence": {
+        "description": "Model confidence score in the range [0.0, 1.0].",
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "title": "Confidence",
+        "type": "number"
+      },
+      "parts": {
+        "default": [],
+        "description": "Component answer parts before joining.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Parts",
+        "type": "array"
+      },
+      "value": {
+        "description": "Final value to type into the input field.",
+        "title": "Value",
+        "type": "string"
+      }
+    },
+    "required": [
+      "value",
+      "confidence"
+    ],
+    "title": "FieldAnswer",
+    "type": "object"
+  },
+  "IframeInfo": {
+    "additionalProperties": false,
+    "description": "Summary metadata for an iframe present on the page.",
+    "properties": {
+      "name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Iframe name attribute, if present.",
+        "title": "Name"
+      },
+      "selector": {
+        "description": "CSS selector targeting the iframe element.",
+        "title": "Selector",
+        "type": "string"
+      },
+      "src_domain": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Host name extracted from the iframe src (never a full URL).",
+        "title": "Src Domain"
+      },
+      "title": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Iframe title attribute, if present.",
+        "title": "Title"
+      }
+    },
+    "required": [
+      "selector"
+    ],
+    "title": "IframeInfo",
+    "type": "object"
+  },
+  "InputField": {
+    "additionalProperties": false,
+    "description": "Metadata describing a challenge answer input element.",
+    "properties": {
+      "aria_label": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Input aria-label attribute text, if present.",
+        "title": "Aria Label"
+      },
+      "field_id": {
+        "description": "Stable identifier derived from the input selector.",
+        "title": "Field Id",
+        "type": "string"
+      },
+      "label_text": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Associated label element text, if present.",
+        "title": "Label Text"
+      },
+      "max_length": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "HTML maxlength attribute value, if present.",
+        "title": "Max Length"
+      },
+      "pattern": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "HTML pattern attribute regex, if present.",
+        "title": "Pattern"
+      },
+      "placeholder": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Input placeholder attribute text, if present.",
+        "title": "Placeholder"
+      },
+      "selector": {
+        "description": "CSS selector targeting the input element.",
+        "title": "Selector",
+        "type": "string"
+      }
+    },
+    "required": [
+      "field_id",
+      "selector"
+    ],
+    "title": "InputField",
+    "type": "object"
+  },
+  "PageSnapshot": {
+    "$defs": {
+      "IframeInfo": {
+        "additionalProperties": false,
+        "description": "Summary metadata for an iframe present on the page.",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Iframe name attribute, if present.",
+            "title": "Name"
+          },
+          "selector": {
+            "description": "CSS selector targeting the iframe element.",
+            "title": "Selector",
+            "type": "string"
+          },
+          "src_domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Host name extracted from the iframe src (never a full URL).",
+            "title": "Src Domain"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Iframe title attribute, if present.",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "title": "IframeInfo",
+        "type": "object"
+      },
+      "InputField": {
+        "additionalProperties": false,
+        "description": "Metadata describing a challenge answer input element.",
+        "properties": {
+          "aria_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Input aria-label attribute text, if present.",
+            "title": "Aria Label"
+          },
+          "field_id": {
+            "description": "Stable identifier derived from the input selector.",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "label_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Associated label element text, if present.",
+            "title": "Label Text"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HTML maxlength attribute value, if present.",
+            "title": "Max Length"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HTML pattern attribute regex, if present.",
+            "title": "Pattern"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Input placeholder attribute text, if present.",
+            "title": "Placeholder"
+          },
+          "selector": {
+            "description": "CSS selector targeting the input element.",
+            "title": "Selector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field_id",
+          "selector"
+        ],
+        "title": "InputField",
+        "type": "object"
+      },
+      "SessionMode": {
+        "description": "Active SeleniumBase session mode.",
+        "enum": [
+          "webdriver",
+          "uc",
+          "cdp",
+          "pure_cdp"
+        ],
+        "title": "SessionMode",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Single-pass sanitized snapshot of the current browser page.",
+    "properties": {
+      "captured_at": {
+        "description": "Timestamp when the snapshot was captured.",
+        "title": "Captured At",
+        "type": "number"
+      },
+      "dom_summary": {
+        "description": "Truncated, sanitized summary of the page DOM.",
+        "title": "Dom Summary",
+        "type": "string"
+      },
+      "domain": {
+        "description": "Lowercased hostname matching the URL hostname (empty if none).",
+        "title": "Domain",
+        "type": "string"
+      },
+      "iframes": {
+        "default": [],
+        "description": "Iframes detected on the page.",
+        "items": {
+          "$ref": "#/$defs/IframeInfo"
+        },
+        "title": "Iframes",
+        "type": "array"
+      },
+      "inputs": {
+        "default": [],
+        "description": "Relevant input fields detected on the page.",
+        "items": {
+          "$ref": "#/$defs/InputField"
+        },
+        "title": "Inputs",
+        "type": "array"
+      },
+      "mode": {
+        "$ref": "#/$defs/SessionMode",
+        "description": "Active SeleniumBase session mode at capture time."
+      },
+      "title": {
+        "description": "Document title text.",
+        "title": "Title",
+        "type": "string"
+      },
+      "url": {
+        "description": "Page URL with query string, fragment, and userinfo stripped.",
+        "title": "Url",
+        "type": "string"
+      }
+    },
+    "required": [
+      "url",
+      "domain",
+      "title",
+      "mode",
+      "dom_summary",
+      "captured_at"
+    ],
+    "title": "PageSnapshot",
+    "type": "object"
+  },
+  "Policy": {
+    "$defs": {
+      "DebugPolicy": {
+        "additionalProperties": false,
+        "description": "Policy controlling debug screenshot capture and redaction.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Enable capture of debug artifacts.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_bytes": {
+            "default": 200000,
+            "description": "Maximum size in bytes allowed for debug artifacts.",
+            "minimum": 0,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "redact": {
+            "default": true,
+            "description": "Mask sensitive input values inside debug screenshots.",
+            "title": "Redact",
+            "type": "boolean"
+          }
+        },
+        "title": "DebugPolicy",
+        "type": "object"
+      },
+      "ExternalAIPolicy": {
+        "additionalProperties": false,
+        "description": "Policy controlling outbound data sharing with external AI providers.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Allow sending cropped challenge images to external AI.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Authorized external AI provider name (e.g. 'gemini').",
+            "title": "Provider"
+          },
+          "send": {
+            "const": "crop_only",
+            "default": "crop_only",
+            "description": "Scope of image data permitted to leave the host.",
+            "title": "Send",
+            "type": "string"
+          }
+        },
+        "title": "ExternalAIPolicy",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Default-deny policy configuration for authorized verification.",
+    "properties": {
+      "allow_mode_switch": {
+        "default": false,
+        "description": "Allow the adapter to switch session mode (e.g. UC to CDP).",
+        "title": "Allow Mode Switch",
+        "type": "boolean"
+      },
+      "allowed_domains": {
+        "default": [],
+        "description": "Authorized hostnames or single-leading-wildcard '*.domain.tld' patterns.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Allowed Domains",
+        "type": "array"
+      },
+      "answer_format": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Per-domain format string for joining multi-part answers.",
+        "title": "Answer Format",
+        "type": "object"
+      },
+      "debug_artifacts": {
+        "$ref": "#/$defs/DebugPolicy",
+        "description": "Policy for capturing redacted debug artifacts."
+      },
+      "external_ai": {
+        "$ref": "#/$defs/ExternalAIPolicy",
+        "description": "Policy for sending crops to external AI providers."
+      },
+      "plugins": {
+        "additionalProperties": {
+          "type": "boolean"
+        },
+        "description": "Per-plugin explicit enable/disable permission flags.",
+        "title": "Plugins",
+        "type": "object"
+      }
+    },
+    "title": "Policy",
+    "type": "object"
+  },
+  "VerificationResult": {
+    "$defs": {
+      "ChallengeType": {
+        "description": "Category of verification challenge detected on a page.",
+        "enum": [
+          "none",
+          "unknown",
+          "turnstile",
+          "visual_qa"
+        ],
+        "title": "ChallengeType",
+        "type": "string"
+      },
+      "DebugArtifact": {
+        "additionalProperties": false,
+        "description": "Optional redacted debug payload attached to VerificationResult.",
+        "properties": {
+          "redacted": {
+            "description": "Whether sensitive input values were redacted.",
+            "title": "Redacted",
+            "type": "boolean"
+          },
+          "screenshot_png": {
+            "anyOf": [
+              {
+                "format": "binary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional redacted PNG screenshot bytes.",
+            "title": "Screenshot Png"
+          },
+          "size_bytes": {
+            "description": "Size of the artifact payload in bytes.",
+            "minimum": 0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "redacted"
+        ],
+        "title": "DebugArtifact",
+        "type": "object"
+      },
+      "SessionMode": {
+        "description": "Active SeleniumBase session mode.",
+        "enum": [
+          "webdriver",
+          "uc",
+          "cdp",
+          "pure_cdp"
+        ],
+        "title": "SessionMode",
+        "type": "string"
+      },
+      "Status": {
+        "description": "Terminal status returned by a verification run.",
+        "enum": [
+          "not_detected",
+          "solved",
+          "failed",
+          "blocked",
+          "unsupported",
+          "budget_exceeded"
+        ],
+        "title": "Status",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Typed result returned by StealthVerifier.verify().",
+    "properties": {
+      "attempts": {
+        "description": "Number of solve attempts performed.",
+        "minimum": 0,
+        "title": "Attempts",
+        "type": "integer"
+      },
+      "audit_id": {
+        "description": "Unique identifier linking this result to its audit record.",
+        "title": "Audit Id",
+        "type": "string"
+      },
+      "challenge_type": {
+        "$ref": "#/$defs/ChallengeType",
+        "description": "Type of verification challenge detected."
+      },
+      "debug_artifacts": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/DebugArtifact"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional redacted debug artifacts when enabled by policy."
+      },
+      "elapsed_time": {
+        "description": "Total elapsed duration in seconds.",
+        "minimum": 0.0,
+        "title": "Elapsed Time",
+        "type": "number"
+      },
+      "error_code": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Stable SV_-prefixed error code on failure, if any.",
+        "title": "Error Code"
+      },
+      "error_message": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Human-readable error message on failure, if any.",
+        "title": "Error Message"
+      },
+      "plugin": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Name of the plugin that handled the challenge, if any.",
+        "title": "Plugin"
+      },
+      "sb_version": {
+        "description": "Installed SeleniumBase version string.",
+        "title": "Sb Version",
+        "type": "string"
+      },
+      "session_mode": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/SessionMode"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Detected SeleniumBase session mode, or None if unreadable."
+      },
+      "status": {
+        "$ref": "#/$defs/Status",
+        "description": "Final status of the verification attempt."
+      },
+      "vision_calls": {
+        "description": "Number of external Vision API calls made.",
+        "minimum": 0,
+        "title": "Vision Calls",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "status",
+      "challenge_type",
+      "plugin",
+      "attempts",
+      "elapsed_time",
+      "vision_calls",
+      "sb_version",
+      "session_mode",
+      "error_code",
+      "error_message",
+      "audit_id"
+    ],
+    "title": "VerificationResult",
+    "type": "object"
+  },
+  "VisionRequest": {
+    "$defs": {
+      "InputField": {
+        "additionalProperties": false,
+        "description": "Metadata describing a challenge answer input element.",
+        "properties": {
+          "aria_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Input aria-label attribute text, if present.",
+            "title": "Aria Label"
+          },
+          "field_id": {
+            "description": "Stable identifier derived from the input selector.",
+            "title": "Field Id",
+            "type": "string"
+          },
+          "label_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Associated label element text, if present.",
+            "title": "Label Text"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HTML maxlength attribute value, if present.",
+            "title": "Max Length"
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "HTML pattern attribute regex, if present.",
+            "title": "Pattern"
+          },
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Input placeholder attribute text, if present.",
+            "title": "Placeholder"
+          },
+          "selector": {
+            "description": "CSS selector targeting the input element.",
+            "title": "Selector",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field_id",
+          "selector"
+        ],
+        "title": "InputField",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Payload sent to a VisionProvider for a single challenge crop.",
+    "properties": {
+      "context_text": {
+        "default": [],
+        "description": "Short form context strings (placeholder, aria-label, label); each at most 200 characters.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Context Text",
+        "type": "array"
+      },
+      "expected_fields": {
+        "default": [],
+        "description": "Input fields the Vision provider is asked to fill.",
+        "items": {
+          "$ref": "#/$defs/InputField"
+        },
+        "title": "Expected Fields",
+        "type": "array"
+      },
+      "image": {
+        "description": "Raw bytes of the cropped challenge image only.",
+        "format": "binary",
+        "title": "Image",
+        "type": "string"
+      },
+      "mime": {
+        "description": "MIME type of the cropped challenge image.",
+        "title": "Mime",
+        "type": "string"
+      }
+    },
+    "required": [
+      "image",
+      "mime"
+    ],
+    "title": "VisionRequest",
+    "type": "object"
+  },
+  "VisionResponse": {
+    "$defs": {
+      "FieldAnswer": {
+        "additionalProperties": false,
+        "description": "Validated answer for a single challenge input field.",
+        "properties": {
+          "confidence": {
+            "description": "Model confidence score in the range [0.0, 1.0].",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "parts": {
+            "default": [],
+            "description": "Component answer parts before joining.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "value": {
+            "description": "Final value to type into the input field.",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "confidence"
+        ],
+        "title": "FieldAnswer",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "description": "Structured response returned by a VisionProvider.",
+    "properties": {
+      "fields": {
+        "additionalProperties": {
+          "$ref": "#/$defs/FieldAnswer"
+        },
+        "description": "Mapping from InputField.field_id to its FieldAnswer.",
+        "title": "Fields",
+        "type": "object"
+      },
+      "model": {
+        "description": "Model identifier that produced this response.",
+        "title": "Model",
+        "type": "string"
+      },
+      "refused": {
+        "default": false,
+        "description": "True when the model refused to answer due to uncertainty.",
+        "title": "Refused",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "fields",
+      "model"
+    ],
+    "title": "VisionResponse",
+    "type": "object"
+  }
+}

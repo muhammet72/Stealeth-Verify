@@ -1,0 +1,32 @@
+{
+  "Capability": [
+    "captcha.auto",
+    "captcha.gui_click",
+    "captcha.gui_keyboard",
+    "type.human",
+    "click.physical",
+    "click.plain",
+    "screenshot.element",
+    "dom.read"
+  ],
+  "ChallengeType": [
+    "none",
+    "unknown",
+    "turnstile",
+    "visual_qa"
+  ],
+  "SessionMode": [
+    "webdriver",
+    "uc",
+    "cdp",
+    "pure_cdp"
+  ],
+  "Status": [
+    "not_detected",
+    "solved",
+    "failed",
+    "blocked",
+    "unsupported",
+    "budget_exceeded"
+  ]
+}

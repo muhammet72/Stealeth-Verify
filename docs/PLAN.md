@@ -1,359 +1,483 @@
-# stealth-verify: Roadmap Phase 0 (Discovery and skeleton)
+# stealth-verify — Roadmap Phase 1 (Core)
 
 - **Planner Model:** `claude-opus-5-5`
-- **Generated At:** `2026-12-22 09:53`
+- **Generated At:** `2026-12-22 11:27`
 - **Global Verify Command:** `uv run python scripts/verify.py`
 
 ## Original Request
 
-Create the phased plan for roadmap Phase 0 only ("Discovery and skeleton" in the Active phase table of AGENTS.md). Do NOT renumber the roadmap. The loop's phases 1..5 are the five steps inside roadmap Phase 0.
+Create the phased plan for roadmap Phase 1 — Core ONLY (see the "Active phase" table in AGENTS.md). Do NOT renumber the roadmap. The loop's phases 1..5 are the five steps inside roadmap Phase 1.
 
 Repository context:
-- Branch `loop/phase-0` has already been created from `main` (never commit to `main`, never push).
-- A read-only checkout of SeleniumBase exists at `.reference/seleniumbase/` (gitignored; synced via `scripts/sync_sb_reference.py --latest`).
-- Because `.reference/` is gitignored, Glob/Grep may skip it. Use the Read tool directly on these exact paths:
+- Branch `loop/phase-1` has been created from `loop/phase-0` (because `main` did not yet contain the Phase 0 checkpoint commits). First commit updated `AGENTS.md` Active phase line to `Phase 1 — Core`.
+- Read these exact files with the Read tool:
   - `AGENTS.md`
   - `CLAUDE.md`
   - `docs/architecture.md`
-  - `src/stealth_verify/adapters/seleniumbase/AGENTS.md`
   - `src/stealth_verify/contracts/AGENTS.md`
   - `src/stealth_verify/core/AGENTS.md`
-  - `src/stealth_verify/providers/AGENTS.md`
-  - `src/stealth_verify/plugins/AGENTS.md`
-  - `tests/AGENTS.md`
-  - `.github/AGENTS.md`
-  - `.reference/seleniumbase/seleniumbase/__version__.py`
-  - `.reference/seleniumbase/seleniumbase/core/sb_cdp.py`
-  - `.reference/seleniumbase/seleniumbase/core/browser_launcher.py`
-  - `.reference/seleniumbase/seleniumbase/fixtures/base_case.py`
-  - `.reference/seleniumbase/examples/cdp_mode/ReadMe.md`
-  - `.reference/seleniumbase/help_docs/cdp_mode_methods.md`
-  - `.reference/seleniumbase/help_docs/method_summary.md`
-  - `.reference/seleniumbase/help_docs/uc_mode.md`
-- Never propose editing, importing from, or copying code out of `.reference/`.
+  - `.importlinter`
+  - `pyproject.toml`
+  - `CHANGELOG.md`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `docs/decisions/0001-dom-read-capability.md`
+  - `docs/decisions/0002-package-name.md`
+  - `tests/conftest.py`
 
-Mandatory opening lines (put these exact THREE lines at the very start of `architecture_summary`, before any other text):
-1. The exact `## Review rubric` heading and its first item quoted verbatim from `AGENTS.md`.
-2. The exact SeleniumBase version read from `.reference/seleniumbase/seleniumbase/__version__.py`.
-3. The exact list of upstream `.reference/seleniumbase/...` files you actually read for this plan.
-(If you cannot read either `AGENTS.md` or `.reference/seleniumbase/seleniumbase/__version__.py`, stop immediately and explain which file could not be read.)
+Strict scope:
+- Roadmap Phase 1 scope ONLY: contracts, exceptions, config, policy, audit, budget, registry, orchestrator, and `StealthVerifier` public API.
+- NO SeleniumBase adapter, NO Gemini provider, NO plugins (those are Phases 2 and 3).
+- Nothing in Phase 1 imports `seleniumbase`, `google.genai`, `PIL`, or `httpx`.
+- NO new dependencies. Everything needed is already in `pyproject.toml`.
+- Do NOT change `docs/architecture.md`, `.github/`, `.importlinter`, or any `AGENTS.md`.
+- Note on exceptions boundary (from Phase 0 ledger): `.importlinter` keeps `contracts` <- `core` <- outer layers literally. Phase 1 implements `core/exceptions.py` as requested below; do NOT touch `.importlinter` or `AGENTS.md`.
 
-Required structure:
-- Produce EXACTLY 5 phases (IDs 1..5), in this exact order (you may refine details, NOT scope):
-  1. **Packaging and layout**
-     - `pyproject.toml`: src layout, distribution name `stealth-verify`, import name `stealth_verify`, `requires-python = ">=3.10"`.
-     - `seleniumbase>=4.60,<5` is the first runtime dependency; the others per `docs/architecture.md`: `google-genai`, `pillow`, `pydantic>=2`, `pydantic-settings`, `httpx`, `typing_extensions`.
-     - Extras `[cv]`, `[audio]`, `[audio-local]`, `[all]` declared only (check docs/architecture.md for exact contents/placeholders, do not add unapproved packages).
-     - Dev group: `pytest`, `pytest-cov`, `ruff`, `mypy`, `import-linter`.
-     - Package folders from "Layers and directory structure" in `docs/architecture.md` with `__init__.py` and a one-line docstring only.
-     - `ruff` and `mypy` config (strict for `contracts` and `core`; exclude `.reference/`).
-     - `README.md` stating that it is built on SeleniumBase and for authorized use only; `CHANGELOG.md`.
-     - After `uv sync`, run `uv run python scripts/sync_sb_reference.py` so the reference matches the installed version exactly.
-     - `scripts/verify.py`: a cross-platform Python runner (`subprocess`, no shell) for every check that exists so far (including `scripts/sync_agent_config.py --check`, ruff check/format, mypy, and `scripts/sync_sb_reference.py --check --allow-missing` since CI has no reference checkout), stopping at the first failure.
-  2. **Boundaries and test harness**
-     - `.importlinter` contracts for every import rule in `AGENTS.md` (and `docs/architecture.md`).
-     - pytest markers `golden`, `compat`, `e2e`, `canary`, `live`, with `canary` and `live` excluded by default (`addopts`), and `.reference/` excluded from collection.
-     - `tests/conftest.py` blocking outbound sockets (localhost allowed) for unmarked tests (also allow `unit`/`golden` to stay offline per `tests/AGENTS.md`).
-     - A package import smoke test and a test proving the socket block works.
-     - Add `lint-imports` and `pytest` to `scripts/verify.py`.
-  3. **CI**
-     - `.github/workflows/ci.yml`: Python 3.10–3.13 matrix running `uv run python scripts/verify.py`; actions pinned to full commit SHAs (never tags); least-privilege permissions (`contents: read`).
-     - No canary, release, live-eval, or Renovate yet.
-     - Note: Writer MUST ask the user before creating anything under `.github/` (per `.github/AGENTS.md` and user request).
-     - Note: `doctor` output artifact upload can be wired now or noted for Step 4 once `doctor` exists — keep Step 3 focused on CI without jumping ahead to Step 4.
-  4. **doctor prototype**
-     - `python -m stealth_verify doctor` and `--json`, using static introspection of the installed `seleniumbase` (no browser).
-     - Follow the "Read upstream first" table in `src/stealth_verify/adapters/seleniumbase/AGENTS.md`: for each capability method, report where it is defined and whether it reaches `sb` as a class method, through `sb.cdp`, or by runtime assignment.
-     - Confirm every row against `.reference/seleniumbase/` and flag any row that no longer matches.
-     - Ground `dom.read` candidate discovery in `.reference/seleniumbase/` (read `sb_cdp.py`, `base_case.py`, `browser_launcher.py`, `cdp_mode_methods.md`, `method_summary.md`).
-     - Introspection code lives in `src/stealth_verify/adapters/seleniumbase/`; `src/stealth_verify/__main__.py` only calls it.
-     - Add `doctor --json` to `scripts/verify.py`.
-  5. **API snapshot and decisions**
-     - `tests/compatibility/sb_api_snapshot.json` generated from `doctor --json` (note: Writer MUST ask the user before writing `sb_api_snapshot.json`).
-     - `tests/compatibility/test_seleniumbase_contract.py` reporting added, removed, and changed signatures clearly.
-     - A `--update-snapshot` pytest option (in `tests/conftest.py` or `tests/compatibility/conftest.py`).
-     - A unit test that feeds the diff logic a deliberately altered snapshot in `tmp_path`.
-     - `docs/decisions/0001-dom-read-capability.md` (which SeleniumBase methods read the DOM in each session mode, with upstream file paths).
-     - `docs/decisions/0002-package-name.md` (PyPI JSON API check for `stealth-verify` and `stealth_verify` via web fetch, NOT curl).
+Mandatory opening of `architecture_summary`:
+1. Start with the exact `## Review rubric` heading and items quoted verbatim from `AGENTS.md`.
+2. Immediately after, list the ledger entries from Phase 0 that affect Phase 1 (`dom.read` proposal/ADR 0001, package name `stealth-verify`/`stealth_verify` ADR 0002, resolved dependency versions in `pyproject.toml`, Python 3.10 + ruff banned APIs & T20 + mypy strict on `stealth_verify.contracts.*`/`stealth_verify.core.*` + `.importlinter` 6 contracts + Windows `PYTHONPATH=src` gotcha + no `tests/__init__.py`).
 
-SeleniumBase grounding requirement:
-- For every step that touches SeleniumBase (Steps 1, 4, 5, and any relevant detail in 2/3), explicitly name the exact upstream files in `.reference/seleniumbase/` and the exact classes/functions/methods it depends on, verified by reading the source.
-
-Dependency discipline:
-- List EVERY new dependency in `tech_stack` AND in Step 1's tasks/acceptance criteria (grouped clearly: runtime, extras `[cv]`/`[audio]`/`[audio-local]`/`[all]`, dev). Nothing outside that list may be added later.
+Required structure — EXACTLY 5 phases (IDs 1..5), in this exact order (you may refine details, NOT scope):
+1. **Contracts**
+   - `src/stealth_verify/contracts/_compat.py`: `StrEnum` for Python 3.10. Define `class StrEnum(str, Enum):` directly — do NOT import `enum.StrEnum` even behind a `sys.version_info` guard because ruff `TID251` bans it.
+   - `src/stealth_verify/contracts/models.py`: every model in the "Contracts" section of `docs/architecture.md`: `SessionMode`, `Status`, `ChallengeType`, `InputField`, `IframeInfo`, `PageSnapshot`, `FieldAnswer`, `VisionRequest`, `VisionResponse`, `Budget`, `VerificationResult`, `DebugArtifact`, `ChallengeHint`. All Pydantic models `frozen=True` with type annotations and `Field(description=...)` on every public field. Also note policy config models (`Policy`, `ExternalAIPolicy`, `DebugPolicy`): since `core` may only import `contracts` + stdlib, decide clearly whether they live as frozen Pydantic models in `contracts/models.py` (preferable for clean validation & serialization) or frozen stdlib dataclasses in `core/policy.py`, and record the choice and reason.
+   - `src/stealth_verify/contracts/adapter.py`: `BrowserAdapter` protocol, `SessionMode` (canonical or re-exported cleanly), `Capability` enum with the dotted names from the capability table in `docs/architecture.md` (including `dom.read` per `docs/decisions/0001-dom-read-capability.md`).
+   - `src/stealth_verify/contracts/plugin.py`: `BasePlugin`, `Detection`, `SolveContext`.
+   - `src/stealth_verify/contracts/providers.py`: `VisionProvider`, `AudioProvider` protocols.
+   - Tests in `tests/unit/contracts/`: frozen models (immutability), JSON-schema snapshot test (`model_json_schema()`) for backward compatibility, enum-values snapshot test.
+   - `CHANGELOG.md` entry under "Public API".
+2. **Exceptions and config**
+   - `src/stealth_verify/core/exceptions.py`: `RetryableError`, `TerminalError`, `CapabilityMissingError` (subclass of `TerminalError`), `PolicyViolationError`, `BudgetExceededError` (under a common base such as `StealthVerifyError`), each carrying a stable `SV_` code, plus the `SV_` error code table (mapping code -> mapped `Status` / category) and a test proving all codes are unique, start with `SV_`, and map to the right `Status`.
+   - `src/stealth_verify/config.py`: `Settings` using `pydantic-settings` with `SV_` env prefix, Gemini API key as `SecretStr | None`, model names (primary/fallback) read only from config (never hard-coded).
+   - Tests: `tests/unit/core/test_exceptions.py` and `tests/unit/test_config.py` proving secret key never appears in `repr`, `str`, or JSON dumps (`model_dump_json()` and `model_dump()`).
+3. **Policy, budget, redaction**
+   - `src/stealth_verify/core/policy.py`: default-deny `PolicyEngine` (empty allowlist allows nothing; exact hosts and `*.` patterns; per-plugin permission; external AI permission; `allow_mode_switch`; detection always allowed, solving requires explicit permission; re-evaluated on every snapshot / redirect; never loosened by any setting, flag, or env var).
+   - `src/stealth_verify/core/budget.py`: counters for attempts, total time, and Vision calls, with an injected clock (no `time.sleep`, no hard-coded wall clock in tests).
+   - `src/stealth_verify/core/redaction.py`: URL query stripping, answer hashing (never logs raw answer), and mask regions as data (NO PIL pixel masking — that stays in the adapter in Phase 2).
+   - Tests in `tests/unit/core/` covering every policy rule in `src/stealth_verify/core/AGENTS.md`, including a test proving no setting or env var loosens the default, plus budget and redaction unit tests.
+4. **Audit and registry**
+   - `src/stealth_verify/core/audit.py`: JSONL audit record with every field from `docs/architecture.md` (timestamp, `audit_id`, domain, plugin, policy decision and reason, status, attempt count, Vision call count, model name, SeleniumBase version, session mode; answers only as hashes, no images); pluggable sinks for file, stdlib `logging`, and callback.
+   - `src/stealth_verify/core/registry.py`: priority-ordered plugin registry, `importlib.metadata.entry_points(group="stealth_verify.plugins")` discovery, default-deny: only third-party plugin names explicitly listed in `enabled_plugins` load.
+   - Tests in `tests/unit/core/` with fake plugins, sinks, and monkeypatched entry points.
+5. **Orchestrator and public API**
+   - `src/stealth_verify/core/orchestrator.py`: the Snapshot → Detect → Capability → Policy → Solve → Verify → Retry loop; exponential backoff via an injected sleep callable; attempt number passed in `SolveContext` (for fallback model in Phase 3); verify always runs on a fresh snapshot; audit record written in `finally`; never raises except `TypeError` for programming errors.
+   - `src/stealth_verify/__init__.py`: `StealthVerifier` (immutable after construction, no global mutable state; in Phase 1 `verify()` accepts a `BrowserAdapter`, leaving a clean typed seam for wrapping a raw `sb` object in Phase 2 with NO `seleniumbase` import). Export public API (`StealthVerifier`, `VerificationResult`, `Status`, `ChallengeType`, etc.).
+   - `tests/conftest.py`: add `FakeBrowserAdapter`, `FakeVisionProvider`, and fake plugin helpers (keep existing `block_outbound_network` and `--update-snapshot` intact; do NOT create `tests/__init__.py`).
+   - Tests: one clearly named test per orchestrator invariant in `src/stealth_verify/core/AGENTS.md` (all 7 tests), plus tests that `verify()` never raises except `TypeError` and that the audit record is written on every exit path.
 
 Verification command:
 - Set `global_verify_cmd` to `"uv run python scripts/verify.py"`.
 - Set EVERY phase's `verify_cmd` to `"uv run python scripts/verify.py"`.
 
-Writer rules to embed in phase tasks/acceptance criteria where applicable:
-- Work only on the current step, following the `AGENTS.md` of every folder touched.
-- Read the upstream implementation in `.reference/seleniumbase/` before writing code that depends on SeleniumBase, and cite the file path in `CHANGE_HISTORY.md`.
-- Respect user approval gates before: running `uv add` (user approves the plan's list once), writing `tests/compatibility/sb_api_snapshot.json`, and creating anything under `.github/`.
-- No browser. Allowed websites: only PyPI, SeleniumBase docs, and GitHub (for reference checkout and action commit SHAs).
-- Record decisions (dependency versions, SeleniumBase version, `dom.read`, package name) in `.agents/memory/ledger.md`, and any snapshot change in `CHANGE_HISTORY.md`.
-- Python `>=3.10` compatibility (no `enum.StrEnum`, `typing.Self`, `tomllib`, `ExceptionGroup`, `except*`, PEP 695, `typing.override`).
-
-Review rubric:
-- PASS or FAIL only against the `AGENTS.md` Review rubric. Style is never a blocker.
+Design choice logging:
+- Instruct writers to log every design choice made where docs are silent (with reason) in `.agents/memory/ledger.md` under a `Design Choices (Phase 1)` note.
+- No new dependencies in `tech_stack` (list existing dependencies from `pyproject.toml` only).
+- Remind writers: `ruff` enforces `T20` (no `print` outside `scripts/`), banned Python 3.11+ APIs (`enum.StrEnum`, `typing.Self`, `typing.override`, `tomllib`), `mypy` strict on `stealth_verify.contracts.*` and `stealth_verify.core.*`, and Windows editable-install needs `PYTHONPATH=src` if running `pytest` directly (already handled by `scripts/verify.py`).
 
 ## Architecture Summary
 
-## Review rubric. Item 1: "A hard boundary above is broken: policy loosened, own stealth or humanizer code, real-site access, a secret read or logged, SeleniumBase source copied, a live Gemini call."
-SeleniumBase version (.reference/seleniumbase/seleniumbase/__version__.py): __version__ = "4.60.4"
-Upstream files read for this plan (with Read or with targeted Grep on the exact path): .reference/seleniumbase/seleniumbase/__version__.py, .reference/seleniumbase/seleniumbase/core/sb_cdp.py, .reference/seleniumbase/seleniumbase/core/browser_launcher.py, .reference/seleniumbase/seleniumbase/fixtures/base_case.py, .reference/seleniumbase/examples/cdp_mode/ReadMe.md, .reference/seleniumbase/help_docs/cdp_mode_methods.md, .reference/seleniumbase/help_docs/method_summary.md, .reference/seleniumbase/help_docs/uc_mode.md
+## Review rubric
 
-SCOPE. This plan covers roadmap Phase 0 ("Discovery and skeleton") only. Loop steps 1–5 are steps inside roadmap Phase 0; the roadmap is not renumbered. Work happens on branch loop/phase-0 with checkpoint commits "phase-0: <title>". Nothing is pushed and nothing is committed to main. The Phase 0 gate is: a capability report and tests/compatibility/sb_api_snapshot.json in the repo. Step 5 delivers both: the doctor report embedded in docs/decisions/0001-dom-read-capability.md, and the snapshot file.
+The loop reviewer and the `pr-ready` skill both use this list. Any item is a **blocker** (FAIL). Style alone is never a blocker.
 
-RESULTING SKELETON. A src-layout package stealth_verify (distribution name stealth-verify) with empty layer packages: contracts, core, adapters/seleniumbase, providers, plugins. The import rules from the AGENTS.md layer table are encoded in .importlinter. Before Phase 0 ends, the only real code is:
-(a) scripts/verify.py, a cross-platform check runner.
-(b) the doctor prototype: static introspection of the installed seleniumbase, living in adapters/seleniumbase/capabilities.py and called from src/stealth_verify/__main__.py.
-(c) the API-snapshot diff logic and its contract test.
-No contracts, core, policy, provider or plugin logic is written in Phase 0 (that is Phase 1+).
+1. A hard boundary above is broken: policy loosened, own stealth or humanizer code, real-site access, a secret read or logged, SeleniumBase source copied, a live Gemini call.
+2. An import rule from the layer table is broken.
+3. A check in `scripts/verify.py` was removed, skipped or loosened, or a test was deleted, skipped or weakened to go green.
+4. `tests/compatibility/sb_api_snapshot.json` changed without a matching entry in `CHANGE_HISTORY.md`.
+5. A behavior change has no test.
+6. Code that does not run on Python 3.10 (`StrEnum`, `Self`, `tomllib`, `except*`, PEP 695).
+7. Work outside the current step, or outside the active roadmap phase.
+8. A new dependency that was not in the approved plan.
 
-SELENIUMBASE GROUNDING (verified at 4.60.4):
-(1) sb_cdp.py: class CDPMethods (line 23) defines:
-  - activate_cdp_mode (192), click (939), press_keys(selector, text, timeout=None) (1350), type (1361), evaluate(expression) (1463)
-  - get_title (1714), get_current_url (1729), get_html(include_shadow_dom=True) (1739), get_page_source(include_shadow_dom=True) (1744), get_element_html(selector, timeout=None) (2004)
-  - gui_click_element(selector, timeframe=0.27) (2432), solve_captcha() (2742), save_screenshot(name, folder=None, selector=None) (3895)
-  class Chrome(CDPMethods) is at line 4052. This is PURE_CDP.
-(2) browser_launcher.py: uc_open_with_cdp_mode(driver, url=None, **kwargs) (661) builds `cdp = types.SimpleNamespace()` (783) from `CDPM = sb_cdp.CDPMethods(loop, page, driver)` (784). It then copies bound methods onto it, for example:
-  - cdp.click (830), cdp.press_keys (844), cdp.type (845), cdp.evaluate (851), cdp.solve_captcha (873), cdp.gui_click_element (879)
-  - cdp.get_element_html (905), cdp.get_html (911), cdp.get_page_source (912), cdp.get_title (921), cdp.get_current_url (923), cdp.save_screenshot (997)
-  It also sets driver.cdp = cdp (1018) and driver.solve_captcha = CDPM.solve_captcha (1019).
-  uc_gui_click_captcha(driver, frame="iframe", retry=False, blind=False) (1770) and uc_gui_handle_captcha(driver, frame="iframe") (2008) are module functions. Lambdas attach them to the driver at about 6027 and 6042; driver.activate_cdp_mode = driver.uc_activate_cdp_mode is at 6001.
-  Driver() gets driver.get_page_source = DM.get_page_source (301), with DM = sb_driver.DriverMethods(driver) (164).
-(3) base_case.py: class BaseCase (110) defines:
-  - click (420), type (1113), press_keys(selector, text, by=..., timeout=None) (1151)
-  - get_current_url (1339), get_html (1359), get_page_source (1362), get_title (1381), get_text (1926), execute_script (3547)
-  - save_screenshot (4624), activate_cdp_mode(url=None, **kwargs) (5148)
-  Inside get_new_driver (4118), it copies uc_gui_click_captcha and uc_gui_handle_captcha from the new driver with hasattr guards (about 4586–4593). activate_cdp_mode sets self.cdp = self.driver.cdp and self.solve_captcha = self.cdp.solve_captcha (5172–5174).
-  The docs confirm these surfaces: cdp_mode_methods.md lines 79–154, method_summary.md lines 44–45, 686, 702–703 and 762–786, uc_mode.md lines 183–187, and cdp_mode/ReadMe.md lines 42–187.
+Warnings only (never blockers): naming, docstring wording, small refactors, a SeleniumBase-dependent change that cites no upstream file.
 
-DRIFT TO FLAG in doctor and the ledger. The "Read upstream first" table in adapters/seleniumbase/AGENTS.md still matches 4.60.4, with one refinement. In SB()/BaseCase CDP mode, `sb.cdp` is not a CDPMethods instance. It is a types.SimpleNamespace populated in browser_launcher.uc_open_with_cdp_mode. So signatures must be read from sb_cdp.CDPMethods. The "reach" for those rows is "via sb.cdp namespace (SimpleNamespace)", and on sb_cdp.Chrome it is "class method (PURE_CDP)".
+### Phase 0 ledger entries that affect Phase 1
+- **`dom.read` (ADR 0001, Proposed):** the priority chain is pending user approval and is NOT wired until Phase 2. Phase 1 only adds `Capability.DOM_READ = "dom.read"` to the contracts enum. `mode.cdp` is in the adapter's doctor table but not in the architecture capability table, so it is NOT added to the enum now. Enum values may be added later but never removed.
+- **Package name (ADR 0002, Accepted):** the distribution is `stealth-verify` and the import package is `stealth_verify`. Re-check PyPI before v0.1.0 (Phase 4).
+- **Resolved dependency versions (unchanged, NO new deps):** seleniumbase 4.60.4, google-genai 2.33.0, pillow 12.3.0, pydantic 2.14.4, pydantic-settings 2.15.0, httpx 0.29.0, typing-extensions 4.16.0. Dev: pytest 8.4.2, pytest-cov 7.1.0, ruff 0.17.8, mypy 2.5.0, import-linter 2.15. uv.lock forks on 3.11+ (newer majors), so code must run on both.
+- **Toolchain constraints:** Python 3.10 target (`.python-version` 3.10, CPython 3.10.22). ruff selects `E,F,W,I,UP,B,T20,TID`. `T20` means no `print` outside `scripts/` (tests use `sys.stdout.write` or logging). `banned-api` covers `enum.StrEnum`, `typing.Self`, `typing.override` and `tomllib` (use `typing_extensions`). Never import `enum.StrEnum`, even behind a `sys.version_info` guard. mypy runs `strict = true` for `stealth_verify.contracts.*` and `stealth_verify.core.*`, with `files=["src"]`. The only `ignore_missing_imports` is for `seleniumbase.*`.
+- **`.importlinter`:** 6 contracts: 5 forbidden ones (contracts, core, adapters, providers, plugins) and 1 independence contract (adapters/providers/plugins). `google` is forbidden as a top-level package. Do NOT edit it.
+- **Exceptions boundary (still OPEN):** `.importlinter` keeps `contracts` <- `core` <- outer layers literally. Phase 1 puts the hierarchy and the `SV_` table in `core/exceptions.py` as instructed. Plugins, adapters and providers cannot import them yet. Carry this as an open question to the Phase 1 → 2 gate. Do NOT work around it by editing `.importlinter` or any `AGENTS.md`.
+- **Windows gotcha:** on cp1254 the editable-install `.pth` fails because the path contains `Masaüstü`. `scripts/verify.py` prepends `src/` to `PYTHONPATH`. Running `pytest` directly needs `PYTHONPATH=src` (or `PYTHONUTF8=1`).
+- **Test layout:** there is no `tests/__init__.py`, and none may be created. `from conftest import ...` relies on `tests/` being on `sys.path`. `tests/unit/__init__.py` and `tests/unit/adapters/__init__.py` exist, so new `tests/unit/contracts/` and `tests/unit/core/` get an `__init__.py` for consistency. `addopts = '--strict-markers -m "not canary and not live"'`. The autouse `block_outbound_network` and `--update-snapshot` / `update_snapshot` in `tests/conftest.py` must stay intact.
 
-dom.read CANDIDATES to settle in Step 5 (ADR 0001):
-- CDP / PURE_CDP: get_page_source, get_html, get_element_html, evaluate, get_title, get_current_url.
-- WEBDRIVER/UC through BaseCase: get_page_source, get_html, get_title, get_current_url, execute_script.
-- Driver(): DriverMethods.get_page_source. The Writer must read .reference/seleniumbase/seleniumbase/core/sb_driver.py before relying on it.
-
-OPEN QUESTION, recorded only (do not resolve in Phase 0). The layer table lets plugins and the adapter import only contracts, but core/exceptions.py holds TerminalError, SV_EXTRA_MISSING and SV_SESSION_BUSY, which plugins and the adapter must raise. Step 2 encodes the table literally. The Writer records this tension in the ledger as a question for the user before Phase 1. The .importlinter rules are not loosened.
-
-DEPENDENCIES. These need user approval once, as a single list, before `uv add`. Nothing else may be added.
-- runtime: seleniumbase>=4.60,<5, google-genai, pillow, pydantic>=2,<3, pydantic-settings, httpx, typing_extensions
-- extras: [cv], [audio] and [audio-local] are empty placeholders (their package choices are Phase 5 decisions); [all] = stealth-verify[cv,audio,audio-local]
-- dev group: pytest, pytest-cov, ruff, mypy, import-linter
-- build backend (build-system.requires only): hatchling
-
-PRECONDITION. The ledger says uv is not on PATH. If `uv --version` fails, the Writer stops and asks the user to install uv. Writer rules for every step:
-- Follow the AGENTS.md of every folder touched.
-- Never use a browser. Network access is limited to PyPI, SeleniumBase docs and GitHub.
-- Never edit, import from or copy .reference/.
-- Use no Python 3.11+ features.
-- Log decisions in .agents/memory/ledger.md and changes in CHANGE_HISTORY.md, citing upstream file paths.
+### Phase 1 design (contracts <- core <- public API; no seleniumbase / google / PIL / httpx anywhere in Phase 1)
+- **contracts** (stdlib + pydantic + typing_extensions only):
+  - `_compat.StrEnum(str, Enum)` with `__str__` and `__format__` returning the value, so output is identical on 3.10–3.13.
+  - `models.py` holds every architecture model. `SessionMode` is canonical here and re-exported by `adapter.py`.
+  - The policy config models (`Policy`, `ExternalAIPolicy`, `DebugPolicy`) are frozen Pydantic models in `contracts/models.py`. **Decision and reason:** they are part of the public constructor API (`StealthVerifier(policy=Policy(...))`). They need declarative validation (rejecting allow-all wildcard patterns), and the audit needs JSON serialization. `core` may import `contracts` but not pydantic directly, so the data lives in contracts and the logic lives in `core/policy.py`.
+  - `adapter.py` has the `BrowserAdapter` Protocol (`runtime_checkable`, because `verify()` must raise `TypeError` on a non-adapter) and the `Capability` StrEnum with dotted values.
+  - `plugin.py` has `BasePlugin` (ABC with ClassVars) and `Detection` (frozen Pydantic). `SolveContext` is a frozen stdlib dataclass because it carries protocol objects (adapter, provider).
+  - `providers.py` has the `VisionProvider` and `AudioProvider` Protocols.
+- **core** (contracts + stdlib only; NO direct pydantic / pydantic_settings / stealth_verify.config import, enforced by a new AST test):
+  - `exceptions.py`: `StealthVerifyError` base carrying `code`, with subclasses `RetryableError`, `TerminalError`, `CapabilityMissingError(TerminalError)`, `PolicyViolationError` and `BudgetExceededError`. `ERROR_CODES` maps each code to `(Status, exception class)`.
+  - `policy.py`: `PolicyEngine` (default-deny) and a `PolicyDecision` dataclass.
+  - `budget.py`: `BudgetTracker` with an injected clock.
+  - `redaction.py`: query/fragment/userinfo stripping, sha256 answer hashing, and a `MaskRegion` dataclass (data only, no PIL).
+  - `audit.py`: an `AuditRecord` frozen dataclass written as JSONL, plus File, Logging and Callback sinks.
+  - `registry.py`: priority-ordered plugins. Entry-point discovery is filtered by `enabled_plugins` before `.load()` is called.
+  - `orchestrator.py`: the Snapshot → Detect → Capability → Policy → Solve → Verify(fresh snapshot) → Retry loop. It injects clock and sleep, wraps the VisionProvider in a budget-counting proxy, and writes the audit record in `finally`.
+- **public:**
+  - `stealth_verify/config.py`: `Settings(BaseSettings)` with env prefix `SV_`, frozen, and no `env_file` (never reads `.env`). The Gemini key is `SecretStr | None`. Model names are `str | None` with no hard-coded defaults. It also holds `enabled_plugins`, a `Budget` and the backoff settings.
+  - `stealth_verify/verifier.py`: `StealthVerifier`, immutable after construction. `verify(adapter: BrowserAdapter, hint=None)` is the typed seam for Phase 2's raw-`sb` wrapping.
+  - `stealth_verify/__init__.py`: re-exports the public API with `__all__` and keeps the module docstring.
+  - Internal modules never import from the root `stealth_verify` namespace, which avoids import cycles.
+- **Writers' standing instructions:**
+  - (a) Log every design choice the docs are silent on, with its reason, in `.agents/memory/ledger.md` under a `Design Choices (Phase 1)` note.
+  - (b) Add public API changes to `CHANGELOG.md` under `### Public API`.
+  - (c) Never touch `docs/architecture.md`, `.github/`, `.importlinter`, any `AGENTS.md`, `scripts/verify.py` (it only grows; Phase 1 adds no checks), `tests/compatibility/sb_api_snapshot.json`, or `.env`.
+  - (d) Use no real time: inject clock and sleep in tests.
+  - (e) Never log URLs with queries, answers, images or secrets. Use `logging` only.
+  - (f) Every behavior gets a test. mypy strict must stay clean on contracts and core.
+  - (g) Never add a flag, env var or parameter that loosens the policy.
 
 ## Tech Stack
 
-- Python >=3.10 (dev pinned to 3.10 via .python-version; CI matrix 3.10-3.13)
-- uv (package manager, uv.lock)
-- hatchling (build backend, build-system.requires only)
-- runtime: seleniumbase>=4.60,<5 (installed 4.60.4)
-- runtime: google-genai
-- runtime: pillow
-- runtime: pydantic>=2,<3
-- runtime: pydantic-settings
-- runtime: httpx
-- runtime: typing_extensions
-- extras: [cv] = [] placeholder (Phase 5 decision)
-- extras: [audio] = [] placeholder (lightweight STT client, Phase 5 decision)
-- extras: [audio-local] = [] placeholder (Whisper, Phase 5 decision)
-- extras: [all] = stealth-verify[cv,audio,audio-local]
-- dev: pytest
-- dev: pytest-cov
-- dev: ruff
-- dev: mypy
-- dev: import-linter
-- GitHub Actions (actions/checkout, astral-sh/setup-uv, actions/upload-artifact; all pinned to full commit SHAs)
+- Python >=3.10 (CPython 3.10.22 via uv 0.14.0; CI matrix 3.10–3.13)
+- pydantic>=2,<3 (2.14.4) — contracts models only
+- pydantic-settings>=2.15 (2.15.0) — stealth_verify/config.py only
+- typing-extensions>=4.16 (4.16.0)
+- stdlib: enum, dataclasses, typing, abc, importlib.metadata, hashlib, urllib.parse, json, logging, uuid, threading, time
+- pytest 8.4.2 + pytest-cov 7.1.0 (dev group)
+- ruff 0.17.8 (E,F,W,I,UP,B,T20,TID + banned-api)
+- mypy 2.5.0 (strict on stealth_verify.contracts.* and stealth_verify.core.*)
+- import-linter 2.15 (.importlinter, 6 contracts, unchanged)
+- uv + hatchling (existing build)
+- seleniumbase 4.60.4, google-genai 2.33.0, pillow 12.3.0, httpx 0.29.0 — existing deps, NOT imported anywhere in Phase 1
 
 ## Phases
 
-### - [x] Faz 1: Packaging and layout
+### - [x] Faz 1: Contracts
 
-**Goal:** Create an installable src-layout package `stealth-verify`/`stealth_verify` with the approved dependency list, the empty layer packages, ruff/mypy config, a README, a CHANGELOG, a reference checkout synced to the installed SeleniumBase, and `scripts/verify.py` running every check that exists so far.
+**Goal:** Define the stable public contract surface in `stealth_verify.contracts`: the Python 3.10 `StrEnum`, every frozen Pydantic model from the architecture "Contracts" section, the policy config models, the `BrowserAdapter` / `VisionProvider` / `AudioProvider` protocols, the `Capability` enum, and `BasePlugin` / `Detection` / `SolveContext`. The JSON-schema and enum-value snapshot tests guard backward compatibility.
 
-**Files to touch:** `pyproject.toml`, `uv.lock`, `.python-version`, `.gitignore`, `README.md`, `CHANGELOG.md`, `src/stealth_verify/__init__.py`, `src/stealth_verify/contracts/__init__.py`, `src/stealth_verify/core/__init__.py`, `src/stealth_verify/adapters/__init__.py`, `src/stealth_verify/adapters/seleniumbase/__init__.py`, `src/stealth_verify/providers/__init__.py`, `src/stealth_verify/plugins/__init__.py`, `src/stealth_verify/py.typed`, `scripts/verify.py`, `scripts/sync_agent_config.py`, `scripts/sync_sb_reference.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
-
-**Verify Command:** `uv run python scripts/verify.py`
-
-**Tasks:**
-- Precondition: run `uv --version`. If it fails, STOP and ask the user to install uv. Do not use pip.
-- Approval gate: show the user the full dependency list below in one message and get a single approval before any `uv add`. Runtime: seleniumbase>=4.60,<5 (first entry), google-genai, pillow, pydantic>=2,<3, pydantic-settings, httpx, typing_extensions. Extras: [cv]=[], [audio]=[], [audio-local]=[] (empty placeholders; package choice deferred to Phase 5 per docs/architecture.md 'Optional extras' and 'Decisions'), [all]=['stealth-verify[cv,audio,audio-local]']. Dev group: pytest, pytest-cov, ruff, mypy, import-linter. Build backend: hatchling.
-- Write pyproject.toml with these settings: [project] name='stealth-verify', requires-python='>=3.10', MIT-compatible license field, readme='README.md'. [build-system] uses hatchling with packages=['src/stealth_verify']. Declare dependencies via `uv add` (runtime) and `uv add --dev` (dev group under [dependency-groups].dev). For non-seleniumbase runtime deps, set lower bounds to the major.minor resolved today.
-- Add `.python-version` containing `3.10` so local development runs on the oldest supported Python.
-- Create every package folder from the 'Layers and directory structure' section of docs/architecture.md: src/stealth_verify, contracts, core, adapters, adapters/seleniumbase, providers, plugins. Each gets an `__init__.py` holding only a one-line docstring. Add `py.typed`. Do NOT create models.py, policy.py or other module files; they belong to later roadmap phases.
-- ruff config in pyproject.toml: target-version='py310', extend-exclude=['.reference'], lint select E,F,W,I,UP,B,T20,TID.
-- In the same ruff config, ban 3.11+ APIs via [tool.ruff.lint.flake8-tidy-imports.banned-api]: enum.StrEnum, typing.Self, typing.override, tomllib. Add per-file-ignores T20 for scripts/*.py only.
-- If ruff flags the existing scripts/sync_agent_config.py or scripts/sync_sb_reference.py, apply formatting/lint fixes only, with no behavior change.
-- mypy config: python_version='3.10', files=['src'], exclude=['^\.reference/'], and overrides with strict=true for stealth_verify.contracts.* and stealth_verify.core.*. Do not set ignore_missing_imports globally; if seleniumbase lacks types, add a targeted override for that module only.
-- Ensure .gitignore covers .venv/, .reference/, __pycache__/, .pytest_cache/, .mypy_cache/, .ruff_cache/, dist/ and doctor.json. Keep the existing entries.
-- README.md must state: built on SeleniumBase (link github.com/seleniumbase/SeleniumBase, used as a PyPI dependency, not forked); for authorized use only, on systems you own or are contracted to test; default-deny policy; status Phase 0 / pre-alpha. CHANGELOG.md uses Keep a Changelog format with an empty 'Unreleased' section and a 'Public API' heading.
-- Run `uv sync`, then `uv run python scripts/sync_sb_reference.py` so .reference/seleniumbase/ sits on the tag of the installed seleniumbase version (expected v4.60.4). If the installed version differs from 4.60.4, record it and re-read the upstream files in later steps.
-- Write scripts/verify.py: pure Python, cross-platform. It runs each check with subprocess.run(list_args, shell=False), starting from the repo root resolved via Path(__file__), using sys.executable for module invocations.
-- verify.py check order: (1) [python, scripts/sync_agent_config.py, --check] (2) [python, scripts/sync_sb_reference.py, --check, --allow-missing] (3) python -m ruff check . (4) python -m ruff format --check . (5) python -m mypy src.
-- verify.py behavior: print each check's name, stop at the first non-zero exit, and exit with that code. Define the checks as a list so later steps only append. Use no shell features or OS-specific paths.
-- Record in .agents/memory/ledger.md: the approved dependency list with resolved versions, the installed SeleniumBase version and reference tag, and the decision that extras are empty placeholders. Add a CHANGE_HISTORY.md entry listing the files created.
-
-**Acceptance Criteria:**
-- `uv sync` succeeds and `uv.lock` is committed. `uv run python -c "import stealth_verify, stealth_verify.contracts, stealth_verify.core, stealth_verify.adapters.seleniumbase, stealth_verify.providers, stealth_verify.plugins"` exits 0.
-- pyproject.toml declares name 'stealth-verify' and requires-python '>=3.10'. The first runtime dependency is 'seleniumbase>=4.60,<5'.
-- Runtime deps are exactly: seleniumbase, google-genai, pillow, pydantic, pydantic-settings, httpx, typing_extensions. Extras cv/audio/audio-local are empty and all points to them. The dev group is exactly pytest, pytest-cov, ruff, mypy, import-linter. The build backend is hatchling. Nothing else appears.
-- Every new __init__.py contains only a one-line docstring.
-- `uv run python scripts/sync_sb_reference.py --check` exits 0 locally (the reference is on the installed version's tag).
-- `uv run python scripts/verify.py` exits 0 and runs, in order: sync_agent_config --check, sync_sb_reference --check --allow-missing, ruff check, ruff format --check, mypy src. Changing any one check to fail makes verify.py exit non-zero without running the later checks.
-- scripts/verify.py uses no shell=True and no OS-specific commands.
-- The README states that the package is built on SeleniumBase and is for authorized use only. CHANGELOG.md exists.
-- The ledger and CHANGE_HISTORY.md are updated. No file under .reference/ is modified, and nothing imports from it.
-
-### - [x] Faz 2: Boundaries and test harness
-
-**Goal:** Enforce the layer import rules with import-linter. Add the pytest configuration (markers, default exclusions, socket block) plus smoke and socket-block tests, and add lint-imports and pytest to verify.py.
-
-**Files to touch:** `.importlinter`, `pyproject.toml`, `tests/conftest.py`, `tests/unit/__init__.py`, `tests/unit/test_package_import.py`, `tests/unit/test_socket_block.py`, `scripts/verify.py`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `src/stealth_verify/contracts/_compat.py`, `src/stealth_verify/contracts/models.py`, `src/stealth_verify/contracts/adapter.py`, `src/stealth_verify/contracts/plugin.py`, `src/stealth_verify/contracts/providers.py`, `src/stealth_verify/contracts/__init__.py`, `tests/unit/contracts/__init__.py`, `tests/unit/contracts/test_compat.py`, `tests/unit/contracts/test_models.py`, `tests/unit/contracts/test_protocols.py`, `tests/unit/contracts/test_schema_snapshot.py`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/contracts/snapshots/enum_values.json`, `CHANGELOG.md`, `.agents/memory/ledger.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Create .importlinter with root_package=stealth_verify and include_external_packages=True. Write one forbidden contract per row of the AGENTS.md layer table, with forbidden modules listed below.
-- contracts may not import: stealth_verify.core, stealth_verify.adapters, stealth_verify.providers, stealth_verify.plugins, seleniumbase, google.genai, PIL, httpx.
-- core may not import: stealth_verify.adapters, stealth_verify.providers, stealth_verify.plugins, seleniumbase, google.genai, PIL, httpx.
-- adapters may not import: stealth_verify.core, stealth_verify.providers, stealth_verify.plugins, google.genai, PIL, httpx.
-- providers may not import: stealth_verify.core, stealth_verify.adapters, stealth_verify.plugins, seleniumbase.
-- plugins may not import: stealth_verify.core, stealth_verify.adapters, stealth_verify.providers, seleniumbase, google.genai.
-- Add an independence contract between stealth_verify.adapters, stealth_verify.providers and stealth_verify.plugins. Do not weaken any rule.
-- Record in the ledger, as an open question for the user before roadmap Phase 1: plugins and the adapter must raise core exceptions (TerminalError/SV_EXTRA_MISSING/SV_SESSION_BUSY), but the layer table allows them only contracts.
-- pytest config in pyproject.toml: testpaths=['tests'], norecursedirs including '.reference', '.venv' and 'node_modules'. Register the markers golden, compat, e2e, canary and live, each with a description. Use addopts='--strict-markers -m "not canary and not live"'.
-- tests/conftest.py: add an autouse fixture that blocks outbound network for every test (unmarked unit, golden, compat and e2e) except tests marked canary or live. Patch socket.socket.connect, socket.socket.connect_ex, socket.create_connection and socket.getaddrinfo with monkeypatch.
-- In the socket block, allow only 127.0.0.0/8, ::1, 'localhost' and AF_UNIX. Raise a dedicated `NetworkBlockedError(RuntimeError)` defined in conftest, naming the blocked host. Use no third-party plugin (no pytest-socket).
-- tests/unit/test_package_import.py: import stealth_verify and each layer subpackage, and assert each module has a non-empty __doc__.
-- tests/unit/test_socket_block.py: (a) connecting to 192.0.2.1:80 (TEST-NET-1, never routed) raises NetworkBlockedError; (b) getaddrinfo('example.invalid', 80) raises NetworkBlockedError. These two prove the block fires before any traffic.
-- tests/unit/test_socket_block.py, continued: (c) a server socket bound to 127.0.0.1:0 accepts a client connect from the same test, so localhost stays allowed.
-- Append to verify.py's check list, after mypy: lint-imports (resolve the console script from the active environment via shutil.which and fail loudly if missing, or call the import-linter CLI module), then `python -m pytest`, which uses addopts so canary and live stay excluded.
+- `_compat.py`: define `class StrEnum(str, Enum)` directly. Do NOT import `enum.StrEnum`, not even behind `sys.version_info`, because ruff TID251 bans it. Override `__str__` to return `self.value` and `__format__` to return `format(str(self.value), spec)`, so `str()`, f-strings and `json.dumps` give the raw value on 3.10–3.13.
+- `models.py` enums (StrEnum):
+- `SessionMode`: `webdriver`, `uc`, `cdp`, `pure_cdp`. Canonical definition lives here.
+- `Status`: `not_detected`, `solved`, `failed`, `blocked`, `unsupported`, `budget_exceeded`.
+- `ChallengeType`: `none` (nothing detected), `unknown`, `turnstile`, `visual_qa`. The deferred grid, slider and audio values are added later; values are never removed.
+Record the `ChallengeType` value choice in the ledger.
+- `models.py` frozen Pydantic v2 models: use `model_config = ConfigDict(frozen=True, extra="forbid")` and put `Field(description=...)` on EVERY field.
+- `InputField`
+- `IframeInfo`: `selector`, `name`, `src_domain` (host only, never a full URL), `title`.
+- `PageSnapshot`: a validator strips query, fragment and userinfo from `url`, lowercases `domain`, and requires `domain` to equal the URL hostname (empty when there is no host). This blocks a policy bypass through inconsistent data.
+- `FieldAnswer`: `confidence` is `ge=0, le=1`; `value` and `parts` are `repr=False`.
+- `VisionRequest`: `image` is `repr=False`; each `context_text` item is at most 200 characters, enforced by a validator.
+- `VisionResponse`
+- `Budget`: `max_attempts` `ge=1` (default 3), `max_total_seconds` `gt=0` (default 60.0), `max_vision_calls` `ge=0` (default 4).
+- `VerificationResult`: fields exactly as in the architecture. `session_mode` is `SessionMode | None`, where None means the adapter mode could not be read; log this choice. `debug_artifacts` defaults to None and is `repr=False`.
+- `DebugArtifact`: `screenshot_png: bytes | None` (`repr=False`), `size_bytes`, `redacted`.
+- `ChallengeHint`: `image_selector`, `input_selectors: tuple[str, ...]`, `submit_selector`, `challenge_type: ChallengeType | None`.
+Use tuples for sequence fields so instances are truly immutable.
+- `models.py` policy config models (frozen Pydantic). Log the decision and its reason in the ledger: public constructor API, declarative validation, JSON for audit; `core` may not import pydantic directly.
+- `ExternalAIPolicy`: `enabled=False`, `provider: str | None = None`, `send: Literal['crop_only'] = 'crop_only'`.
+- `DebugPolicy`: `enabled=False`, `max_bytes=200_000`, `redact=True`.
+- `Policy`: `allowed_domains: tuple[str, ...] = ()`, `plugins: dict[str, bool] = {}`, `external_ai = ExternalAIPolicy()`, `debug_artifacts = DebugPolicy()`, `allow_mode_switch = False`, `answer_format: dict[str, str] = {}`.
+A field validator on `allowed_domains`:
+- normalizes entries: lowercase, strip whitespace and a trailing dot;
+- REJECTS `''`, `'*'`, `'*.*'`, any `*` that is not a single leading `*.` label, and `*.` followed by a single label (for example `*.com`), so no allow-all pattern can be expressed.
+- `adapter.py`:
+- Re-export `SessionMode` from `models`.
+- Define `Capability(StrEnum)`: `CAPTCHA_AUTO='captcha.auto'`, `CAPTCHA_GUI_CLICK='captcha.gui_click'`, `CAPTCHA_GUI_KEYBOARD='captcha.gui_keyboard'`, `TYPE_HUMAN='type.human'`, `CLICK_PHYSICAL='click.physical'`, `CLICK_PLAIN='click.plain'`, `SCREENSHOT_ELEMENT='screenshot.element'`, `DOM_READ='dom.read'` (per ADR 0001; the chain itself is not wired).
+- Define `@runtime_checkable class BrowserAdapter(Protocol)` with the `mode` and `sb_version` properties and the `capabilities()`, `snapshot()`, `crop()`, `type_text()`, `click()` and `run(cap)` methods, exactly as in the architecture. The docstring explains that `runtime_checkable` is needed for the `TypeError` check in `verify()`.
+- `plugin.py`:
+- `Detection`: frozen Pydantic with `plugin`, `challenge_type`, `confidence` (0..1), `image_selector`, `iframe_selector`, `inputs: tuple[InputField, ...]` and `submit_selector`, all with descriptions.
+- `SolveContext`: `@dataclass(frozen=True)` with `adapter: BrowserAdapter`, `snapshot: PageSnapshot`, `attempt: int` (1-based, the Phase 3 fallback-model seam), `hint: ChallengeHint | None`, `vision: VisionProvider | None`, `audio: AudioProvider | None`, `answer_format: str | None` and `allow_mode_switch: bool`. The docstring says why it is a dataclass: it holds protocol objects.
+- `BasePlugin(ABC)`: ClassVars `name`, `challenge_type`, `priority` and `requires: frozenset[Capability]`, plus `sends_to_external_ai = False`, and the abstract `detect`, `solve` and `verify` signatures from the architecture. No business logic.
+- `providers.py`: `VisionProvider(Protocol)` with `analyze(req: VisionRequest) -> VisionResponse`, and `AudioProvider(Protocol)` with `transcribe(audio: bytes, mime: str) -> str` (minimal; the audio plugin is deferred to Phase 5).
+- `contracts/__init__.py`: keep a non-empty docstring and re-export the public names with `__all__`.
+- Tests in `tests/unit/contracts/` (create `__init__.py`):
+- `test_compat.py`: `str`, `format`, f-string and json output of a StrEnum member is its value; a member equals its string value.
+- `test_models.py`: every model rejects attribute assignment (`ValidationError` or `TypeError` on frozen models); field constraints hold (confidence range, context_text length, Budget bounds); PageSnapshot strips the URL query, fragment and userinfo and rejects a domain/host mismatch; `repr(FieldAnswer)` and `repr(VisionRequest)` do not contain the answer value or the image bytes; Policy defaults are deny-all and allow-all patterns are rejected; an AST/introspection test checks that every field of every contracts model has a non-empty description.
+- `test_protocols.py`: a minimal fake class satisfies `isinstance(x, BrowserAdapter)`; `None` and `object()` do not; `BasePlugin` cannot be instantiated without its abstract methods.
+- `test_schema_snapshot.py`: compare `model_json_schema()` of every contracts Pydantic model against `snapshots/model_schemas.json`, and the values of `Status`, `ChallengeType`, `SessionMode` and `Capability` against `snapshots/enum_values.json`. Use sorted keys, indent 2 and a trailing newline. On mismatch, FAIL (never skip) and list removed properties, newly required fields and removed enum values first. Write the files only when the existing `update_snapshot` fixture is true; generate them with `uv run pytest tests/unit/contracts --update-snapshot`, scoped so `sb_api_snapshot.json` is never regenerated. A missing snapshot file fails with instructions.
+- Add a `CHANGELOG.md` entry under `### Public API` for the new contracts models, enums and protocols. Add a ledger entry with `Design Choices (Phase 1)` items: ChallengeType values, Policy models in contracts, SolveContext as a dataclass, `session_mode` Optional, PageSnapshot URL/domain validator, runtime_checkable BrowserAdapter, `mode.cdp` excluded from Capability.
 
 **Acceptance Criteria:**
-- `uv run lint-imports` passes and reports every contract listed in the tasks.
-- Temporarily adding `import seleniumbase` to stealth_verify/core/__init__.py makes lint-imports fail; the Writer reverts it after confirming.
-- `uv run pytest --markers` lists golden, compat, e2e, canary and live. An unknown marker errors because of --strict-markers.
-- The default `uv run pytest` run deselects canary and live tests. Pytest does not collect anything from .reference/.
-- test_socket_block.py proves that non-localhost connect and DNS resolution raise NetworkBlockedError and that a localhost connection succeeds.
-- test_package_import.py passes.
-- verify.py now runs lint-imports and pytest after the step 1 checks, still stops at the first failure, and `uv run python scripts/verify.py` exits 0.
-- No existing check in verify.py was removed or loosened, and no test is skipped. The ledger records the plugins/adapter-to-core exception open question.
+- Nothing under `src/stealth_verify/contracts/` imports anything other than stdlib, `pydantic` and `typing_extensions`. `lint-imports` passes all 6 contracts unchanged.
+- No `enum.StrEnum`, `typing.Self`, `typing.override`, `tomllib`, `except*` or PEP 695 syntax. ruff passes, and `mypy src` (strict on contracts) passes.
+- Every model listed in `docs/architecture.md` Contracts, plus `IframeInfo`, `DebugArtifact`, `ChallengeHint`, `Policy`, `ExternalAIPolicy`, `DebugPolicy` and `Detection`, exists, is frozen and has a description on every field (enforced by a test).
+- `Capability` contains exactly the 8 dotted values from the architecture capability table, including `dom.read`.
+- `Policy()` is deny-all by default, and `'*'` or similar allow-all patterns raise a validation error.
+- The schema and enum snapshot JSON files are committed. The snapshot test fails (does not skip) when they are missing or differ.
+- `tests/compatibility/sb_api_snapshot.json`, `.importlinter`, `docs/architecture.md`, `.github/`, `scripts/verify.py` and every `AGENTS.md` are untouched.
+- `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 3: CI
+### - [ ] Faz 2: Exceptions and config
 
-**Goal:** Add a least-privilege GitHub Actions CI workflow that runs `uv run python scripts/verify.py` on Python 3.10–3.13, with actions pinned to full commit SHAs. Do not add canary, release, live-eval or Renovate.
+**Goal:** Add the `core/exceptions.py` hierarchy with stable `SV_` codes and a code table that maps each code to a `Status`. Add a `Settings` class (pydantic-settings, `SV_` env prefix) whose Gemini API key is a `SecretStr` that never leaks through repr, str or dumps. Add a static layering test that keeps core free of pydantic and config imports.
 
-**Files to touch:** `.github/workflows/ci.yml`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `src/stealth_verify/core/exceptions.py`, `src/stealth_verify/config.py`, `tests/unit/core/__init__.py`, `tests/unit/core/test_exceptions.py`, `tests/unit/test_config.py`, `tests/unit/test_layering.py`, `CHANGELOG.md`, `.agents/memory/ledger.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Approval gate (per .github/AGENTS.md): before creating anything under .github/, show the user the planned ci.yml content and the action SHAs, and get explicit approval.
-- Look up the full 40-character commit SHAs for actions/checkout and astral-sh/setup-uv on github.com only. Pin `uses:` to the SHA with a trailing `# vX.Y.Z` comment, never to a tag.
-- Triggers: push to main and loop/** branches, plus pull_request. Never use pull_request_target. Set top-level `permissions: contents: read` and no job-level escalation.
-- Job `verify`: runs-on ubuntu-latest, strategy.fail-fast=false, matrix python-version ['3.10','3.11','3.12','3.13'].
-- Job `verify` steps: checkout (persist-credentials: false); setup-uv pinned by SHA; `uv python install ${{ matrix.python-version }}`; `uv sync --locked --python ${{ matrix.python-version }}`; `uv run --python ${{ matrix.python-version }} python scripts/verify.py`.
-- Rely on `sync_sb_reference.py --check --allow-missing` inside verify.py, since CI has no .reference/ checkout. Do not clone SeleniumBase in CI.
-- No secrets, no continue-on-error, no canary.yml, release.yml, live-eval.yml or renovate.json. The doctor artifact upload is wired in Step 4, once doctor exists.
-- If actionlint is installed, run it on ci.yml and record the result. Otherwise note that it was not available.
-- Record the action SHAs and their versions in the ledger, and add a CHANGE_HISTORY.md entry.
+- `core/exceptions.py`: define `StealthVerifyError(Exception)` with a ClassVar `default_code: str` and `__init__(self, message: str = '', *, code: str | None = None)`. The instance attribute `code` must be in `ERROR_CODES`, and its registered exception class must be this class or a base of it; otherwise raise `ValueError`. The message must never be used for control flow.
+- Define the subclasses: `RetryableError` (default `SV_RETRYABLE`), `TerminalError` (default `SV_TERMINAL`), `CapabilityMissingError(TerminalError)` (default `SV_CAP_MISSING`), `PolicyViolationError(StealthVerifyError)` (default `SV_POLICY_DOMAIN`) and `BudgetExceededError(StealthVerifyError)` (default `SV_BUDGET_TIME`).
+- Define `ERROR_CODES: Mapping[str, ErrorCodeInfo]`, built from a private dict and exposed as `types.MappingProxyType`, so there is no mutable module state. `ErrorCodeInfo` is a frozen dataclass with `status: Status`, `exception: type[StealthVerifyError]` and `description: str`. Codes:
+- → `FAILED` (Retryable): `SV_RETRYABLE`, `SV_TIMEOUT`, `SV_VERIFY_FAILED`, `SV_VISION_LOW_CONFIDENCE`, `SV_VISION_UPSTREAM`.
+- → `FAILED` (Terminal): `SV_TERMINAL`, `SV_CONFIG_INVALID`, `SV_EXTRA_MISSING`, `SV_SESSION_BUSY`, `SV_VISION_REQUEST`, `SV_INTERNAL`.
+- → `UNSUPPORTED`: `SV_CAP_MISSING`.
+- → `BLOCKED`: `SV_POLICY_DOMAIN`, `SV_POLICY_PLUGIN`, `SV_POLICY_EXTERNAL_AI`, `SV_POLICY_MODE_SWITCH`.
+- → `BUDGET_EXCEEDED`: `SV_BUDGET_TIME`, `SV_BUDGET_VISION`.
+Add a helper `status_for(code: str) -> Status`. Put the code table in the module docstring too.
+- `tests/unit/core/test_exceptions.py` (create `tests/unit/core/__init__.py`):
+- all codes are unique and match `^SV_[A-Z0-9_]+$`;
+- the full code set equals a hard-coded expected set, so adding a code forces a test update;
+- each class's `default_code` maps to the expected Status (Retryable→FAILED, Terminal→FAILED, CapabilityMissing→UNSUPPORTED, PolicyViolation→BLOCKED, BudgetExceeded→BUDGET_EXCEEDED);
+- `CapabilityMissingError` is a `TerminalError`;
+- an unknown code, or a code belonging to another category (for example `PolicyViolationError(code='SV_BUDGET_TIME')`), raises `ValueError`;
+- `status_for` covers every code.
+- `src/stealth_verify/config.py`: `class Settings(BaseSettings)` with `model_config = SettingsConfigDict(env_prefix='SV_', frozen=True)` and NO `env_file`/`secrets_dir`, so it never reads `.env`. Fields, each with `Field(description=...)`:
+- `gemini_api_key: SecretStr | None = None`
+- `vision_model_primary: str | None = None` and `vision_model_fallback: str | None = None`, with no hard-coded model names (chosen in Phase 3)
+- `enabled_plugins: tuple[str, ...] = ()`
+- `budget: Budget = Budget()`
+- `backoff_base_seconds: float = 0.5` (`ge=0`) and `backoff_max_seconds: float = 8.0` (`ge=0`)
+Settings has NO policy fields. Record in the ledger why `enabled_plugins` only controls loading, never solving permission.
+- `tests/unit/test_config.py`:
+- use `monkeypatch.delenv(..., raising=False)` for every `SV_*` var first, so a developer's real env never affects or appears in a test;
+- set a dummy key such as `'sv-test-dummy-key'` via `monkeypatch.setenv('SV_GEMINI_API_KEY', ...)` and also via a constructor kwarg;
+- assert the dummy value does not appear in `repr(settings)`, `str(settings)`, `settings.model_dump_json()`, `json.dumps(settings.model_dump(mode='json'))` or `str(settings.model_dump())`;
+- assert `get_secret_value()` returns it;
+- model names come only from env or kwargs and default to None;
+- Settings is frozen;
+- a `.env` file written in `tmp_path` (with `monkeypatch.chdir`) is NOT read;
+- `enabled_plugins` parses from JSON env.
+- `tests/unit/test_layering.py`: an AST scan of `src/stealth_verify/core/**/*.py` asserts there is no import of `pydantic`, `pydantic_settings`, `stealth_verify.config`, `stealth_verify.verifier`, `seleniumbase`, `google`, `PIL` or `httpx`; and of `src/stealth_verify/contracts/**/*.py` asserts there is no import of `pydantic_settings`, `stealth_verify.config` or `stealth_verify.core`. This complements `.importlinter`, which is not modified.
+- Add a `CHANGELOG.md` `### Public API` entry for the exception classes, the `SV_` codes and `Settings`. Add ledger `Design Choices (Phase 1)` entries for the code list, the category validation, the Settings field set and env_file=None, and the still-open exceptions boundary for outer layers.
 
 **Acceptance Criteria:**
-- The user explicitly approved creating .github/workflows/ci.yml before it was written.
-- ci.yml has top-level permissions `contents: read`, no pull_request_target, and no continue-on-error.
-- Every `uses:` line references a 40-hex-character commit SHA. No tag or branch refs.
-- The matrix is exactly 3.10, 3.11, 3.12 and 3.13, and the only test command is `uv run ... python scripts/verify.py`.
-- No canary, release, live-eval or Renovate files exist, and no secrets are referenced.
-- `uv run python scripts/verify.py` still exits 0 locally. No check was removed from it.
+- Every exception exposes a stable `code` that starts with `SV_` and is in `ERROR_CODES`. Tests prove the codes are unique, the format is right, the code set is exact and the Status mapping is correct.
+- `core/exceptions.py` imports only stdlib and `stealth_verify.contracts`, and passes mypy strict.
+- The Gemini key never appears in the repr, str, `model_dump()` or `model_dump_json()` of Settings (tested with a dummy value only). Settings does not read `.env`.
+- No model name is hard-coded anywhere in `src/`.
+- The layering AST test passes. `.importlinter` and every `AGENTS.md` are unchanged.
+- `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 4: doctor prototype
+### - [ ] Faz 3: Policy, budget, redaction
 
-**Goal:** Implement `python -m stealth_verify doctor` and `doctor --json`. The command statically introspects the installed seleniumbase without launching a browser and reports the version, each capability candidate method with its defining module, signature and how it reaches `sb`, the dom.read candidates, and any drift from the AGENTS.md 'Read upstream first' table.
+**Goal:** Implement the default-deny `PolicyEngine`, the injected-clock `BudgetTracker`, and the pure redaction helpers. Each policy invariant in `core/AGENTS.md` gets its own unit test, including a test proving that no setting, flag or environment variable loosens the default.
 
-**Files to touch:** `src/stealth_verify/adapters/seleniumbase/capabilities.py`, `src/stealth_verify/adapters/seleniumbase/__init__.py`, `src/stealth_verify/__main__.py`, `tests/unit/adapters/__init__.py`, `tests/unit/adapters/test_doctor_report.py`, `tests/unit/test_main_cli.py`, `scripts/verify.py`, `.github/workflows/ci.yml`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `src/stealth_verify/core/policy.py`, `src/stealth_verify/core/budget.py`, `src/stealth_verify/core/redaction.py`, `tests/unit/core/test_policy.py`, `tests/unit/core/test_budget.py`, `tests/unit/core/test_redaction.py`, `.agents/memory/ledger.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Before writing code, re-read and cite in CHANGE_HISTORY.md the upstream files below.
-- Citation: .reference/seleniumbase/seleniumbase/core/sb_cdp.py. CDPMethods (line 23) and Chrome(CDPMethods) (4052). Methods: activate_cdp_mode 192, click 939, press_keys 1350, type 1361, evaluate 1463, get_title 1714, get_current_url 1729, get_html 1739, get_page_source 1744, get_element_html 2004, gui_click_element 2432, solve_captcha 2742, save_screenshot 3895.
-- Citation: .reference/seleniumbase/seleniumbase/core/browser_launcher.py. uc_open_with_cdp_mode 661 builds a types.SimpleNamespace `cdp` (783) from CDPMethods (784) with attribute copies 830–997; driver.cdp at 1018; driver.solve_captcha at 1019. uc_gui_click_captcha 1770 and uc_gui_handle_captcha 2008 are attached to the driver via lambdas at about 6027/6042. driver.get_page_source = DM.get_page_source is at 301 (DM = sb_driver.DriverMethods, 164).
-- Citation: .reference/seleniumbase/seleniumbase/fixtures/base_case.py. BaseCase 110; click 420, type 1113, press_keys 1151, get_current_url 1339, get_html 1359, get_page_source 1362, get_title 1381, execute_script 3547, save_screenshot 4624, activate_cdp_mode 5148. Runtime copies of uc_gui_* in get_new_driver (about 4586–4593); self.cdp/self.solve_captcha assignment at 5172–5174.
-- Also read .reference/seleniumbase/seleniumbase/core/sb_driver.py (DriverMethods.get_page_source), help_docs/cdp_mode_methods.md, help_docs/method_summary.md, help_docs/uc_mode.md and examples/cdp_mode/ReadMe.md.
-- In capabilities.py, add the strategy table AS DATA, not if/else: a tuple of frozen dataclass rows with fields capability, candidate, owner and reach. Rows: captcha.auto, captcha.gui_click, captcha.gui_keyboard, type.human, click.physical, click.plain, screenshot.element, plus dom.read candidates.
-- Owner values: 'seleniumbase.core.sb_cdp.CDPMethods', 'seleniumbase.fixtures.base_case.BaseCase', 'seleniumbase.core.browser_launcher' (module function) or 'seleniumbase.core.sb_driver.DriverMethods'.
-- Reach values: 'class_method', 'via_sb_cdp_namespace' or 'runtime_assignment'. Use typing.Literal or a plain str Enum, not StrEnum.
-- In capabilities.py, implement `static_report() -> dict`. It imports seleniumbase lazily inside the function and only imports modules (no driver or browser creation). It reads seleniumbase.__version__ and resolves each row's owner via importlib + getattr.
-- Each static_report() row gets: present (bool), defined_in (module:qualname), signature (str(inspect.signature)), parameters (name, kind, default repr), reach, and cdp_namespace_note for via_sb_cdp_namespace rows: "sb.cdp is a types.SimpleNamespace built in browser_launcher.uc_open_with_cdp_mode".
-- For runtime_assignment rows, confirm the assignment site statically in the INSTALLED package by running inspect.getsource on BaseCase.get_new_driver and BaseCase.activate_cdp_mode and checking for 'self.uc_gui_click_captcha =', 'self.uc_gui_handle_captcha =' and 'self.solve_captcha = self.cdp.solve_captcha'. Record assignment_confirmed per row.
-- Add a `drift` list: any row whose present/defined_in/reach no longer matches the expected table, which is a data constant mirroring adapters/seleniumbase/AGENTS.md. Missing methods are reported, never raised. A missing seleniumbase import yields a report with installed=false.
-- Do not branch on seleniumbase.__version__ anywhere. Do not touch private `_` names. Use no print in the library: logging only, and the CLI writes output via sys.stdout.write.
-- src/stealth_verify/__main__.py: an argparse CLI with subcommand `doctor` and flag `--json`. It only calls capabilities.static_report() and formats it: a human-readable table by default, or json.dumps(sort_keys=True, indent=2) with --json.
-- Exit codes: 0 when seleniumbase is importable (drift is reported but does not fail), 2 when it is not.
-- tests/unit/adapters/test_doctor_report.py, live-package case: on the installed package, every expected row is present and the version string is non-empty.
-- tests/unit/adapters/test_doctor_report.py, fake-owner case: monkeypatch importlib/getattr resolution with a fake owner class that lacks gui_click_element. That row has present=false and appears in drift, with no exception.
-- tests/unit/test_main_cli.py: run `python -m stealth_verify doctor --json` via subprocess with sys.executable. Assert exit 0, valid JSON, and the keys sb_version, methods, dom_read_candidates and drift.
-- Append to verify.py: [python, -m, stealth_verify, doctor, --json], with output captured and parsed as JSON; the check fails if the output is not valid JSON.
-- CI artifact (approval gate): ask the user before editing .github/workflows/ci.yml. If approved, add a step that writes doctor.json and uploads it with actions/upload-artifact pinned to a full commit SHA (name doctor-${{ matrix.python-version }}), with no permission changes. If not approved, record the deferral in the ledger.
-- Record the confirmed method table (with the SimpleNamespace refinement) and any drift in .agents/memory/ledger.md.
+- `core/policy.py`:
+- `PolicyDecision`: `@dataclass(frozen=True)` with `allowed: bool`, `code: str | None` and `reason: str`. The reason names the domain or plugin only, never a URL.
+- `PolicyEngine.__init__(self, policy: Policy)` has no other parameters (no bypass or allow-all argument). It copies the allowlist into a `frozenset` and the plugin permissions into a `MappingProxyType`, so mutating the caller's dict after construction changes nothing.
+- `may_detect() -> bool` always returns True.
+- `domain_allowed(domain: str) -> bool`: match is exact after normalization (lowercase, strip trailing dot and port). `*.example.com` matches `a.example.com` and `a.b.example.com` but NOT `example.com` (log this choice). An empty domain is denied.
+- `evaluate_solve(snapshot: PageSnapshot, plugin: BasePlugin) -> PolicyDecision` checks, in order: domain → `SV_POLICY_DOMAIN`, plugin permission (`policy.plugins.get(name) is True`) → `SV_POLICY_PLUGIN`, and `plugin.sends_to_external_ai and not external_ai.enabled` → `SV_POLICY_EXTERNAL_AI`.
+- `require_solve(...)` raises `PolicyViolationError` with the decision's code.
+- `mode_switch_decision() -> PolicyDecision` returns `SV_POLICY_MODE_SWITCH` unless `allow_mode_switch`.
+- `answer_format_for(domain) -> str | None`.
+- No module-level mutable state.
+- `core/budget.py`: `BudgetTracker(budget: Budget, clock: Callable[[], float])` is a per-call object; document that it is never shared. It records the start time at construction. It exposes `elapsed()`, `remaining_seconds()`, `attempts`, `vision_calls`, `record_attempt()`, `attempts_left() -> bool` and `check_time()`, which raises `BudgetExceededError(code='SV_BUDGET_TIME')` once elapsed reaches or passes `max_total_seconds`. `record_vision_call()` raises `BudgetExceededError(code='SV_BUDGET_VISION')` BEFORE a call that would exceed `max_vision_calls`. `fits(delay: float) -> bool` is used for backoff. It never calls `time.sleep`.
+- `core/redaction.py`, pure functions only:
+- `strip_query(url: str) -> str` removes query, fragment and userinfo and keeps scheme, host, port and path.
+- `hash_answer(value: str) -> str` returns `'sha256:' + hexdigest`, so the raw value is never returned or logged.
+- `MaskRegion` is a frozen dataclass with `x`, `y`, `width` and `height`; it validates non-negative values.
+- `clamp_regions(regions, image_width, image_height) -> tuple[MaskRegion, ...]` clips regions to the bounds and drops empty ones. It is data only: no PIL, no pixel work (that is Phase 2 adapter work).
+- `sanitize_text(text: str, max_len: int) -> str` strips control and invisible (Cf) characters and truncates.
+- `tests/unit/core/test_policy.py`, one clearly named test per rule:
+- `test_empty_allowlist_allows_no_domain`
+- `test_exact_host_match`
+- `test_wildcard_matches_subdomains_not_apex`
+- `test_matching_is_case_and_trailing_dot_insensitive`
+- `test_detection_always_allowed`
+- `test_solving_requires_explicit_plugin_permission` (missing or False → denied)
+- `test_external_ai_plugin_denied_when_external_ai_disabled`
+- `test_domain_reevaluated_per_snapshot_redirect` (same engine, allowed snapshot, then redirected snapshot → denied)
+- `test_mode_switch_denied_by_default`
+- `test_caller_mutation_after_construction_does_not_loosen`
+- `test_no_setting_or_env_var_loosens_default`: monkeypatch many plausible env vars (`SV_ALLOWED_DOMAINS='*'`, `SV_POLICY`, `SV_ALLOW_ALL=1`, `SV_DEBUG=1`, `SV_ALLOW_MODE_SWITCH=1`, `SV_EXTERNAL_AI__ENABLED=1`); assert `Policy()` is still deny-all; assert a `PolicyEngine(Policy())` with `Settings()` loaded still denies; assert `PolicyEngine.__init__` has exactly the parameters `self` and `policy`; assert `Settings.model_fields` contains no policy-related field names.
+- `test_require_solve_raises_policy_violation_with_code`
+- `tests/unit/core/test_budget.py`: use a `FakeClock` class local to the test that advances manually (no `time.sleep`, no wall clock). Cover:
+- time exceeded raises `SV_BUDGET_TIME`;
+- the Vision limit raises `SV_BUDGET_VISION` before the over-limit call;
+- with `max_vision_calls=0`, any call raises;
+- attempt counting and `attempts_left`;
+- `fits(delay)`;
+- `remaining_seconds` never goes negative.
+- `tests/unit/core/test_redaction.py`:
+- `strip_query` removes the query, fragment and `user:pass@`;
+- `hash_answer` is deterministic, prefixed, and does not contain the input;
+- `clamp_regions` clips and drops regions;
+- `MaskRegion` rejects negative values;
+- `sanitize_text` removes zero-width and control characters and truncates.
+- Add ledger `Design Choices (Phase 1)` entries: wildcard apex semantics, port stripping, the order of policy checks, `hash_answer` being unsalted sha256 (with reason), `MaskRegion` being data only, and BudgetTracker being per-call.
 
 **Acceptance Criteria:**
-- `uv run python -m stealth_verify doctor` prints the SeleniumBase version (4.60.4 unless the lock changed) and one row per capability candidate. Each row shows its defining module/qualname, its signature and its reach (class_method / via_sb_cdp_namespace / runtime_assignment).
-- `uv run python -m stealth_verify doctor --json` emits valid, deterministic (sort_keys) JSON with sb_version, methods, dom_read_candidates and drift.
-- No browser or driver is launched, and the doctor tests run under the socket block without network access.
-- The report covers solve_captcha, gui_click_element, press_keys, type, click, save_screenshot and activate_cdp_mode (CDPMethods); uc_gui_click_captcha and uc_gui_handle_captcha (browser_launcher, runtime_assignment); and BaseCase activate_cdp_mode, press_keys and save_screenshot.
-- The dom.read candidates covered are CDPMethods.get_page_source, get_html, get_element_html, evaluate, get_title and get_current_url; BaseCase.get_page_source, get_html, get_title, get_current_url and execute_script; and DriverMethods.get_page_source.
-- Each runtime_assignment row reports assignment_confirmed=true against the installed 4.60.4.
-- A fake owner missing a method yields present=false and a drift entry, not an exception.
-- All seleniumbase imports live under src/stealth_verify/adapters/seleniumbase/, `__main__.py` only calls the adapter, and lint-imports stays green.
-- verify.py now also runs `doctor --json` and still exits 0. CHANGE_HISTORY.md cites the upstream file paths read.
-- Any ci.yml change was explicitly approved by the user and uses a SHA-pinned upload-artifact.
+- `PolicyEngine` denies everything by default and has no parameter, env var or flag that loosens it. Every policy invariant in `src/stealth_verify/core/AGENTS.md` has a named passing test.
+- Budget tests use only an injected clock. There is no `time.sleep` or real wall-clock dependency in `tests/unit/core/`.
+- The redaction helpers are pure and import no PIL or third-party modules.
+- `core/policy.py`, `core/budget.py` and `core/redaction.py` import only stdlib and `stealth_verify.contracts` / `stealth_verify.core`. mypy strict, ruff, lint-imports and the layering test pass.
+- `uv run python scripts/verify.py` exits 0.
 
-### - [x] Faz 5: API snapshot and decisions
+### - [ ] Faz 4: Audit and registry
 
-**Goal:** Meet the Phase 0 gate: commit tests/compatibility/sb_api_snapshot.json generated from the doctor introspection, a contract test that reports added/removed/changed signatures, an --update-snapshot option, a diff unit test, and ADRs for dom.read (with the doctor capability report embedded) and the PyPI package name.
+**Goal:** Implement the JSONL audit record with every architecture field (answers stored as hashes only, no images) and pluggable file, logging and callback sinks. Implement the priority-ordered plugin registry with default-deny entry-point discovery: a third-party plugin loads only if its name is in `enabled_plugins`, and it is checked before `.load()` runs.
 
-**Files to touch:** `src/stealth_verify/adapters/seleniumbase/capabilities.py`, `tests/conftest.py`, `tests/compatibility/__init__.py`, `tests/compatibility/sb_api_snapshot.json`, `tests/compatibility/test_seleniumbase_contract.py`, `tests/unit/adapters/test_snapshot_diff.py`, `docs/decisions/0001-dom-read-capability.md`, `docs/decisions/0002-package-name.md`, `.agents/memory/ledger.md`, `CHANGE_HISTORY.md`
+**Files to touch:** `src/stealth_verify/core/audit.py`, `src/stealth_verify/core/registry.py`, `tests/unit/core/test_audit.py`, `tests/unit/core/test_registry.py`, `CHANGELOG.md`, `.agents/memory/ledger.md`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- In capabilities.py, add the pure functions `api_snapshot(report) -> dict`, `diff_api_snapshots(old, new) -> dict` and `format_snapshot_diff(diff) -> str`.
-- api_snapshot(report) keeps only sb_version and, per method key 'owner.name', the fields defined_in, reach, present and parameters.
-- diff_api_snapshots(old, new) returns added, removed and changed. A changed entry records parameter-level details: parameter added, removed, renamed, kind changed or default changed.
-- format_snapshot_diff(diff) renders that diff as human-readable text. The diff logic ignores sb_version for pass/fail; it reports version changes but does not fail on them, per the 'check capabilities, not versions' rule.
-- In tests/conftest.py (the root conftest, because pytest_addoption must live there), add `--update-snapshot` (store_true, default False) and a fixture `update_snapshot` exposing it.
-- tests/compatibility/test_seleniumbase_contract.py: set pytestmark = pytest.mark.compat. Build the current snapshot via api_snapshot(static_report()) and load sb_api_snapshot.json.
-- Contract test failure: on a non-empty diff, pytest.fail with format_snapshot_diff output listing added, removed and changed signatures by name and parameter. A missing snapshot file fails with instructions; it never skips.
-- Contract test with --update-snapshot: write the file with json.dumps(sort_keys=True, indent=2) plus a trailing newline and print the diff. Never auto-update without the flag.
-- tests/unit/adapters/test_snapshot_diff.py: write a baseline snapshot to tmp_path, then a deliberately altered copy (one method removed, one added, one parameter renamed, one default changed). Assert that diff_api_snapshots finds exactly those four changes and that format_snapshot_diff names each. An identical snapshot yields an empty diff.
-- Approval gate: ask the user before writing tests/compatibility/sb_api_snapshot.json. After approval, generate it with `uv run pytest tests/compatibility --update-snapshot`, which uses the same static_report() as `doctor --json`. Then re-run without the flag to confirm it is green.
-- Add a CHANGE_HISTORY.md entry for the new snapshot (rubric item 4): SeleniumBase version and the methods covered.
-- docs/decisions/0001-dom-read-capability.md, method table: for each session mode (WEBDRIVER/UC via BaseCase, CDP via SB()+activate_cdp_mode through the sb.cdp SimpleNamespace, PURE_CDP via sb_cdp.Chrome, and Driver()), list the DOM-reading methods with exact upstream paths and line numbers.
-- ADR 0001 sources: sb_cdp.py CDPMethods.get_page_source 1744 / get_html 1739 / get_element_html 2004 / evaluate 1463 / get_title 1714 / get_current_url 1729; browser_launcher.py namespace copies 851/905/911/912/921/923 and driver.get_page_source 301; base_case.py get_page_source 1362 / get_html 1359 / get_title 1381 / get_current_url 1339 / execute_script 3547; sb_driver.py DriverMethods.get_page_source.
-- ADR 0001 must also: propose a priority chain for dom.read (for example cdp.get_page_source, then BaseCase/Driver get_page_source), marked as a proposal for user approval with no code wired to the chain in Phase 0; embed the `doctor` text report for the installed version as the Phase 0 capability report; and list drift findings, including the SimpleNamespace refinement to the AGENTS.md table.
-- docs/decisions/0002-package-name.md: query https://pypi.org/pypi/stealth-verify/json and https://pypi.org/pypi/stealth_verify/json with the web-fetch tool, NOT curl, and no browser. Record the date (2026-12-22), the HTTP status of each, and a note that PyPI normalizes names per PEP 503.
-- ADR 0002 decision: 404 on both means 'available, keep stealth-verify'. If the name is taken, state the conflict and ask the user; do not rename anything.
-- Record in the ledger: the snapshot SB version, the proposed dom.read chain (pending approval), the package name result, and the still-open plugins/adapter-to-core exception question.
-- Run the phase-gate checklist mentally: the capability report (in ADR 0001) and sb_api_snapshot.json are both in the repo.
+- `core/audit.py`: `AuditRecord` is a `@dataclass(frozen=True)` with these fields:
+- `timestamp` (ISO 8601 UTC string)
+- `audit_id`
+- `domain` (host only)
+- `plugin: str | None`
+- `policy_decision: Literal['allowed', 'denied', 'not_evaluated']` and `policy_reason: str | None`
+- `status: Status` and `error_code: str | None`
+- `attempts: int` and `vision_calls: int`
+- `model: str | None`
+- `sb_version: str`
+- `session_mode: SessionMode | None`
+- `answer_hashes: tuple[str, ...]`
+- `ambiguous_plugins: tuple[str, ...]`
+No image, answer, cookie or full-URL field. `to_json()` returns one line: `json.dumps(asdict-with-enum-values, sort_keys=True, separators=(',', ':'), ensure_ascii=False)`.
+- Sinks: an `AuditSink(Protocol)` with `write(record: AuditRecord) -> None`.
+- `FileAuditSink(path)` appends `to_json() + '\n'` in UTF-8, guarded by a per-instance `threading.Lock`. It creates parent dirs only if asked: `mkdir_parents=False` by default.
+- `LoggingAuditSink(logger_name='stealth_verify.audit', level=logging.INFO)` logs the JSON line.
+- `CallbackAuditSink(fn)` calls `fn(record)`.
+Add `write_all(sinks, record)`: it calls each sink and catches `Exception` per sink, logging only the sink class name and the exception type (never record contents). One failing sink never stops the others or raises.
+- `core/registry.py`: `PluginRegistry(builtin: Iterable[BasePlugin] = (), *, enabled_plugins: Iterable[str] = (), entry_points_fn: Callable[[], Iterable[EntryPointLike]] | None = None)`. The default `entry_points_fn` is `lambda: importlib.metadata.entry_points(group='stealth_verify.plugins')` (the `group=` kwarg exists on 3.10+). `EntryPointLike` is a Protocol with `name` and `load()`.
+Rules:
+- Validate built-ins: non-empty `name`, `requires` is a frozenset of `Capability`, and there are no duplicate names (else `ValueError`, a construction-time programming error).
+- Filter entry points by `ep.name in enabled_plugins` BEFORE calling `ep.load()`, so code that is not enabled is never imported.
+- After load, the object must be a `BasePlugin` subclass whose `name == ep.name`. It is instantiated with no args.
+- Load errors, type mismatches and name mismatches are skipped with a `logging.warning` that names only the entry point.
+- A third-party plugin whose name collides with a built-in is skipped, so the built-in wins.
+- `ordered() -> tuple[BasePlugin, ...]` sorts by priority descending, then name ascending, deterministically.
+- `names()` returns the registered names.
+- The registry is immutable after construction (a tuple is stored) and has no module-level state.
+- `tests/unit/core/test_audit.py`:
+- the record contains every required field;
+- `to_json` is a single line, deterministic and sorted;
+- enum values are serialized as strings;
+- a record built with a hashed answer has no raw answer value;
+- `FileAuditSink` appends JSONL lines (tmp_path) and its lines parse back;
+- `LoggingAuditSink` emits through `caplog`;
+- `CallbackAuditSink` receives the record;
+- `write_all` survives a raising sink and still calls the rest, and the log contains no record contents.
+- `tests/unit/core/test_registry.py` uses fake plugin classes defined in the test module and a fake entry-points function (no real metadata changes):
+- priority ordering and tie-break;
+- a discovered but not-enabled plugin is never loaded (its `load()` is not called);
+- an enabled plugin loads;
+- a load exception is skipped and logged;
+- a non-BasePlugin object is skipped;
+- a name mismatch is skipped;
+- a built-in name collision keeps the built-in;
+- a duplicate built-in raises `ValueError`;
+- an empty `enabled_plugins` loads zero third-party plugins;
+- two registries are independent (no global state).
+- Add a `CHANGELOG.md` `### Public API` entry for the audit sinks and `AuditRecord`. Add ledger `Design Choices (Phase 1)` entries: the default sink choice (deferred to Phase 5 wiring as `LoggingAuditSink`), filtering before load, built-in-wins collisions, skip-and-log on load errors, and the timestamp format.
 
 **Acceptance Criteria:**
-- tests/compatibility/sb_api_snapshot.json exists, was written only after explicit user approval, is deterministic (sorted keys), and matches api_snapshot(static_report()) for the installed SeleniumBase.
-- CHANGE_HISTORY.md has a matching snapshot entry.
-- `uv run pytest tests/compatibility` passes without flags. Altering one parameter in the installed-vs-snapshot comparison (simulated in the unit test) produces a failure message naming the method and parameter.
-- `--update-snapshot` is registered in tests/conftest.py, appears in `uv run pytest --help`, and is the only path that writes the snapshot.
-- test_snapshot_diff.py detects added, removed, renamed-parameter and changed-default cases from tmp_path files and passes. The compat-marked contract test is collected by the default run.
-- ADR 0001 lists the dom.read methods per session mode with exact .reference/seleniumbase/ file paths and line numbers, and contains the doctor capability report for the installed version.
-- ADR 0002 records the PyPI JSON API results for both name spellings, obtained by web fetch (not curl), with the date and a decision or an escalation to the user.
-- The ledger records the dom.read proposal, the package name result and the snapshot version. No code wires dom.read into an adapter yet (that is Phase 2).
-- `uv run python scripts/verify.py` exits 0 with every check from Steps 1–4 still present. The Phase 0 gate is met: the capability report and sb_api_snapshot.json are in the repo.
+- An `AuditRecord` contains every field listed in the architecture 'Audit log' section and has no image, raw answer, cookie or full-URL field.
+- The file, logging and callback sinks work, and a failing sink never raises out of `write_all`.
+- The registry never calls `load()` on an entry point that is not in `enabled_plugins`, and its ordering is deterministic by priority.
+- Both modules import only stdlib and `stealth_verify.contracts` / `stealth_verify.core`, pass mypy strict, and pass lint-imports and the layering test.
+- `uv run python scripts/verify.py` exits 0.
+
+### - [ ] Faz 5: Orchestrator and public API
+
+**Goal:** Implement the orchestrator loop that enforces all 7 invariants in `core/AGENTS.md`, and the immutable `StealthVerifier` public API that accepts a `BrowserAdapter`. Add the shared fakes to `tests/conftest.py` and add a lazy-import test proving `import stealth_verify` pulls in no seleniumbase, google, PIL or httpx.
+
+**Files to touch:** `src/stealth_verify/core/orchestrator.py`, `src/stealth_verify/verifier.py`, `src/stealth_verify/__init__.py`, `tests/conftest.py`, `tests/unit/core/test_orchestrator_invariants.py`, `tests/unit/core/test_orchestrator.py`, `tests/unit/test_verifier.py`, `tests/unit/test_lazy_imports.py`, `CHANGELOG.md`, `.agents/memory/ledger.md`
+
+**Verify Command:** `uv run python scripts/verify.py`
+
+**Tasks:**
+- `core/orchestrator.py`, construction: `Orchestrator(registry, policy_engine, budget: Budget, sinks, *, vision: VisionProvider | None, audio: AudioProvider | None, clock: Callable[[], float], now: Callable[[], float], sleep: Callable[[float], None], id_factory: Callable[[], str], backoff_base: float, backoff_max: float)`.
+- `run(adapter, hint) -> VerificationResult`, setup:
+- Read `mode` and `sb_version` inside the try block; on failure use None / `'unknown'`.
+- Create a per-call `BudgetTracker`.
+- Wrap `vision` in a private `_CountingVisionProvider`. It calls `tracker.record_vision_call()` BEFORE delegating, records the last `VisionResponse.model`, and collects `hash_answer(v.value)` for every returned field. No path skips the counter.
+- `run()`, each attempt:
+1. `check_time`.
+2. Take a fresh `adapter.snapshot()`.
+3. Run detect over `registry.ordered()`. The first non-None wins; other claimants go to `ambiguous_plugins`.
+4. If there is no detection: return `NOT_DETECTED` (challenge_type `none`) on the first attempt, or `FAILED` / `SV_VERIFY_FAILED` on a retry.
+5. Capability check: `plugin.requires - adapter.capabilities()` non-empty → `UNSUPPORTED` / `SV_CAP_MISSING`, with the missing capability values in the message. This runs BEFORE the policy check.
+6. Policy: `evaluate_solve(snapshot, plugin)` is re-evaluated on every snapshot; denied → `BLOCKED` with the decision code, and solve is never called.
+7. `check_time`, then `record_attempt`, then `plugin.solve(ctx, det)`. `ctx` is a `SolveContext` with `attempt=n`. `vision`/`audio` are provided only when the plugin is allowed to use external AI; otherwise None.
+8. `check_time`, then a fresh `adapter.snapshot()`, then `plugin.verify(ctx_with_fresh_snapshot, det)`.
+9. True → `SOLVED`.
+10. False or `RetryableError` → keep the last code (default `SV_VERIFY_FAILED`). If attempts remain, compute `delay = min(base * 2**(n-1), max)`. If `tracker.fits(delay)`, call `sleep(delay)` and retry; otherwise return `BUDGET_EXCEEDED` / `SV_BUDGET_TIME`. When attempts are exhausted, return `FAILED` with the last code.
+- `run()`, error handling and exit:
+- `BudgetExceededError` → `BUDGET_EXCEEDED`.
+- `PolicyViolationError`, `TerminalError` and `CapabilityMissingError` stop immediately, with the status from `status_for(code)`.
+- Any other `Exception` → `FAILED` / `SV_INTERNAL`; log only the exception type name. `BaseException` subclasses such as `KeyboardInterrupt` propagate; document this.
+- Build the `AuditRecord` and call `write_all` in a `finally` block on EVERY exit path.
+- Return a `VerificationResult` carrying `audit_id`, `elapsed_time` from the injected clock, attempts, vision_calls and error_code / error_message. Messages carry no URL or answer.
+- Never branch on message text; always use `code`.
+- `src/stealth_verify/verifier.py`: `StealthVerifier(settings: Settings | None = None, policy: Policy | None = None, *, plugins: Iterable[BasePlugin] = (), vision_provider: VisionProvider | None = None, audio_provider: AudioProvider | None = None, audit_sinks: Sequence[AuditSink] | None = None, clock=time.monotonic, now=time.time, sleep=time.sleep, entry_points_fn=None)`.
+- `policy` defaults to `Policy()` (deny-all) and `audit_sinks` to `(LoggingAuditSink(),)`.
+- Build the PolicyEngine, PluginRegistry (with `settings.enabled_plugins`) and Orchestrator per instance.
+- Make it immutable with `__slots__` plus a `__setattr__` that raises `AttributeError` after `__init__`.
+- `verify(self, adapter: BrowserAdapter, hint: ChallengeHint | None = None) -> VerificationResult` raises `TypeError` before any work if `not isinstance(adapter, BrowserAdapter)` (including None) or if hint is not a `ChallengeHint`/None. This argument-validation `TypeError` is the only exception that escapes and produces no audit record because nothing ran; log this in the ledger.
+- Leave a docstring note that Phase 2 adds raw-`sb` wrapping. There must be NO `seleniumbase` import.
+- `src/stealth_verify/__init__.py`: keep the module docstring and re-export `StealthVerifier`, `Settings`, `Policy`, `ExternalAIPolicy`, `DebugPolicy`, `ChallengeHint`, `VerificationResult`, `Status`, `ChallengeType`, `SessionMode`, `Budget`, `Capability`, `BrowserAdapter`, `VisionProvider`, `AudioProvider`, `BasePlugin`, `Detection`, `SolveContext`, `PageSnapshot`, `InputField`, `StealthVerifyError`, `RetryableError`, `TerminalError`, `CapabilityMissingError`, `PolicyViolationError`, `BudgetExceededError`, `AuditRecord`, `FileAuditSink`, `LoggingAuditSink` and `CallbackAuditSink`, with `__all__`. Internal modules must never import from the root `stealth_verify` namespace.
+- `tests/conftest.py`: ADD helpers and keep `NetworkBlockedError`, `block_outbound_network`, `pytest_addoption --update-snapshot` and `update_snapshot` unchanged. Do NOT create `tests/__init__.py`.
+- `FakeBrowserAdapter`: configurable `mode`, `sb_version`, `capabilities`, and a sequence of `PageSnapshot`s (the last one repeats). It records `snapshot_calls`, `typed`, `clicked` and `ran`, and can be told to raise from `snapshot`.
+- `FakeVisionProvider`: a queue of responses or exceptions; it records requests.
+- `make_fake_plugin(name, priority, requires, sends_to_external_ai, detect_result, solve_effects, verify_results)`: returns a `BasePlugin` instance that records `solve`/`verify` calls and the `SolveContext` it received.
+- `FakeClock` with `advance()`, and `FakeSleep`, which records delays and advances the clock.
+- `make_snapshot(domain=..., ...)`.
+Expose the matching fixtures, and keep the classes importable via `from conftest import ...`.
+- `tests/unit/core/test_orchestrator_invariants.py`, one clearly named test per `core/AGENTS.md` invariant:
+- `test_invariant_1_policy_denied_never_calls_solve`
+- `test_invariant_2_capability_check_runs_before_policy` (missing capability AND a denied domain → UNSUPPORTED)
+- `test_invariant_3_budget_checked_every_step_returns_budget_exceeded` (the time budget exhausted by the fake clock at the snapshot, solve and verify steps, plus the Vision-call limit)
+- `test_invariant_4_only_retryable_and_failed_verify_are_retried` (`TerminalError` → 1 solve; `RetryableError` and `verify=False` → retried up to `max_attempts`)
+- `test_invariant_5_audit_record_written_in_finally_on_every_exit` (parametrized over NOT_DETECTED, SOLVED, FAILED, BLOCKED, UNSUPPORTED, BUDGET_EXCEEDED, SV_INTERNAL, and a raising sink)
+- `test_invariant_6_verify_never_raises_except_type_error`
+- `test_invariant_7_verify_step_uses_fresh_snapshot` (`snapshot()` is called again after solve, and `verify`'s ctx.snapshot is the post-solve object)
+- `tests/unit/core/test_orchestrator.py`:
+- exponential backoff delays are recorded by `FakeSleep` (for example `[0.5, 1.0]`) and are capped by `backoff_max`;
+- `ctx.attempt` increments 1, 2, 3;
+- the policy is re-evaluated after a redirect (attempt 2 snapshot on another domain → BLOCKED, solve called once);
+- an external-AI plugin gets `vision=None` and is BLOCKED when external AI is disabled;
+- the Vision counter is enforced through the proxy;
+- the audit record holds answer hashes, never raw values, and the model name;
+- ambiguity puts the lower-priority claimant in `ambiguous_plugins`;
+- the `error_code` values match the table;
+- an adapter whose `mode` raises still yields a result plus an audit record;
+- the real `time.sleep` is never used (monkeypatch it to fail).
+- `tests/unit/test_verifier.py`:
+- `verify(None)` and `verify(object())` raise `TypeError`;
+- a bad hint type raises `TypeError`;
+- the verifier is immutable (`setattr` raises);
+- two verifiers have independent registries and policies;
+- the default policy blocks solving (BLOCKED) even with a permissive fake plugin;
+- an end-to-end SOLVED path with fakes returns a matching `audit_id` in the result and the audit callback;
+- the public names are importable from `stealth_verify`;
+- the existing `tests/unit/test_package_import.py` still passes.
+- `tests/unit/test_lazy_imports.py`: run `subprocess.run([sys.executable, '-c', 'import stealth_verify, sys; ...'])` with an inherited env, so `PYTHONPATH` set by verify.py flows through. Assert that `seleniumbase`, `google`, `google.genai`, `PIL` and `httpx` are not in `sys.modules` after `import stealth_verify`, `import stealth_verify.core.orchestrator` and constructing `StealthVerifier()`.
+- Add a `CHANGELOG.md` `### Public API` entry for `StealthVerifier`, `verify()` and the top-level exports. Add ledger `Design Choices (Phase 1)` entries:
+- the retry-after-no-detection semantics;
+- the TypeError-without-audit rule;
+- the BaseException propagation;
+- backoff formula and the `fits` rule;
+- the counting-proxy design;
+- the default `LoggingAuditSink`;
+- the `verifier.py` module with its root re-export.
+Also record the phase-gate readiness note: all unit tests green and lint-imports green. The exceptions-boundary question stays open for the user before Phase 2.
+
+**Acceptance Criteria:**
+- All 7 orchestrator invariants in `src/stealth_verify/core/AGENTS.md` have one clearly named, passing test each.
+- `verify()` returns a `VerificationResult` on every path. Only argument-validation `TypeError` escapes. Every exit path writes exactly one audit record, which the tests verify.
+- Backoff and timing use only the injected clock and sleep. No real `time.sleep` is used in tests.
+- `StealthVerifier` is immutable after construction, has no global mutable state, and is deny-all by default.
+- `import stealth_verify` loads no `seleniumbase`, `google`, `PIL` or `httpx` (subprocess test). `lint-imports` passes with all 6 contracts unchanged.
+- The existing conftest network guard and `--update-snapshot` option still work. There is no `tests/__init__.py`. `tests/compatibility` still passes.
+- `uv run python scripts/verify.py` exits 0. That covers ruff, ruff format, mypy (strict on contracts and core), lint-imports, the full pytest suite and doctor.

@@ -312,3 +312,25 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 11:31] | Konu: Faz 1 - Contracts
+- **Görev / Amaç**: Define the stable public contract surface in `stealth_verify.contracts`: the Python 3.10 `StrEnum`, every frozen Pydantic model from the architecture "Contracts" section, the policy config models, the `BrowserAdapter` / `VisionProvider` / `AudioProvider` protocols, the `Capability` enum, and `BasePlugin` / `Detection` / `SolveContext`. The JSON-schema and enum-value snapshot tests guard backward compatibility.
+- **Yapılan Değişiklikler**:
+  - Phase 1 step 1 (Contracts) meets every task and acceptance criterion. The contracts code imports only stdlib, pydantic and the internal `_compat` module, and lint-imports kept all 6 contracts. `_compat.StrEnum` subclasses `(str, Enum)` and overrides `__str__` and `__format__`; it does not import `enum.StrEnum`. All 14 models are frozen, use `extra='forbid'`, give every field a description, and use tuples for sequence fields. A test checks the descriptions by introspection, using the models in `contracts.__all__`. `PageSnapshot` strips the query, fragment and userinfo from the URL, keeps IPv6 hosts and ports, and rejects a domain that does not match the URL host. `FieldAnswer.value` and `parts`, `VisionRequest.image`, `DebugArtifact.screenshot_png` and `VerificationResult.debug_artifacts` are all `repr=False`, and tests prove none of them shows up in `repr`. `Policy()` denies everything by default. Its `allowed_domains` validator rejects `''`, `'*'`, `'*.*'`, wildcards in the middle or at the end, and `*.<one label>`. `Capability` has exactly the 8 dotted values and leaves out `mode.cdp`. `BrowserAdapter`, `VisionProvider` and `BasePlugin` match `docs/architecture.md` exactly. `SolveContext` is a frozen dataclass. The two snapshot JSON files are committed, and the snapshot test calls `pytest.fail` when a file is missing or differs; it never skips. It writes the files only when the `update_snapshot` fixture is true. `CHANGELOG.md` has a Public API entry and the ledger has all 7 Design Choices (Phase 1) items. The protected files (`sb_api_snapshot.json`, `.importlinter`, `docs/architecture.md`, `.github/`, `scripts/verify.py`, every `AGENTS.md`) are unchanged. `uv run python scripts/verify.py` exited 0 with 64 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/plan.json`
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGELOG.md`
+  - `docs/PLAN.md`
+  - `src/stealth_verify/contracts/__init__.py`
+  - `src/stealth_verify/contracts/_compat.py`
+  - `src/stealth_verify/contracts/adapter.py`
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/contracts/plugin.py`
+  - `src/stealth_verify/contracts/providers.py`
+  - `tests/unit/contracts/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Adding any BaseModel to `contracts.__all__` changes `model_schemas.json` and the expected-model set in `test_all_expected_models_are_exported_and_frozen`. Update both deliberately.; `Policy.plugins` and `Policy.answer_format` are dicts whose contents can be changed in place inside a frozen model. Copy them defensively in `PolicyEngine`.; `Policy.allowed_domains` strips the trailing dot, but `PageSnapshot.domain` does not. Normalize both sides the same way when matching.; Running pytest directly on Windows needs `PYTHONPATH=src` because of the `Masaüstü` path in cp1254; `verify.py` already handles this.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
