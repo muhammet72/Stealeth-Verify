@@ -1101,3 +1101,24 @@ ADR 0001 embeds the doctor report and marks the dom.read chain as a proposal, wi
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-22 19:59] | Konu: Faz 1 - AsyncStealthVerifier & async provider support
+- **Görev / Amaç**: Provide an immutable async verifier that reuses the existing sync pipeline in a dedicated thread pool. Native async providers run on the caller's event loop. The sync API, core/ and the layer rules stay unchanged.
+- **Yapılan Değişiklikler**:
+  - Step 1 (AsyncStealthVerifier and async provider support) passes. The verifier ran `scripts/verify.py`: it exited 0 with 474 tests passed, lint-imports 6/6 kept, and mypy and ruff clean. I checked the code with read-only tools. In contracts/providers.py, the new AsyncVisionProvider and AsyncAudioProvider are plain Protocols without runtime_checkable. Both are exported from contracts/__init__ and its __all__. The sync protocols are unchanged, and the AudioProvider docstring no longer says the plugin is deferred. GeminiVisionProvider.aanalyze shares its helpers with analyze: _prepare_call_meta, _cache_get/_cache_put, _build_generate_args, _map_call_error, _extract_raw_text and _finish_response. It awaits client.aio.models.generate_content and runs _downscale through asyncio.to_thread. The cache lock is only taken inside the sync helpers, never across an await. The google, PIL and httpx imports stay lazy. AsyncStealthVerifier uses __slots__, and setting or deleting an attribute raises AttributeError. Its constructor mirrors StealthVerifier's signature, with sleep replaced by async_sleep and max_workers added. The bridged vision, audio and sleep proxies are driven by a ContextVar. averify sets the ContextVar, then runs self._sync.verify in the executor through copy_context().run. So default-deny, SessionLockRegistry, audit-in-finally and DebugPolicy come from the unchanged sync path. The ContextVar token is reset in finally. core/ and verifier.py are unchanged. The tests cover these points: the loop thread versus worker thread split (by thread id), SV_SESSION_BUSY on concurrent calls, the audit sink on an exception, the injected async sleep running on the loop thread, aclose, and lazy imports in a subprocess. aanalyze has tests for parity, a cache hit (and a cache shared with the sync path), fallback, error classification, sanitization and lazy imports, all through fake clients. No 3.11+ syntax: Self comes from typing_extensions. No new dependencies.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/plan.json`
+  - `.agents/loop/state.json`
+  - `CHANGELOG.md`
+  - `docs/PLAN.md`
+  - `src/stealth_verify/contracts/__init__.py`
+  - `src/stealth_verify/contracts/providers.py`
+  - `src/stealth_verify/providers/gemini_vision.py`
+  - `tests/unit/contracts/test_protocols.py`
+  - `tests/unit/providers/test_gemini_vision.py`
+  - `src/stealth_verify/async_verifier.py`
+  - `tests/unit/test_async_verifier.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Calling averify after aclose raises RuntimeError from the executor; a test relies on this.; The google-genai aio client is cached per thread through threading.local and may be tied to the first event loop that used it. Repeated asyncio.run() on one thread is untested against the real SDK.; The tests import fakes with `from conftest import ...` and `from .adapters.conftest import fake_sb`. Keep that import style.; CHANGE_HISTORY.md and the ledger were not updated by the implementer in step 1.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

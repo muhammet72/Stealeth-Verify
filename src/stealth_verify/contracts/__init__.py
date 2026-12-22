@@ -22,9 +22,16 @@ from stealth_verify.contracts.models import (
     VisionResponse,
 )
 from stealth_verify.contracts.plugin import BasePlugin, Detection, SolveContext
-from stealth_verify.contracts.providers import AudioProvider, VisionProvider
+from stealth_verify.contracts.providers import (
+    AsyncAudioProvider,
+    AsyncVisionProvider,
+    AudioProvider,
+    VisionProvider,
+)
 
 __all__ = [
+    "AsyncAudioProvider",
+    "AsyncVisionProvider",
     "AudioProvider",
     "BasePlugin",
     "BrowserAdapter",

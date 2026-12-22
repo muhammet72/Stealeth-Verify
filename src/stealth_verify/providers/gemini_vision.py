@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import io
 import json
@@ -428,19 +429,62 @@ class GeminiVisionProvider:
         ).hexdigest()
         return (image_hash, fields_sig, context_hash, model)
 
-    def _call(
+    def _prepare_call_meta(
+        self, req: VisionRequest
+    ) -> tuple[
+        dict[str, re.Pattern[str] | None],
+        dict[str, Any],
+        str,
+        tuple[str, tuple[tuple[str, int | None, str | None], ...], str, str],
+        str,
+    ]:
+        patterns = _compile_patterns(req.expected_fields)
+        schema = build_response_schema(req.expected_fields)
+        sanitized_context = sanitize_context(req.context_text)
+        model = self._select_model(req.attempt)
+        cache_key = self._cache_key(req, sanitized_context, model)
+        image_hash_prefix = cache_key[0][:_HASH_PREFIX_LEN]
+        return patterns, schema, model, cache_key, image_hash_prefix
+
+    def _cache_get(
+        self,
+        cache_key: tuple[Any, ...],
+        model: str,
+        image_hash_prefix: str,
+    ) -> VisionResponse | None:
+        if self._cache_size <= 0:
+            return None
+        with self._cache_lock:
+            cached = self._cache.get(cache_key)
+            if cached is not None:
+                self._cache.move_to_end(cache_key)
+        if cached is not None:
+            logger.info(
+                "vision_call model=%s status=cache_hit image=%s",
+                model,
+                image_hash_prefix,
+            )
+        return cached
+
+    def _cache_put(self, cache_key: tuple[Any, ...], result: VisionResponse) -> None:
+        if self._cache_size <= 0:
+            return
+        with self._cache_lock:
+            self._cache[cache_key] = result
+            self._cache.move_to_end(cache_key)
+            while len(self._cache) > self._cache_size:
+                self._cache.popitem(last=False)
+
+    def _build_generate_args(
         self,
         *,
-        model: str,
         png_bytes: bytes,
         png_mime: str,
         prompt: str,
         schema: dict[str, Any],
-        image_hash_prefix: str,
-    ) -> str:
+    ) -> tuple[list[Any], Any]:
         from google.genai import types
 
-        client = self._client()
         config = types.GenerateContentConfig(
             system_instruction=SYSTEM_INSTRUCTION,
             response_mime_type="application/json",
@@ -451,29 +495,35 @@ class GeminiVisionProvider:
             types.Part.from_bytes(data=png_bytes, mime_type=png_mime),
             prompt,
         ]
-        try:
-            response = client.models.generate_content(
-                model=model,
-                contents=contents,
-                config=config,
-            )
-        except Exception as exc:
-            mapped = _classify_call_error(exc)
-            if mapped is not None:
-                status_class = (
-                    "upstream_retryable"
-                    if isinstance(mapped, RetryableError)
-                    else "request_terminal"
-                )
-                logger.warning(
-                    "vision_call model=%s status=%s image=%s",
-                    model,
-                    status_class,
-                    image_hash_prefix,
-                )
-                raise mapped from None
-            raise
+        return contents, config
 
+    def _map_call_error(
+        self,
+        exc: Exception,
+        model: str,
+        image_hash_prefix: str,
+    ) -> RetryableError | TerminalError | None:
+        mapped = _classify_call_error(exc)
+        if mapped is not None:
+            status_class = (
+                "upstream_retryable"
+                if isinstance(mapped, RetryableError)
+                else "request_terminal"
+            )
+            logger.warning(
+                "vision_call model=%s status=%s image=%s",
+                model,
+                status_class,
+                image_hash_prefix,
+            )
+        return mapped
+
+    def _extract_raw_text(
+        self,
+        response: Any,
+        model: str,
+        image_hash_prefix: str,
+    ) -> str:
         raw_text = getattr(response, "text", None)
         if not isinstance(raw_text, str):
             logger.warning(
@@ -486,6 +536,68 @@ class GeminiVisionProvider:
                 code="SV_VISION_LOW_CONFIDENCE",
             )
         return raw_text
+
+    def _call(
+        self,
+        *,
+        model: str,
+        png_bytes: bytes,
+        png_mime: str,
+        prompt: str,
+        schema: dict[str, Any],
+        image_hash_prefix: str,
+    ) -> str:
+        client = self._client()
+        contents, config = self._build_generate_args(
+            png_bytes=png_bytes,
+            png_mime=png_mime,
+            prompt=prompt,
+            schema=schema,
+        )
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            mapped = self._map_call_error(exc, model, image_hash_prefix)
+            if mapped is not None:
+                raise mapped from None
+            raise
+
+        return self._extract_raw_text(response, model, image_hash_prefix)
+
+    async def _acall(
+        self,
+        *,
+        model: str,
+        png_bytes: bytes,
+        png_mime: str,
+        prompt: str,
+        schema: dict[str, Any],
+        image_hash_prefix: str,
+    ) -> str:
+        client = self._client()
+        contents, config = self._build_generate_args(
+            png_bytes=png_bytes,
+            png_mime=png_mime,
+            prompt=prompt,
+            schema=schema,
+        )
+        try:
+            response = await client.aio.models.generate_content(
+                model=model,
+                contents=contents,
+                config=config,
+            )
+        except Exception as exc:
+            mapped = self._map_call_error(exc, model, image_hash_prefix)
+            if mapped is not None:
+                raise mapped from None
+            raise
+
+        return self._extract_raw_text(response, model, image_hash_prefix)
 
     def _parse_and_validate(
         self,
@@ -627,26 +739,38 @@ class GeminiVisionProvider:
 
         return VisionResponse(fields=answers, refused=False, model=model)
 
+    def _finish_response(
+        self,
+        raw_text: str,
+        expected_fields: Sequence[InputField],
+        patterns: dict[str, re.Pattern[str] | None],
+        model: str,
+        cache_key: tuple[Any, ...],
+        image_hash_prefix: str,
+    ) -> VisionResponse:
+        result = self._parse_and_validate(
+            raw_text,
+            expected_fields,
+            patterns,
+            model,
+            image_hash_prefix,
+        )
+        self._cache_put(cache_key, result)
+        logger.info(
+            "vision_call model=%s status=ok image=%s",
+            model,
+            image_hash_prefix,
+        )
+        return result
+
     def analyze(self, req: VisionRequest) -> VisionResponse:
         """Analyze a cropped challenge image and return validated field answers."""
-        patterns = _compile_patterns(req.expected_fields)
-        schema = build_response_schema(req.expected_fields)
-        sanitized_context = sanitize_context(req.context_text)
-        model = self._select_model(req.attempt)
-        cache_key = self._cache_key(req, sanitized_context, model)
-        image_hash_prefix = cache_key[0][:_HASH_PREFIX_LEN]
-
-        if self._cache_size > 0:
-            with self._cache_lock:
-                cached = self._cache.get(cache_key)
-                if cached is not None:
-                    self._cache.move_to_end(cache_key)
-                    logger.info(
-                        "vision_call model=%s status=cache_hit image=%s",
-                        model,
-                        image_hash_prefix,
-                    )
-                    return cached
+        patterns, schema, model, cache_key, image_hash_prefix = self._prepare_call_meta(
+            req
+        )
+        cached = self._cache_get(cache_key, model, image_hash_prefix)
+        if cached is not None:
+            return cached
 
         png_bytes, png_mime = _downscale(req.image, max_image_edge=self._max_image_edge)
         prompt = build_prompt(req)
@@ -658,27 +782,44 @@ class GeminiVisionProvider:
             schema=schema,
             image_hash_prefix=image_hash_prefix,
         )
-        result = self._parse_and_validate(
+        return self._finish_response(
             raw_text,
             req.expected_fields,
             patterns,
             model,
+            cache_key,
             image_hash_prefix,
         )
 
-        if self._cache_size > 0:
-            with self._cache_lock:
-                self._cache[cache_key] = result
-                self._cache.move_to_end(cache_key)
-                while len(self._cache) > self._cache_size:
-                    self._cache.popitem(last=False)
+    async def aanalyze(self, req: VisionRequest) -> VisionResponse:
+        """Analyze a cropped challenge image asynchronously and return answers."""
+        patterns, schema, model, cache_key, image_hash_prefix = self._prepare_call_meta(
+            req
+        )
+        cached = self._cache_get(cache_key, model, image_hash_prefix)
+        if cached is not None:
+            return cached
 
-        logger.info(
-            "vision_call model=%s status=ok image=%s",
+        png_bytes, png_mime = await asyncio.to_thread(
+            _downscale, req.image, max_image_edge=self._max_image_edge
+        )
+        prompt = build_prompt(req)
+        raw_text = await self._acall(
+            model=model,
+            png_bytes=png_bytes,
+            png_mime=png_mime,
+            prompt=prompt,
+            schema=schema,
+            image_hash_prefix=image_hash_prefix,
+        )
+        return self._finish_response(
+            raw_text,
+            req.expected_fields,
+            patterns,
             model,
+            cache_key,
             image_hash_prefix,
         )
-        return result
 
 
 __all__ = [

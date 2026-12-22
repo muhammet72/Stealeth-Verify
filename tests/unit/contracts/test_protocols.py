@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import FrozenInstanceError
 
 import pytest
 
 from stealth_verify.contracts import (
+    AsyncAudioProvider,
+    AsyncVisionProvider,
+    AudioProvider,
     BasePlugin,
     BrowserAdapter,
     Capability,
@@ -16,6 +20,9 @@ from stealth_verify.contracts import (
     PageSnapshot,
     SessionMode,
     SolveContext,
+    VisionProvider,
+    VisionRequest,
+    VisionResponse,
 )
 
 
@@ -114,3 +121,44 @@ def test_solve_context_is_frozen_dataclass() -> None:
     assert ctx.allow_mode_switch is False
     with pytest.raises(FrozenInstanceError):
         ctx.attempt = 2  # type: ignore[misc]
+
+
+def test_sync_and_async_provider_protocols_accept_structural_fakes() -> None:
+    class _SyncVision:
+        def analyze(self, req: VisionRequest) -> VisionResponse:
+            return VisionResponse(fields={}, refused=False, model="fake")
+
+    class _AsyncVision:
+        async def aanalyze(self, req: VisionRequest) -> VisionResponse:
+            return VisionResponse(fields={}, refused=False, model="fake")
+
+    class _SyncAudio:
+        def transcribe(self, audio: bytes, mime: str) -> str:
+            return "ok"
+
+    class _AsyncAudio:
+        async def atranscribe(self, audio: bytes, mime: str) -> str:
+            return "ok"
+
+    sync_vision: VisionProvider = _SyncVision()
+    async_vision: AsyncVisionProvider = _AsyncVision()
+    sync_audio: AudioProvider = _SyncAudio()
+    async_audio: AsyncAudioProvider = _AsyncAudio()
+
+    assert not inspect.iscoroutinefunction(sync_vision.analyze)
+    assert inspect.iscoroutinefunction(async_vision.aanalyze)
+    assert not inspect.iscoroutinefunction(sync_audio.transcribe)
+    assert inspect.iscoroutinefunction(async_audio.atranscribe)
+
+    for proto in (
+        VisionProvider,
+        AudioProvider,
+        AsyncVisionProvider,
+        AsyncAudioProvider,
+    ):
+        assert not getattr(proto, "_is_runtime_protocol", False)
+
+    assert not inspect.iscoroutinefunction(VisionProvider.analyze)
+    assert inspect.iscoroutinefunction(AsyncVisionProvider.aanalyze)
+    assert not inspect.iscoroutinefunction(AudioProvider.transcribe)
+    assert inspect.iscoroutinefunction(AsyncAudioProvider.atranscribe)
