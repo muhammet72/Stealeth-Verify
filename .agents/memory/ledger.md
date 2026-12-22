@@ -54,3 +54,25 @@
 - **Known Gotchas**: Windows + Python 3.10 + a non-UTF-8 locale (cp1254) mis-decodes the editable-install .pth path containing 'Masaüstü'. verify.py prepends src/ to PYTHONPATH for child processes. Running `uv run pytest` directly without PYTHONUTF8=1 may still fail with ModuleNotFoundError.; `from conftest import ...` depends on tests/ having no __init__.py and on pytest's prepend import mode. Do not add tests/__init__.py.; The socket block rejects getaddrinfo(None, ...). Local fixture servers in Phase 2 should bind to an explicit '127.0.0.1'.; The verify.py lint-imports resolver falls back to the global PATH. Prefer the venv Scripts dir.
 - **Next Actions**: Open question for the user before roadmap Phase 1: the exception hierarchy and SV_ codes live in core, but plugins/adapters/providers may import only contracts. Decide whether to move the exceptions into contracts, add an error contract, or relax the rule. Do not edit .importlinter to work around it.; The remaining Phase 0 steps are likely the `doctor` prototype (adapters/seleniumbase importing seleniumbase may need a mypy override for seleniumbase.* only), the sb_api_snapshot.json and capability report (the gate), the CI skeleton, and the PyPI name check.; Any new test that needs the network must be marked canary or live; otherwise NetworkBlockedError fires. E2E against local fixture pages must use 127.0.0.1/localhost only.
 
+### [2026-12-22] Milestone: Faz 3 - CI
+- **Architectural Decisions**:
+  - Created `.github/workflows/ci.yml` with `push` (`main`, `loop/**`) and `pull_request` triggers (no `pull_request_target`), top-level `permissions: contents: read`, and no job-level permission escalation.
+  - Job `verify`: `runs-on: ubuntu-latest`, `timeout-minutes: 20`, `strategy.fail-fast: false`, quoted Python matrix `["3.10", "3.11", "3.12", "3.13"]`.
+  - Actions verified on `github.com` via `git ls-remote --tags` and pinned to full 40-char commit SHAs:
+    - `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` (`persist-credentials: false`)
+    - `astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2`
+  - Only verification command executed in CI is `uv run --python ${{ matrix.python-version }} python scripts/verify.py` (relies on `sync_sb_reference.py --check --allow-missing`; no `.reference/` clone in CI).
+  - No `continue-on-error`, no secrets, no `canary.yml`/`release.yml`/`live-eval.yml`/`renovate.json`, and no `doctor` artifact upload yet (deferred to Step 4 once `doctor` exists).
+- **Changed Contracts**: None — no `src/` changes.
+- **Known Gotchas**:
+  - `actionlint` is not installed locally; workflow syntax was checked via YAML parsing / static inspection only and will be exercised on the first GitHub Actions run.
+  - Keep `python-version` matrix entries quoted (`"3.10"`) so YAML does not parse `3.10` as float `3.1`.
+  - User approval is already recorded for Step 4 (`actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` uploading `doctor.json` as `doctor-${{ matrix.python-version }}`).
+- **Next Actions**: Step 4 (`doctor` prototype + capability report + `upload-artifact` step in `ci.yml`); Step 5 (`sb_api_snapshot.json` + PyPI name check decision doc).
+
+### [2026-12-22 10:52] Milestone: Faz 3 - CI (PASS)
+- **Architectural Decisions**: `ci.yml` has one job, `verify`, that runs on ubuntu-latest with a 20-minute timeout. Its matrix covers Python 3.10–3.13 with fail-fast off, and its only command is `uv run --python <ver> python scripts/verify.py`.; Pinned actions: `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` (v7.0.1, `persist-credentials: false`) and `astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951` (v10.4.2).; Top-level `permissions: contents: read`. Triggers are push to `main` and `loop/**`, plus `pull_request`. There is no `pull_request_target`.
+- **Changed Contracts**: None. No changes to `src/`, `tests/`, `scripts/verify.py`, `pyproject.toml`, `uv.lock` or the snapshot.
+- **Known Gotchas**: CI has no `.reference/` checkout, so it depends on `verify.py` calling `sync_sb_reference.py --check --allow-missing`. Do not remove that flag.; Keep the matrix versions quoted, or YAML reads 3.10 as the number 3.1.; actionlint is not installed locally. The first GitHub Actions run is the real syntax check.; `verify.py` prepends `src/` to PYTHONPATH because of a Windows cp1254 path problem. This should not affect the Linux CI.
+- **Next Actions**: Step 4: build the `doctor` prototype and the capability report. Add a step to `ci.yml` that writes `doctor.json` and uploads it with SHA-pinned `actions/upload-artifact` as `doctor-${{ matrix.python-version }}`. Do not change permissions, and get explicit user approval first under `.github/AGENTS.md`.; Step 5: write `sb_api_snapshot.json` only after user approval, add a `CHANGE_HISTORY` entry for it, write the PyPI name check and ADR 0001, and ask the user the still-open question of where the exceptions and SV_ codes should live (core vs contracts).
+

@@ -249,7 +249,7 @@ PRECONDITION. The ledger says uv is not on PATH. If `uv --version` fails, the Wr
 - verify.py now runs lint-imports and pytest after the step 1 checks, still stops at the first failure, and `uv run python scripts/verify.py` exits 0.
 - No existing check in verify.py was removed or loosened, and no test is skipped. The ledger records the plugins/adapter-to-core exception open question.
 
-### - [ ] Faz 3: CI
+### - [x] Faz 3: CI
 
 **Goal:** Add a least-privilege GitHub Actions CI workflow that runs `uv run python scripts/verify.py` on Python 3.10–3.13, with actions pinned to full commit SHAs. Do not add canary, release, live-eval or Renovate.
 

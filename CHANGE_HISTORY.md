@@ -153,3 +153,40 @@ The verify run exited 0: 6 contracts kept, 12 tests passed. `CHANGE_HISTORY.md` 
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 2)
 
+### 🕒 [2026-12-22] | Konu: Faz 3 — CI
+- **Görev / Amaç**: En az yetkili (least-privilege) GitHub Actions CI iş akışını (`.github/workflows/ci.yml`) Python 3.10–3.13 matrisi ve tam commit SHA'lı action pinleri ile oluşturmak.
+- **Yapılan Değişiklikler**:
+  - Kullanıcı onayı kapsamında `.github/workflows/ci.yml` oluşturuldu: `push` (`main`, `loop/**`) ve `pull_request` tetikleyicileri, üst düzey `permissions: contents: read`, `verify` işi (`ubuntu-latest`, `timeout-minutes: 20`, `fail-fast: false`, `python-version: ["3.10", "3.11", "3.12", "3.13"]`).
+  - `git ls-remote --tags` ile `github.com` üzerinde doğrulanan tam 40 karakterli commit SHA'ları kullanıldı:
+    - `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1` (`persist-credentials: false`)
+    - `astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2`
+  - Adımlar: checkout, setup-uv, `uv python install`, `uv sync --locked --python ...`, `uv run --python ... python scripts/verify.py` (`sync_sb_reference.py --check --allow-missing` ile `.reference/` klonlanmadan çalışır).
+  - `pull_request_target`, `continue-on-error`, secret, `canary.yml`, `release.yml`, `live-eval.yml`, `renovate.json` ve henüz `doctor` olmadığı için artifact yükleme adımı eklenmedi (Step 4'e bırakıldı).
+  - `.agents/memory/ledger.md` içine action SHA/sürüm kayıtları ve `actionlint` eksikliği notu eklendi.
+- **Değiştirilen Dosyalar**:
+  - `.github/workflows/ci.yml`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - `src/`, `tests/`, `scripts/verify.py`, `AGENTS.md`, `pyproject.toml`, `uv.lock` ve `tests/compatibility/sb_api_snapshot.json` değiştirilmedi.
+  - `actionlint` yerelde kurulu olmadığı için çalıştırılamadı; ilk GitHub Actions çalıştırmasında doğrulanmalıdır.
+- **Doğrulama / Test**:
+  - `git ls-remote --tags` (`actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.2) -> PASS (her iki SHA birebir eşleşti)
+  - `actionlint` -> NOT AVAILABLE (yerelde kurulu değil)
+  - YAML ve statik kontrol (`yaml.safe_load`, SHA-40 regex, yasak anahtar/dosya kontrolü) -> PASS
+  - `uv run python scripts/verify.py` -> PASS (7/7 check green, 6 contracts kept, 12 passed)
+
+### 🕒 [2026-12-22 10:52] | Konu: Faz 3 - CI
+- **Görev / Amaç**: Add a least-privilege GitHub Actions CI workflow that runs `uv run python scripts/verify.py` on Python 3.10–3.13, with actions pinned to full commit SHAs. Do not add canary, release, live-eval or Renovate.
+- **Yapılan Değişiklikler**:
+  - Step 3 (CI) meets every acceptance criterion and no review rubric item is broken. `.github/workflows/ci.yml` runs on push to `main` and `loop/**` and on `pull_request`, never `pull_request_target`. It sets top-level `permissions: contents: read` with no job-level escalation, and has no `continue-on-error` and no secrets. Both `uses:` lines are pinned to full 40-character commit SHAs with version comments (checkout v7.0.1 with `persist-credentials: false`, setup-uv v10.4.2). The matrix is exactly the quoted values "3.10", "3.11", "3.12" and "3.13" with fail-fast off. The only test command is `uv run --python ... python scripts/verify.py`. `verify.py` is unchanged and already calls `sync_sb_reference.py --check --allow-missing`, so CI needs no `.reference/` clone. `.github/` contains only `AGENTS.md`, `CLAUDE.md` and `workflows/ci.yml`, and no `renovate.json` exists. No `src/`, `tests/`, dependency or snapshot files changed. The ledger records the SHAs and that actionlint was not available, and `CHANGE_HISTORY.md` has a matching entry. The local `verify.py` run exited 0 with all 7 checks green, 6 import contracts kept and 12 tests passed.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `.agents/memory/ledger.md`
+  - `CHANGE_HISTORY.md`
+  - `.github/workflows/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - CI has no `.reference/` checkout, so it depends on `verify.py` calling `sync_sb_reference.py --check --allow-missing`. Do not remove that flag.; Keep the matrix versions quoted, or YAML reads 3.10 as the number 3.1.; actionlint is not installed locally. The first GitHub Actions run is the real syntax check.; `verify.py` prepends `src/` to PYTHONPATH because of a Windows cp1254 path problem. This should not affect the Linux CI.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
