@@ -48,7 +48,7 @@ If needed, add a new `ChallengeType` value (public API; ask the user).
 ## 2. Registration
 
 - Add it under `[project.entry-points."stealth_verify.plugins"]` in `pyproject.toml` (asks for permission).
-- In the default policy the plugin comes **disabled**. Enabling it is the host's decision.
+- Registering in `default_plugins()` makes it available immediately when `DEFAULT_DENY` is `False`; strict opt-in applies only when `DEFAULT_DENY` is `True`.
 
 ## 3. Fixture
 

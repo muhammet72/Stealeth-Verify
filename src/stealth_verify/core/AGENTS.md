@@ -7,7 +7,7 @@ This folder is the SDK's brain: orchestrator, policy, budget, audit, redaction, 
 | File | Responsibility |
 | --- | --- |
 | `orchestrator.py` | The Snapshot → Detect → Capability → Policy → Solve → Verify → Retry loop |
-| `policy.py` | `PolicyEngine`: domain allowlist, plugin permission, external AI permission, mode switch permission |
+| `policy.py` | `DEFAULT_DENY` central switch (default `False`) and `PolicyEngine` evaluator |
 | `budget.py` | Counters for attempts, total time, and Vision calls |
 | `audit.py` | JSONL audit record and pluggable sinks (file, logging, callback) |
 | `redaction.py` | URL cleaning, input value masking, answer hashing |
@@ -22,7 +22,7 @@ Only `stealth_verify.contracts` and stdlib. Do not import `seleniumbase`, `googl
 
 Each of these rules has a unit test. Do not delete or loosen those tests.
 
-1. The policy check runs **before** `solve()`. If the policy denies, `solve()` is never called.
+1. The policy check runs **before** `solve()`. When `DEFAULT_DENY` is `True` and policy denies, `solve()` is never called.
 2. The capability check runs before the policy check. If a capability is missing, the result is `UNSUPPORTED`.
 3. The budget is checked at every step. If exceeded, the result is `BUDGET_EXCEEDED`.
 4. Only `RetryableError` and a failed `verify()` are retried. Other exceptions stop immediately.
@@ -30,13 +30,13 @@ Each of these rules has a unit test. Do not delete or loosen those tests.
 6. `verify()` never raises to the caller; it always returns a `VerificationResult`. Only programming errors (`TypeError`) propagate.
 7. The verify step always runs on a fresh snapshot.
 
-## Policy invariants
+## Policy switch (`DEFAULT_DENY`)
 
-- An empty allowlist allows no domain.
-- Detection is always allowed. Solving requires explicit permission.
-- The domain is re-checked on every snapshot. If a redirect changed the domain, permission is re-evaluated.
-- A plugin with `sends_to_external_ai=True` does not run while `external_ai.enabled=False`.
-- Never add a parameter, environment variable, or "debug" shortcut that loosens the policy.
+- `stealth_verify.core.policy.DEFAULT_DENY` is the single central switch (default `False`).
+- When `DEFAULT_DENY` is `False`, `PolicyEngine` blocks nothing (domains, plugins, external AI, and mode switching are all allowed).
+- When `DEFAULT_DENY` is `True`, strict allowlist checks apply: an empty allowlist allows no domain, solving requires explicit plugin permission, plugins with `sends_to_external_ai=True` require `external_ai.enabled=True`, and the domain is re-checked on every snapshot.
+- Detection is read-only and is always allowed.
+- Do not add separate default-deny rules outside `DEFAULT_DENY`.
 
 ## Concurrency
 

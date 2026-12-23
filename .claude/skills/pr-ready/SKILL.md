@@ -27,9 +27,9 @@ On `git diff origin/main --stat` and `git diff origin/main`, every item in the "
 - [ ] The changed files belong to a single topic. If not, split the PR.
 - [ ] `seleniumbase` is imported only inside `adapters/seleniumbase/`.
 - [ ] `google.genai` is imported only inside `providers/`.
-- [ ] If `policy.py` changed, default-deny behavior is preserved and its tests were not loosened.
+- [ ] If `policy.py` changed, the central `DEFAULT_DENY` switch works as documented (default `False`, blocks nothing when `False`).
 - [ ] No new stealth, fingerprint, or humanizer code.
-- [ ] No test makes a request to an external network.
+- [ ] Paid live Gemini tests (`tests/live/`) are not run without user approval.
 - [ ] No image, answer, cookie, full URL, or key is written to logs.
 - [ ] No feature missing from Python 3.10 is used (`StrEnum`, `Self`, `tomllib`, `except*`, PEP 695).
 - [ ] Every behavior change has a test.

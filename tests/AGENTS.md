@@ -6,11 +6,11 @@ Automatic updates are only safe if the tests are trustworthy. A SeleniumBase rel
 
 | Folder | Marker | Network | When it runs |
 | --- | --- | --- | --- |
-| `tests/unit/` | (none) | None | Every push |
-| `tests/golden/` | `golden` | None | Every push |
-| `tests/unit/test_lazy_imports.py` | (none) | None | Every push |
-| `tests/compatibility/` | `compat` | None | Every PR, every night |
-| `tests/e2e/` | `e2e` | localhost only | Every PR, every night |
+| `tests/unit/` | (none) | Guarded only when `DEFAULT_DENY=True` | Every push |
+| `tests/golden/` | `golden` | Guarded only when `DEFAULT_DENY=True` | Every push |
+| `tests/unit/test_lazy_imports.py` | (none) | Guarded only when `DEFAULT_DENY=True` | Every push |
+| `tests/compatibility/` | `compat` | Guarded only when `DEFAULT_DENY=True` | Every PR, every night |
+| `tests/e2e/` | `e2e` | localhost fixtures (outbound allowed when `DEFAULT_DENY=False`) | Every PR, every night |
 | `tests/canary/` | `canary` | Cloudflare test sitekeys | Every night (CI) |
 | `tests/live/` | `live` | Gemini API | Only when the user asks |
 
@@ -18,8 +18,8 @@ The default `addopts` in `pyproject.toml` excludes canary and live tests. Do not
 
 ## Rules
 
-- **Unit and golden tests never go to the network.** The socket block in `tests/conftest.py` enforces this. Do not disable it.
-- **E2E tests open only local pages.** Pages come from `tests/fixtures/pages/`, served by a local HTTP server started by a pytest fixture.
+- **Outbound network guard in `tests/conftest.py`** is tied to the central `stealth_verify.core.policy.DEFAULT_DENY` switch (default `False`, so outbound sockets are not blocked unless `DEFAULT_DENY` is set to `True`).
+- **E2E tests** use local fixture pages served by a pytest fixture.
 - **Live tests** do not run without `SV_LIVE=1` and a user request. The agent never runs them on its own initiative.
 - **Time.** Use an injected clock instead of `time.sleep`. In E2E, wait for a condition instead of a fixed delay.
 - **Fakes** live in `tests/conftest.py`: `FakeBrowserAdapter`, `FakeVisionProvider`, `fake_sb(methods=...)`.

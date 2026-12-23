@@ -52,7 +52,7 @@ When you change this table, update `tests/compatibility/sb_api_snapshot.json` an
 ## Session rules
 
 - The adapter never opens, closes, or restarts the host's session itself.
-- Switching from UC to CDP (`activate_cdp_mode`) happens only if `policy.allow_mode_switch=True` and a plugin needs CDP. The switch is written to the audit log.
+- Switching from UC to CDP (`activate_cdp_mode`) respects `PolicyEngine.mode_switch_decision()` (allowed when `DEFAULT_DENY=False`; gated by `policy.allow_mode_switch=True` when `DEFAULT_DENY=True`) and is written to the audit log.
 - The mode is re-read on every `snapshot()` call.
 - One lock is held per session. A second concurrent call gets `SV_SESSION_BUSY`.
 

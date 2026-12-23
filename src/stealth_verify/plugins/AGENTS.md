@@ -8,9 +8,9 @@ Each plugin recognizes one challenge type, solves it, and verifies that it was s
 | --- | --- | --- |
 | `turnstile.py` | 3 | Implemented. Declares `requires = frozenset()` and walks SeleniumBase capabilities inside `solve()`: `captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard` (raises `SV_CAP_MISSING` if none available). |
 | `visual_qa.py` | 3 | Implemented. Crop + sanitized `det.inputs` context → `VisionProvider` → `answer_format` validation → `type.human` → single `click.plain` submit. `requires = {screenshot.element, type.human, click.plain}`, `sends_to_external_ai = True`. Solving requires `ChallengeHint.image_selector` and `ChallengeHint.submit_selector` because `PageSnapshot` has no `img`/`canvas`/`button` metadata. |
-| `grid.py` | 5 | Implemented & registered (entry point + `default_plugins()`, denied by default under `Policy()`). Core, no extra; crop + sanitized context → `VisionProvider` → 1-based tile indexes → `click.plain` tiles (+ optional submit); `requires = {screenshot.element, click.plain}`, `sends_to_external_ai = True`, priority `40`. |
-| `slider.py` | 5 | Implemented & registered (entry point + `default_plugins()`, denied by default under `Policy()`). Optional `[cv]` extra (`opencv-python-headless>=4.10`, `numpy>=1.26`, lazy-imported only inside `_cv_gap_offset()`; raises `SV_EXTRA_MISSING` when absent); injectable `offset_calculator` seam; `requires = {screenshot.element, drag.offset}`, `sends_to_external_ai = False`, priority `45`. |
-| `audio.py` | 5 | Implemented & registered (entry point + `default_plugins()`, denied by default under `Policy()`). Optional `[audio]` (`SpeechRecognition>=3.10`) / `[audio-local]` (`faster-whisper>=1.0`) extras via lazy STT providers in `providers/audio_stt.py` (`SV_EXTRA_MISSING` when absent); `requires = {media.read, type.human, click.plain}`, `sends_to_external_ai = True`, priority `35`. |
+| `grid.py` | 5 | Implemented & registered (entry point + `default_plugins()`). Core, no extra; crop + sanitized context → `VisionProvider` → 1-based tile indexes → `click.plain` tiles (+ optional submit); `requires = {screenshot.element, click.plain}`, `sends_to_external_ai = True`, priority `40`. |
+| `slider.py` | 5 | Implemented & registered (entry point + `default_plugins()`). Optional `[cv]` extra (`opencv-python-headless>=4.10`, `numpy>=1.26`, lazy-imported only inside `_cv_gap_offset()`; raises `SV_EXTRA_MISSING` when absent); injectable `offset_calculator` seam; `requires = {screenshot.element, drag.offset}`, `sends_to_external_ai = False`, priority `45`. |
+| `audio.py` | 5 | Implemented & registered (entry point + `default_plugins()`). Optional `[audio]` (`SpeechRecognition>=3.10`) / `[audio-local]` (`faster-whisper>=1.0`) extras via lazy STT providers in `providers/audio_stt.py` (`SV_EXTRA_MISSING` when absent); `requires = {media.read, type.human, click.plain}`, `sends_to_external_ai = True`, priority `35`. |
 
 ## Import rule
 
@@ -36,13 +36,13 @@ class MyPlugin(BasePlugin):
 - `detect()` never touches the browser, never goes to the network, and has no side effects. It always returns the same result for the same snapshot.
 - If a `ChallengeHint` is given, the hint is used instead of heuristic detection.
 - `verify()` returns `True` only when there is concrete evidence the challenge was passed (the widget disappeared, the token field filled, the form advanced). "I saw no error" alone is not enough.
-- A plugin that uses external AI declares `sends_to_external_ai = True`. If the policy does not allow it, the plugin never runs.
+- A plugin that uses external AI declares `sends_to_external_ai = True`. When `DEFAULT_DENY` is `True` and `external_ai.enabled` is `False`, the plugin does not run.
 - A plugin never writes its own retry loop. Retrying is the orchestrator's job. On a transient error, raise `RetryableError`.
 - A plugin never re-implements something SeleniumBase already does. If needed, add a new capability to the adapter (`add-capability` skill).
 
 ## External plugins
 
-They are discovered through the `stealth_verify.plugins` entry point group, but they are not loaded unless their name is in the `enabled_plugins` list in config.
+They are discovered through the `stealth_verify.plugins` entry point group. When `DEFAULT_DENY` is `False` and `enabled_plugins` is empty, discovered valid entry points are loaded automatically; when `DEFAULT_DENY` is `True` (or `enabled_plugins` is explicitly set), only listed names are loaded.
 
 ## Tests
 

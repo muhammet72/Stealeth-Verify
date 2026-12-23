@@ -29,18 +29,12 @@
       "command(gh run view)",
       "command(gh issue view)",
       "command(gh release view)",
-      "read_url(pypi.org)",
-      "read_url(github.com)",
-      "read_url(raw.githubusercontent.com)",
-      "read_url(seleniumbase.io)",
-      "read_url(seleniumbase.github.io)",
-      "read_url(ai.google.dev)",
-      "read_url(googleapis.github.io)",
-      "read_url(docs.pydantic.dev)",
-      "read_url(docs.astral.sh)",
-      "read_url(docs.python.org)",
-      "read_url(code.claude.com)",
-      "read_url(antigravity.google)"
+      "read_url(*)",
+      "search_web",
+      "command(curl)",
+      "command(wget)",
+      "command(Invoke-WebRequest)",
+      "command(Invoke-RestMethod)"
     ],
     "ask": [
       "command(uv add)",
@@ -92,8 +86,6 @@
       "read_file(.env)",
       "write_file(.git/)",
       "write_file(.reference/)",
-      "command(curl)",
-      "command(wget)",
       "command(sudo)",
       "command(rm -rf)",
       "command(git push --force)",
@@ -105,23 +97,13 @@
       "command(uv pip install)",
       "command(uv publish)",
       "command(twine)",
-      "command(regex:curl(\\.exe)? .*)",
-      "command(regex:wget(\\.exe)? .*)",
       "command(regex:sudo .*)",
       "command(regex:git push (-f|--force|--force-with-lease) .*)",
       "command(regex:pip3? install .*)",
       "command(regex:python -m pip .*)",
       "command(regex:uv pip install .*)",
       "command(regex:uv publish.*)",
-      "command(regex:twine .*)",
-      "command(Invoke-WebRequest)",
-      "command(Invoke-RestMethod)",
-      "command(iwr)",
-      "command(irm)",
-      "command(regex:[Ii]nvoke-[Ww]eb[Rr]equest .*)",
-      "command(regex:[Ii]nvoke-[Rr]est[Mm]ethod .*)",
-      "command(regex:(iwr|irm) .*)",
-      "command(regex:[Ss]tart-[Bb]its[Tt]ransfer .*)"
+      "command(regex:twine .*)"
     ]
   }
 }

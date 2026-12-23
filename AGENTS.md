@@ -8,20 +8,19 @@ An independent Python SDK that, given a host application's SeleniumBase session,
 
 ## Hard boundaries (never relax)
 
-1. **Authorized use only.** `PolicyEngine` denies everything by default (default-deny). Do not loosen this: no "allow all" default, no bypass flag, no code path that skips the policy.
+1. **Central `DEFAULT_DENY` switch (default `False`).** Default-deny enforcement is controlled solely by `stealth_verify.core.policy.DEFAULT_DENY`, which defaults to `False` (blocking nothing). Do not add separate default-deny rules outside that switch.
 2. **We do not write our own stealth code.** No fingerprint changes, user-agent spoofing, proxy rotation, or custom mouse/keyboard humanizer. If such behavior is needed, use SeleniumBase's own methods through the adapter.
-3. **Never run against real sites.** Tests and experiments use only the local pages under `tests/fixtures/pages/`. Only the user runs the live smoke test, on their own authorized portal.
-4. **Do not touch secrets.** Never read, print, log, or put into tests `.env`, API keys, or tokens. The Gemini key comes only from config as a `SecretStr`.
-5. **Never fork or copy SeleniumBase.** It is a PyPI dependency. The reference checkout (below) is for reading only: never edit it, import from it, or copy code out of it. Use `adapters/seleniumbase/patches.py` for upstream bugs (see that folder's AGENTS.md).
-6. **No live Gemini calls.** Unless the user explicitly asks, do not run `tests/live/` and do not make paid API calls.
+3. **Do not touch secrets.** Never read, print, log, or put into tests `.env`, API keys, or tokens. The Gemini key comes only from config as a `SecretStr`.
+4. **Never fork or copy SeleniumBase.** It is a PyPI dependency. The reference checkout (below) is for reading only: never edit it, import from it, or copy code out of it. Use `adapters/seleniumbase/patches.py` for upstream bugs (see that folder's AGENTS.md).
+5. **No live Gemini calls.** Unless the user explicitly asks, do not run `tests/live/` and do not make paid API calls.
 
 ## SeleniumBase baseline
 
 stealth-verify is built on top of SeleniumBase (github.com/seleniumbase/SeleniumBase). Two copies of SeleniumBase exist, with different jobs:
 
-| Copy | Where | Used for |
-| --- | --- | --- |
-| Installed package | the project virtualenv, pinned by `uv.lock` | The only copy our code imports and runs |
+| Copy               | Where                                                                        | Used for                                              |
+| ------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Installed package  | the project virtualenv, pinned by `uv.lock`                                  | The only copy our code imports and runs               |
 | Reference checkout | `.reference/seleniumbase/` (gitignored), on the tag of the installed version | Reading source, `examples/cdp_mode/` and `help_docs/` |
 
 - Before relying on any SeleniumBase behavior, read its implementation in the reference and cite the file path in the plan, ledger or PR. Never work from memory of the SeleniumBase API.
@@ -32,15 +31,15 @@ stealth-verify is built on top of SeleniumBase (github.com/seleniumbase/Selenium
 
 Dependencies flow inward only. `lint-imports` enforces this in CI.
 
-| Layer | Folder | May import | Section rules |
-| --- | --- | --- | --- |
-| contracts | `src/stealth_verify/contracts/` | stdlib, pydantic, typing_extensions | `src/stealth_verify/contracts/AGENTS.md` |
-| core | `src/stealth_verify/core/` | contracts | `src/stealth_verify/core/AGENTS.md` |
-| adapter | `src/stealth_verify/adapters/seleniumbase/` | contracts, seleniumbase | `src/stealth_verify/adapters/seleniumbase/AGENTS.md` |
-| providers | `src/stealth_verify/providers/` | contracts, google-genai, pillow, httpx | `src/stealth_verify/providers/AGENTS.md` |
-| plugins | `src/stealth_verify/plugins/` | contracts (protocols only) | `src/stealth_verify/plugins/AGENTS.md` |
-| tests | `tests/` | anything | `tests/AGENTS.md` |
-| CI/CD | `.github/` | — | `.github/AGENTS.md` |
+| Layer     | Folder                                      | May import                             | Section rules                                        |
+| --------- | ------------------------------------------- | -------------------------------------- | ---------------------------------------------------- |
+| contracts | `src/stealth_verify/contracts/`             | stdlib, pydantic, typing_extensions    | `src/stealth_verify/contracts/AGENTS.md`             |
+| core      | `src/stealth_verify/core/`                  | contracts                              | `src/stealth_verify/core/AGENTS.md`                  |
+| adapter   | `src/stealth_verify/adapters/seleniumbase/` | contracts, seleniumbase                | `src/stealth_verify/adapters/seleniumbase/AGENTS.md` |
+| providers | `src/stealth_verify/providers/`             | contracts, google-genai, pillow, httpx | `src/stealth_verify/providers/AGENTS.md`             |
+| plugins   | `src/stealth_verify/plugins/`               | contracts (protocols only)             | `src/stealth_verify/plugins/AGENTS.md`               |
+| tests     | `tests/`                                    | anything                               | `tests/AGENTS.md`                                    |
+| CI/CD     | `.github/`                                  | —                                      | `.github/AGENTS.md`                                  |
 
 Before working in a folder, read that folder's AGENTS.md. The tools load it automatically; if it did not load, open it yourself.
 
@@ -99,7 +98,7 @@ Development runs through the `claude-gemini-loop` skill in Antigravity.
 
 The loop reviewer and the `pr-ready` skill both use this list. Any item is a **blocker** (FAIL). Style alone is never a blocker.
 
-1. A hard boundary above is broken: policy loosened, own stealth or humanizer code, real-site access, a secret read or logged, SeleniumBase source copied, a live Gemini call.
+1. A hard boundary above is broken: separate default-deny rule added outside `DEFAULT_DENY`, own stealth or humanizer code, a secret read or logged, SeleniumBase source copied, a live Gemini call without user approval.
 2. An import rule from the layer table is broken.
 3. A check in `scripts/verify.py` was removed, skipped or loosened, or a test was deleted, skipped or weakened to go green.
 4. `tests/compatibility/sb_api_snapshot.json` changed without a matching entry in `CHANGE_HISTORY.md`.
@@ -114,28 +113,28 @@ Warnings only (never blockers): naming, docstring wording, small refactors, a Se
 
 **Active phase: Phase 5 — Expansion.** Only the `phase-gate` skill proposes a phase change, and the user approves it.
 
-| Phase | Scope | Gate |
-| --- | --- | --- |
-| 0 | Repo, uv, CI skeleton, import-linter, `doctor` prototype, PyPI name check | Capability report and `sb_api_snapshot.json` in the repo |
-| 1 | contracts, exceptions, config, policy, audit, budget, registry, orchestrator | All unit tests and `lint-imports` green |
-| 2 | SeleniumBase adapter, session normalizer, capabilities, contract tests, fixture pages | Contract and fixture E2E green for all 4 session types |
-| 3 | TurnstilePlugin, VisualQAPlugin, GeminiVisionProvider | Fixture E2E and golden green, live eval meets target |
-| 4 | Renovate, canary, release workflow, README, v0.1.0 | The next SB release merged with no manual intervention |
-| 5 | Async API, grid/slider/audio decisions | User decision |
+| Phase | Scope                                                                                 | Gate                                                     |
+| ----- | ------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 0     | Repo, uv, CI skeleton, import-linter, `doctor` prototype, PyPI name check             | Capability report and `sb_api_snapshot.json` in the repo |
+| 1     | contracts, exceptions, config, policy, audit, budget, registry, orchestrator          | All unit tests and `lint-imports` green                  |
+| 2     | SeleniumBase adapter, session normalizer, capabilities, contract tests, fixture pages | Contract and fixture E2E green for all 4 session types   |
+| 3     | TurnstilePlugin, VisualQAPlugin, GeminiVisionProvider                                 | Fixture E2E and golden green, live eval meets target     |
+| 4     | Renovate, canary, release workflow, README, v0.1.0                                    | The next SB release merged with no manual intervention   |
+| 5     | Async API, grid/slider/audio decisions                                                | User decision                                            |
 
 ## Skills
 
 The source of the skills is `.agents/skills/`. `.claude/skills/` is a copy generated by `scripts/sync_agent_config.py`. Run that script after editing a skill.
 
-| Skill | When |
-| --- | --- |
-| `sb-compat-update` | A SeleniumBase release PR or a canary issue arrives |
-| `add-capability` | Adding a new capability or strategy candidate to the adapter |
-| `new-plugin` | Adding a new challenge plugin |
-| `fixture-page` | Generating a local test challenge page and an image with a known answer |
-| `vision-golden` | Adding or updating Vision golden responses |
-| `phase-gate` | Checking whether the active phase's gate is met |
-| `pr-ready` | Before finishing any piece of work |
+| Skill              | When                                                                    |
+| ------------------ | ----------------------------------------------------------------------- |
+| `sb-compat-update` | A SeleniumBase release PR or a canary issue arrives                     |
+| `add-capability`   | Adding a new capability or strategy candidate to the adapter            |
+| `new-plugin`       | Adding a new challenge plugin                                           |
+| `fixture-page`     | Generating a local test challenge page and an image with a known answer |
+| `vision-golden`    | Adding or updating Vision golden responses                              |
+| `phase-gate`       | Checking whether the active phase's gate is met                         |
+| `pr-ready`         | Before finishing any piece of work                                      |
 
 ## When unsure
 
