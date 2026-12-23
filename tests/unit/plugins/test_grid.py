@@ -23,6 +23,7 @@ from stealth_verify.contracts import (
     ExternalAIPolicy,
     FieldAnswer,
     IframeInfo,
+    PageElement,
     PageSnapshot,
     Policy,
     SolveContext,
@@ -534,6 +535,246 @@ def test_verify_passed_and_not_passed() -> None:
         plugin.verify(
             SolveContext(adapter=adapter_unchanged, snapshot=unchanged, attempt=1),
             base_det,
+        )
+        is False
+    )
+
+
+def _grid_full_snapshot(
+    *,
+    url: str = "https://example.com/grid",
+    images: tuple[PageElement, ...] = (),
+    buttons: tuple[PageElement, ...] = (),
+    controls: tuple[PageElement, ...] = (),
+    dom_summary: str = "",
+) -> PageSnapshot:
+    return PageSnapshot(
+        url=url,
+        domain="example.com",
+        title="Grid Test",
+        mode=make_snapshot().mode,
+        dom_summary=dom_summary,
+        images=images,
+        buttons=buttons,
+        controls=controls,
+        captured_at=0.0,
+    )
+
+
+def test_zero_hint_grid_detect_solve_verify_and_orchestrator() -> None:
+    plugin = GridPlugin()
+    tiles = tuple(
+        PageElement(
+            selector=f"#tile-{i}",
+            tag="img",
+            element_id=f"tile-{i}",
+            parent_group="#grid-box",
+            form_id="grid-form",
+            width=100,
+            height=100,
+            data_index=i - 1,
+        )
+        for i in range(1, 5)
+    )
+    submit = PageElement(
+        selector="#verify-btn",
+        tag="button",
+        element_id="verify-btn",
+        input_type="submit",
+        text="Verify",
+        form_id="grid-form",
+    )
+    before_snap = _grid_full_snapshot(images=tiles, buttons=(submit,))
+    after_snap = _grid_full_snapshot(dom_summary="Verified")
+
+    det = plugin.detect(before_snap, None)
+    assert det is not None
+    assert det.plugin == "grid"
+    assert det.challenge_type == ChallengeType.GRID
+    assert det.confidence == 0.75
+    assert det.tile_selectors == ("#tile-1", "#tile-2", "#tile-3", "#tile-4")
+    assert det.image_selector == "#grid-box"
+    assert det.submit_selector == "#verify-btn"
+
+    # Typed hint without selectors also auto-fills Detection selectors.
+    det_typed = plugin.detect(
+        before_snap, ChallengeHint(challenge_type=ChallengeType.GRID)
+    )
+    assert det_typed is not None
+    assert det_typed.confidence == 1.0
+    assert det_typed.tile_selectors == det.tile_selectors
+    assert det_typed.image_selector == "#grid-box"
+    assert det_typed.submit_selector == "#verify-btn"
+
+    # Navigation menu and 5-item list return None.
+    nav_buttons = tuple(
+        PageElement(
+            selector=f"#nav-{i}",
+            tag="button",
+            element_id=f"nav-{i}",
+            text=f"Item {i}",
+            parent_group="#main-nav",
+        )
+        for i in range(1, 5)
+    )
+    assert plugin.detect(_grid_full_snapshot(buttons=nav_buttons), None) is None
+    five_tiles = (
+        *tiles,
+        PageElement(
+            selector="#tile-5",
+            tag="img",
+            element_id="tile-5",
+            parent_group="#grid-box",
+            width=100,
+            height=100,
+        ),
+    )
+    assert plugin.detect(_grid_full_snapshot(images=five_tiles), None) is None
+
+    adapter = _RecordingBrowserAdapter(snapshots=[before_snap, after_snap])
+    vision = FakeVisionProvider(responses=[_grid_response("1, 3")])
+    orchestrator = _make_orchestrator(
+        plugin,
+        Policy(
+            allowed_domains=("example.com",),
+            plugins={"grid": True},
+            external_ai=ExternalAIPolicy(enabled=True, provider="gemini"),
+        ),
+        vision,
+    )
+    result = orchestrator.run(adapter, hint=None)
+
+    assert result.status == Status.SOLVED
+    assert result.plugin == "grid"
+    assert adapter.cropped == ["#grid-box"]
+    assert adapter.clicked == ["#tile-1", "#tile-3", "#verify-btn"]
+
+
+def test_zero_hint_grid_hint_precedence_and_concrete_verify() -> None:
+    plugin = GridPlugin()
+    tile_1 = PageElement(
+        selector="#auto-1",
+        tag="img",
+        element_id="auto-1",
+        parent_group="#auto-grid",
+    )
+    tile_2 = PageElement(
+        selector="#auto-2",
+        tag="img",
+        element_id="auto-2",
+        parent_group="#auto-grid",
+    )
+    bg_img = PageElement(
+        selector="#auto-grid-img",
+        tag="img",
+        element_id="auto-grid-img",
+    )
+    det = Detection(
+        plugin="grid",
+        challenge_type=ChallengeType.GRID,
+        confidence=0.75,
+        image_selector="#auto-grid-img",
+        submit_selector="#auto-submit",
+        tile_selectors=("#auto-1", "#auto-2"),
+    )
+    hint = ChallengeHint(
+        image_selector="#hint-img",
+        tile_selectors=("#hint-1", "#hint-2", "#hint-3"),
+        submit_selector="#hint-submit",
+    )
+    before = _grid_full_snapshot(
+        url="https://example.com/grid",
+        images=(tile_1, tile_2, bg_img),
+    )
+    adapter = _RecordingBrowserAdapter(snapshots=[before])
+    vision = FakeVisionProvider(responses=[_grid_response("3")])
+
+    plugin.solve(
+        SolveContext(
+            adapter=adapter, snapshot=before, attempt=1, hint=hint, vision=vision
+        ),
+        det,
+    )
+    assert adapter.cropped == ["#hint-img"]
+    assert adapter.clicked == ["#hint-3", "#hint-submit"]
+
+    # Verify False when a tile remains even if image vanished.
+    tiles_only = _grid_full_snapshot(url="https://example.com/grid", images=(tile_1,))
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingBrowserAdapter(snapshots=[tiles_only]),
+                snapshot=tiles_only,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+    # Verify False when grid image remains even if tiles vanished.
+    img_only = _grid_full_snapshot(url="https://example.com/grid", images=(bg_img,))
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingBrowserAdapter(snapshots=[img_only]),
+                snapshot=img_only,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+    # Verify True when both tiles and grid image are gone on the same URL.
+    cleared = _grid_full_snapshot(url="https://example.com/grid")
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingBrowserAdapter(snapshots=[cleared]),
+                snapshot=before,
+                attempt=1,
+            ),
+            det,
+        )
+        is True
+    )
+    # Verify True when URL changes after solve() even if selectors remain.
+    moved = _grid_full_snapshot(
+        url="https://example.com/done",
+        images=(tile_1, tile_2, bg_img),
+    )
+    plugin.solve(
+        SolveContext(
+            adapter=_RecordingBrowserAdapter(snapshots=[before]),
+            snapshot=before,
+            attempt=1,
+            vision=FakeVisionProvider(responses=[_grid_response("1")]),
+        ),
+        det,
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingBrowserAdapter(snapshots=[moved]),
+                snapshot=moved,
+                attempt=1,
+            ),
+            det,
+        )
+        is True
+    )
+    # Verify False when a new grid text marker appears even after URL change.
+    next_grid = _grid_full_snapshot(
+        url="https://example.com/grid-2",
+        dom_summary="Select all images with cars",
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingBrowserAdapter(snapshots=[next_grid]),
+                snapshot=before,
+                attempt=1,
+            ),
+            det,
         )
         is False
     )

@@ -11,12 +11,17 @@ from conftest import make_snapshot
 from stealth_verify.contracts import IframeInfo, InputField, PageElement, PageSnapshot
 from stealth_verify.plugins._auto_select import (
     AUDIO_SCORE_THRESHOLD,
+    GRID_SCORE_THRESHOLD,
+    GRID_VALID_SIZES,
     IMAGE_SCORE_THRESHOLD,
     INPUT_SCORE_THRESHOLD,
+    SLIDER_SCORE_THRESHOLD,
     SUBMIT_SCORE_THRESHOLD,
     find_answer_inputs,
     find_audio,
     find_challenge_image,
+    find_grid,
+    find_slider,
     find_submit_button,
     has_grid_challenge,
     has_provider_widget,
@@ -80,6 +85,9 @@ def test_thresholds_are_positive_constants() -> None:
     assert INPUT_SCORE_THRESHOLD > 0
     assert SUBMIT_SCORE_THRESHOLD > 0
     assert AUDIO_SCORE_THRESHOLD > 0
+    assert GRID_SCORE_THRESHOLD > 0
+    assert SLIDER_SCORE_THRESHOLD > 0
+    assert GRID_VALID_SIZES == frozenset({4, 6, 9, 12, 16})
 
 
 @pytest.mark.parametrize(
@@ -652,3 +660,324 @@ def test_pickers_are_deterministic() -> None:
         snap, anchor=img, inputs=(inp1,)
     )
     assert find_audio(snap) == find_audio(snap)
+
+
+@pytest.mark.parametrize("size", [4, 6, 9, 12, 16])
+def test_find_grid_accepts_valid_group_sizes(size: int) -> None:
+    tiles = tuple(
+        PageElement(
+            selector=f"#tile-{i}",
+            tag="img",
+            element_id=f"tile-{i}",
+            classes=("tile",),
+            parent_group="#grid-box",
+            form_id="grid-form",
+            width=100,
+            height=100,
+        )
+        for i in range(1, size + 1)
+    )
+    submit = PageElement(
+        selector="#verify-btn",
+        tag="button",
+        element_id="verify-btn",
+        input_type="submit",
+        text="Verify",
+        form_id="grid-form",
+    )
+    snap = _snap(images=tiles, buttons=(submit,))
+    result = find_grid(snap)
+    assert result is not None
+    tile_selectors, image_selector, submit_selector = result
+    assert tile_selectors == tuple(f"#tile-{i}" for i in range(1, size + 1))
+    assert image_selector == "#grid-box"
+    assert submit_selector == "#verify-btn"
+    assert has_grid_challenge(snap) is True
+
+
+@pytest.mark.parametrize("size", [5, 7])
+def test_find_grid_rejects_invalid_group_sizes(size: int) -> None:
+    tiles = tuple(
+        PageElement(
+            selector=f"#tile-{i}",
+            tag="img",
+            element_id=f"tile-{i}",
+            classes=("tile",),
+            parent_group="#grid-box",
+            data_index=i - 1,
+            width=100,
+            height=100,
+        )
+        for i in range(1, size + 1)
+    )
+    snap = _snap(images=tiles)
+    assert find_grid(snap) is None
+    assert has_grid_challenge(snap) is False
+
+
+def test_find_grid_orders_by_data_index_or_falls_back_to_dom_order() -> None:
+    tiles_indexed = (
+        PageElement(
+            selector="#t-b",
+            tag="button",
+            element_id="t-b",
+            parent_group="#puzzle-grid",
+            data_index=2,
+        ),
+        PageElement(
+            selector="#t-d",
+            tag="button",
+            element_id="t-d",
+            parent_group="#puzzle-grid",
+            data_index=0,
+        ),
+        PageElement(
+            selector="#t-a",
+            tag="button",
+            element_id="t-a",
+            parent_group="#puzzle-grid",
+            data_index=3,
+        ),
+        PageElement(
+            selector="#t-c",
+            tag="button",
+            element_id="t-c",
+            parent_group="#puzzle-grid",
+            data_index=1,
+        ),
+    )
+    res_indexed = find_grid(_snap(buttons=tiles_indexed))
+    assert res_indexed is not None
+    assert res_indexed[0] == ("#t-d", "#t-c", "#t-b", "#t-a")
+
+    tiles_partial = (
+        PageElement(
+            selector="#t-1",
+            tag="button",
+            element_id="t-1",
+            parent_group="#puzzle-grid",
+            data_index=3,
+        ),
+        PageElement(
+            selector="#t-2",
+            tag="button",
+            element_id="t-2",
+            parent_group="#puzzle-grid",
+            data_index=None,
+        ),
+        PageElement(
+            selector="#t-3",
+            tag="button",
+            element_id="t-3",
+            parent_group="#puzzle-grid",
+            data_index=1,
+        ),
+        PageElement(
+            selector="#t-4",
+            tag="button",
+            element_id="t-4",
+            parent_group="#puzzle-grid",
+            data_index=0,
+        ),
+    )
+    res_partial = find_grid(_snap(buttons=tiles_partial))
+    assert res_partial is not None
+    assert res_partial[0] == ("#t-1", "#t-2", "#t-3", "#t-4")
+
+
+def test_find_grid_rejects_dangerous_tile_and_nav_menus() -> None:
+    dangerous_tiles = (
+        PageElement(
+            selector="#tile-1",
+            tag="img",
+            element_id="tile-1",
+            parent_group="#grid-box",
+        ),
+        PageElement(
+            selector="#tile-2",
+            tag="img",
+            element_id="tile-2",
+            parent_group="#grid-box",
+        ),
+        PageElement(
+            selector="#tile-3",
+            tag="img",
+            element_id="tile-3",
+            parent_group="#grid-box",
+        ),
+        PageElement(
+            selector="#delete-tile",
+            tag="img",
+            element_id="delete-tile",
+            classes=("delete",),
+            parent_group="#grid-box",
+        ),
+    )
+    assert find_grid(_snap(images=dangerous_tiles)) is None
+
+    nav_buttons = tuple(
+        PageElement(
+            selector=f"#nav-{i}",
+            tag="button",
+            element_id=f"nav-{i}",
+            text=label,
+            parent_group="#main-nav",
+        )
+        for i, label in enumerate(("Home", "Docs", "Pricing", "About"), start=1)
+    )
+    assert find_grid(_snap(buttons=nav_buttons)) is None
+
+    plain_buttons = tuple(
+        PageElement(
+            selector=f"#link-{i}",
+            tag="button",
+            element_id=f"link-{i}",
+            text=label,
+            parent_group="#links",
+        )
+        for i, label in enumerate(("Home", "Docs", "Pricing", "About"), start=1)
+    )
+    assert find_grid(_snap(buttons=plain_buttons)) is None
+
+    tiny_icons = tuple(
+        PageElement(
+            selector=f"#icon-{i}",
+            tag="img",
+            element_id=f"icon-{i}",
+            parent_group="#icons",
+            width=16,
+            height=16,
+        )
+        for i in range(1, 5)
+    )
+    assert find_grid(_snap(images=tiny_icons)) is None
+
+
+def test_find_grid_prefers_largest_external_image_and_excludes_plain_verify_btn() -> (
+    None
+):
+    tiles = tuple(
+        PageElement(
+            selector=f"#tile-{i}",
+            tag="img",
+            element_id=f"tile-{i}",
+            parent_group="#grid-box",
+            form_id="grid-form",
+            width=80,
+            height=80,
+        )
+        for i in range(1, 10)
+    )
+    small_img = PageElement(
+        selector="#hint-thumb",
+        tag="img",
+        element_id="hint-thumb",
+        form_id="grid-form",
+        width=60,
+        height=60,
+    )
+    large_img = PageElement(
+        selector="#grid-img",
+        tag="img",
+        element_id="grid-img",
+        form_id="grid-form",
+        width=300,
+        height=300,
+    )
+    verify_btn = PageElement(
+        selector="#verify",
+        tag="button",
+        element_id="verify",
+        text="Verify",
+        parent_group="#grid-box",
+        form_id="grid-form",
+    )
+    res = find_grid(_snap(images=(*tiles, small_img, large_img), buttons=(verify_btn,)))
+    assert res == (tuple(f"#tile-{i}" for i in range(1, 10)), "#grid-img", "#verify")
+
+
+def test_find_slider_scores_controls_and_resolves_track_and_bg() -> None:
+    handle = PageElement(
+        selector="#slider-handle",
+        tag="div",
+        element_id="slider-handle",
+        role="slider",
+        classes=("slider-handle",),
+        parent_group="#slider-box",
+        form_id="slider-form",
+    )
+    track = PageElement(
+        selector="#slider-track",
+        tag="div",
+        element_id="slider-track",
+        classes=("slider-track",),
+        parent_group="#slider-box",
+        form_id="slider-form",
+    )
+    piece = PageElement(
+        selector="#slider-piece",
+        tag="img",
+        element_id="slider-piece",
+        classes=("puzzle-piece",),
+        parent_group="#slider-box",
+        form_id="slider-form",
+        width=40,
+        height=40,
+    )
+    bg = PageElement(
+        selector="#slider-bg",
+        tag="img",
+        element_id="slider-bg",
+        classes=("slider-bg",),
+        parent_group="#slider-box",
+        form_id="slider-form",
+        width=300,
+        height=150,
+    )
+    snap = _snap(controls=(track, handle), images=(piece, bg))
+    assert find_slider(snap) == ("#slider-handle", "#slider-piece", "#slider-bg")
+    assert has_slider_challenge(snap) is True
+
+    # Non-form control (aria-valuenow/draggable) with knob token + parent track.
+    knob = PageElement(
+        selector="#puzzle-knob",
+        tag="div",
+        element_id="puzzle-knob",
+        parent_group="#slider-track-wrap",
+    )
+    snap_parent_track = _snap(controls=(knob,))
+    assert find_slider(snap_parent_track) == (
+        "#puzzle-knob",
+        "#slider-track-wrap",
+        None,
+    )
+
+    # Dangerous control, plain range input, and provider widget are rejected.
+    assert (
+        find_slider(
+            _snap(
+                controls=(
+                    PageElement(
+                        selector="#delete-slider",
+                        tag="div",
+                        element_id="delete-slider",
+                        role="slider",
+                        classes=("slider-handle",),
+                    ),
+                    PageElement(
+                        selector="#volume",
+                        tag="input",
+                        element_id="volume",
+                        input_type="range",
+                    ),
+                    PageElement(
+                        selector="div:nth-of-type(1)",
+                        tag="div",
+                        classes=("g-recaptcha",),
+                    ),
+                )
+            )
+        )
+        is None
+    )
+    assert has_slider_challenge(_snap(controls=(track,))) is False

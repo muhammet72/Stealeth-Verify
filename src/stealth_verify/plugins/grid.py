@@ -17,6 +17,7 @@ from stealth_verify.contracts import (
     VisionRequest,
 )
 from stealth_verify.contracts.errors import RetryableError, TerminalError
+from stealth_verify.plugins._auto_select import find_grid
 from stealth_verify.plugins._text import sanitize_context
 
 _TILES_FIELD_ID = "tiles"
@@ -41,6 +42,7 @@ _GRID_TEXT_MARKERS: tuple[str, ...] = (
 )
 
 _CONFIDENCE_HINT = 1.0
+_CONFIDENCE_AUTO = 0.75
 _CONFIDENCE_HEURISTIC = 0.55
 
 
@@ -139,19 +141,34 @@ class GridPlugin(BasePlugin):
         }
     )
     sends_to_external_ai: ClassVar[bool] = True
+    _last_solve_url: str | None = None
 
     def detect(
         self, snap: PageSnapshot, hint: ChallengeHint | None
     ) -> Detection | None:
-        """Return a grid ``Detection`` from ``hint`` or conservative heuristics."""
+        """Return a grid ``Detection`` from ``hint``, auto-select, or heuristics."""
         if hint is not None:
             if hint.challenge_type == ChallengeType.GRID:
+                image_selector = hint.image_selector
+                submit_selector = hint.submit_selector
+                tile_selectors: tuple[str, ...] = ()
+                if not image_selector or not hint.tile_selectors:
+                    found = find_grid(snap)
+                    if found is not None:
+                        auto_tiles, auto_image, auto_submit = found
+                        if not hint.tile_selectors:
+                            tile_selectors = auto_tiles
+                        if not image_selector:
+                            image_selector = auto_image
+                        if not submit_selector:
+                            submit_selector = auto_submit
                 return Detection(
                     plugin=self.name,
                     challenge_type=ChallengeType.GRID,
                     confidence=_CONFIDENCE_HINT,
-                    image_selector=hint.image_selector,
-                    submit_selector=hint.submit_selector,
+                    image_selector=image_selector,
+                    submit_selector=submit_selector,
+                    tile_selectors=tile_selectors,
                 )
             if hint.challenge_type is not None:
                 return None
@@ -164,6 +181,18 @@ class GridPlugin(BasePlugin):
                     submit_selector=hint.submit_selector,
                 )
             return None
+
+        found = find_grid(snap)
+        if found is not None:
+            auto_tiles, auto_image, auto_submit = found
+            return Detection(
+                plugin=self.name,
+                challenge_type=ChallengeType.GRID,
+                confidence=_CONFIDENCE_AUTO,
+                image_selector=auto_image,
+                submit_selector=auto_submit,
+                tile_selectors=auto_tiles,
+            )
 
         matched_iframe = next(
             (iframe for iframe in snap.iframes if _is_grid_iframe(iframe)),
@@ -186,6 +215,7 @@ class GridPlugin(BasePlugin):
 
     def solve(self, ctx: SolveContext, det: Detection) -> None:
         """Crop the grid, ask Vision for 1-based tile indexes, and click them."""
+        self._last_solve_url = None
         if ctx.vision is None:
             raise TerminalError(
                 "GridPlugin requires an injected VisionProvider.",
@@ -193,12 +223,27 @@ class GridPlugin(BasePlugin):
             )
 
         hint = ctx.hint
+        image_selector = (
+            hint.image_selector.strip()
+            if hint is not None and hint.image_selector and hint.image_selector.strip()
+            else (det.image_selector.strip() if det.image_selector else "")
+        )
+        tile_selectors = (
+            hint.tile_selectors
+            if hint is not None and hint.tile_selectors
+            else det.tile_selectors
+        )
+        submit_selector = (
+            hint.submit_selector.strip()
+            if hint is not None
+            and hint.submit_selector
+            and hint.submit_selector.strip()
+            else (det.submit_selector.strip() if det.submit_selector else None)
+        )
         if (
-            hint is None
-            or not hint.image_selector
-            or not hint.image_selector.strip()
-            or not hint.tile_selectors
-            or any(not selector.strip() for selector in hint.tile_selectors)
+            not image_selector
+            or not tile_selectors
+            or any(not selector.strip() for selector in tile_selectors)
         ):
             raise TerminalError(
                 "GridPlugin requires ChallengeHint.image_selector and "
@@ -206,8 +251,8 @@ class GridPlugin(BasePlugin):
                 code="SV_CONFIG_INVALID",
             )
 
-        tile_count = len(hint.tile_selectors)
-        png = ctx.adapter.crop(hint.image_selector)
+        tile_count = len(tile_selectors)
+        png = ctx.adapter.crop(image_selector)
 
         label_text = sanitize_context(
             f"Select matching tiles as 1-based comma-separated indexes "
@@ -219,7 +264,7 @@ class GridPlugin(BasePlugin):
         )
         tiles_field = InputField(
             field_id=_TILES_FIELD_ID,
-            selector=hint.image_selector,
+            selector=image_selector,
             label_text=label_text,
             pattern=_TILES_PATTERN,
         )
@@ -247,25 +292,38 @@ class GridPlugin(BasePlugin):
 
         indexes = _parse_tile_indexes(answer.value, tile_count)
         for idx in indexes:
-            ctx.adapter.click(hint.tile_selectors[idx - 1])
-        if hint.submit_selector:
-            ctx.adapter.click(hint.submit_selector)
+            ctx.adapter.click(tile_selectors[idx - 1])
+        if submit_selector:
+            ctx.adapter.click(submit_selector)
+        self._last_solve_url = ctx.snapshot.url
 
     def verify(self, ctx: SolveContext, det: Detection) -> bool:
-        """Return True only when grid markers vanish or the URL/path advances.
+        """Return True only when grid markers/selectors vanish or the URL advances.
 
         Fetches a fresh snapshot via ``ctx.adapter.snapshot()``. Requires
-        concrete evidence relative to ``ctx.snapshot`` or ``det.iframe_selector``;
-        absence of error alone returns ``False``.
-
-        Note: when invoked from ``Orchestrator.run()``, ``ctx.snapshot`` is the
-        post-solve snapshot, so hint-based detections without an
-        ``iframe_selector`` cannot observe pre-solve URL or text transitions
-        without a future orchestrator/Detection change.
+        concrete evidence relative to ``ctx.snapshot``, ``det.iframe_selector``,
+        or auto-discovered selectors; absence of error alone returns ``False``.
         """
+        before_url = self._last_solve_url
+        self._last_solve_url = None
         fresh = ctx.adapter.snapshot()
         if _has_grid_markers(fresh, det.iframe_selector):
             return False
+        if det.tile_selectors:
+            if before_url and fresh.url and fresh.url != before_url:
+                return True
+            if fresh.url and ctx.snapshot.url and fresh.url != ctx.snapshot.url:
+                return True
+            fresh_elements = (*fresh.images, *fresh.buttons, *fresh.controls)
+            fresh_selectors = {el.selector for el in fresh_elements}
+            if any(sel in fresh_selectors for sel in det.tile_selectors):
+                return False
+            if det.image_selector is not None and (
+                det.image_selector in fresh_selectors
+                or any(el.parent_group == det.image_selector for el in fresh_elements)
+            ):
+                return False
+            return True
         if fresh.url and ctx.snapshot.url and fresh.url != ctx.snapshot.url:
             return True
         if _has_grid_markers(ctx.snapshot, det.iframe_selector):

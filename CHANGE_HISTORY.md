@@ -1311,3 +1311,21 @@ What was checked:
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 2)
 
+### 🕒 [2026-12-23 19:56] | Konu: Faz 3 - Zero-hint GridPlugin + SliderPlugin & concrete verify()
+- **Görev / Amaç**: Extend auto-discovery to grid tile groups and slider handles so Grid and Slider work with hint=None, keeping ChallengeHint precedence and the [cv] lazy-import behavior.
+- **Yapılan Değişiklikler**:
+  - Phase 3 meets every task and acceptance criterion. find_grid accepts groups of 4/6/9/12/16 non-dangerous tiles. It orders them by data_index when all are present, otherwise by DOM order. It rejects nav/menu groups, tiny icon groups and plain button groups, and resolves the submit button through find_submit_button. find_slider scores role='slider', non-form controls, range inputs and the slider/handle/knob/thumb tokens, rejects dangerous controls and provider widgets, and resolves the track/piece and background image. has_grid_challenge and has_slider_challenge now call the real finders, so VisualQA's cross-type exclusion is real. A new test (test_zero_hint_visual_qa_real_grid_and_slider_guards) confirms VisualQA does not claim grid or slider snapshots. Grid and Slider detect() use the hint first; a typed hint without selectors is auto-filled. hint=None uses auto-discovery at confidence 0.75, then falls back to the old heuristics at 0.55. solve() uses hint selectors first, then det selectors. verify() succeeds only on concrete clearance: the URL changed, or the tracked selectors are gone, and challenge text markers always force False. The cv2/numpy import is still lazy inside _cv_gap_offset, the offset_calculator seam is kept, and a zero-hint test confirms SV_EXTRA_MISSING. _auto_select imports only re and contracts, and lint-imports kept all 6 contracts. Existing grid/slider/visual_qa tests are still there and pass. verify.py exited 0 with 631 tests passed. No hard-boundary violation and no new dependencies.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `src/stealth_verify/plugins/_auto_select.py`
+  - `src/stealth_verify/plugins/grid.py`
+  - `src/stealth_verify/plugins/slider.py`
+  - `tests/unit/plugins/test_auto_select.py`
+  - `tests/unit/plugins/test_grid.py`
+  - `tests/unit/plugins/test_slider.py`
+  - `tests/unit/plugins/test_visual_qa.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Plugin instances keep _last_solve_url between solve() and verify(), so they are not safe for concurrent runs.; In find_grid, dangerous tiles are filtered before the size check.; The slider image picker leaves out the chosen track_selector so the background and the piece stay distinct.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

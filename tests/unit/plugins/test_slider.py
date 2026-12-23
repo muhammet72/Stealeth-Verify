@@ -17,6 +17,7 @@ from stealth_verify.contracts import (
     ChallengeType,
     Detection,
     IframeInfo,
+    PageElement,
     PageSnapshot,
     Policy,
     SolveContext,
@@ -480,3 +481,258 @@ def test_orchestrator_policy_and_capability_gating(
     assert res_ok.vision_calls == 0
     assert plugin.solve_calls == res_ok.attempts
     assert adapter_ok.dragged[0] == ("#slider-handle", 100, 0)
+
+
+def _slider_full_snapshot(
+    *,
+    url: str = "https://example.com/slider",
+    images: tuple[PageElement, ...] = (),
+    controls: tuple[PageElement, ...] = (),
+    buttons: tuple[PageElement, ...] = (),
+    dom_summary: str = "",
+) -> PageSnapshot:
+    return PageSnapshot(
+        url=url,
+        domain="example.com",
+        title="Slider Test",
+        mode=make_snapshot().mode,
+        dom_summary=dom_summary,
+        images=images,
+        controls=controls,
+        buttons=buttons,
+        captured_at=0.0,
+    )
+
+
+def test_zero_hint_slider_detect_solve_verify_and_orchestrator() -> None:
+    plugin = SliderPlugin(offset_calculator=lambda bg, piece: 123)
+    handle = PageElement(
+        selector="#slider-handle",
+        tag="div",
+        element_id="slider-handle",
+        role="slider",
+        classes=("slider-handle",),
+        parent_group="#slider-box",
+    )
+    track = PageElement(
+        selector="#slider-track",
+        tag="div",
+        element_id="slider-track",
+        classes=("slider-track",),
+        parent_group="#slider-box",
+    )
+    bg = PageElement(
+        selector="#slider-bg",
+        tag="img",
+        element_id="slider-bg",
+        classes=("slider-bg",),
+        parent_group="#slider-box",
+        width=300,
+        height=150,
+    )
+    before_snap = _slider_full_snapshot(controls=(handle, track), images=(bg,))
+    after_snap = _slider_full_snapshot(dom_summary="Verified")
+
+    det = plugin.detect(before_snap, None)
+    assert det is not None
+    assert det.plugin == "slider"
+    assert det.challenge_type == ChallengeType.SLIDER
+    assert det.confidence == 0.75
+    assert det.slider_selector == "#slider-handle"
+    assert det.track_selector == "#slider-track"
+    assert det.image_selector == "#slider-bg"
+
+    # Typed hint without selectors also auto-fills Detection selectors.
+    det_typed = plugin.detect(
+        before_snap, ChallengeHint(challenge_type=ChallengeType.SLIDER)
+    )
+    assert det_typed is not None
+    assert det_typed.confidence == 1.0
+    assert det_typed.slider_selector == "#slider-handle"
+    assert det_typed.track_selector == "#slider-track"
+    assert det_typed.image_selector == "#slider-bg"
+
+    # Plain range slider returns None.
+    plain_range = _slider_full_snapshot(
+        controls=(
+            PageElement(
+                selector="#volume",
+                tag="input",
+                element_id="volume",
+                input_type="range",
+            ),
+        )
+    )
+    assert plugin.detect(plain_range, None) is None
+
+    adapter = _RecordingSliderAdapter(
+        crops={"#slider-bg": b"BG", "#slider-track": b"TRACK"},
+        snapshots=[before_snap, after_snap],
+    )
+    res = _make_orchestrator(
+        plugin,
+        Policy(allowed_domains=("example.com",), plugins={"slider": True}),
+    ).run(adapter, hint=None)
+
+    assert res.status == Status.SOLVED
+    assert res.plugin == "slider"
+    assert adapter.cropped == ["#slider-bg", "#slider-track"]
+    assert adapter.dragged == [("#slider-handle", 123, 0)]
+
+
+def test_zero_hint_slider_missing_cv_extra_raises_sv_extra_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    plugin = SliderPlugin()
+    handle = PageElement(
+        selector="#slider-handle",
+        tag="div",
+        element_id="slider-handle",
+        role="slider",
+        classes=("slider-handle",),
+        parent_group="#slider-box",
+    )
+    bg = PageElement(
+        selector="#slider-bg",
+        tag="img",
+        element_id="slider-bg",
+        parent_group="#slider-box",
+    )
+    snap = _slider_full_snapshot(controls=(handle,), images=(bg,))
+    det = plugin.detect(snap, None)
+    assert det is not None
+    adapter = _RecordingSliderAdapter(snapshots=[snap])
+
+    with pytest.raises(TerminalError) as exc_info:
+        plugin.solve(
+            SolveContext(adapter=adapter, snapshot=snap, attempt=1, hint=None), det
+        )
+
+    assert exc_info.value.code == "SV_EXTRA_MISSING"
+    assert str(exc_info.value) == _EXACT_EXTRA_MISSING_MSG
+    assert adapter.dragged == []
+
+
+def test_zero_hint_slider_hint_precedence_and_concrete_verify() -> None:
+    plugin = SliderPlugin(offset_calculator=lambda bg, piece: 77)
+    handle = PageElement(
+        selector="#auto-handle",
+        tag="div",
+        element_id="auto-handle",
+        role="slider",
+        parent_group="#auto-box",
+    )
+    track = PageElement(
+        selector="#auto-track",
+        tag="div",
+        element_id="auto-track",
+        classes=("slider-track",),
+        parent_group="#auto-box",
+    )
+    det = Detection(
+        plugin="slider",
+        challenge_type=ChallengeType.SLIDER,
+        confidence=0.75,
+        slider_selector="#auto-handle",
+        track_selector="#auto-track",
+        image_selector="#auto-bg",
+    )
+    hint = ChallengeHint(
+        slider_selector="#hint-handle",
+        track_selector="#hint-piece",
+        image_selector="#hint-bg",
+    )
+    before = _slider_full_snapshot(
+        url="https://example.com/slider", controls=(handle, track)
+    )
+    adapter = _RecordingSliderAdapter(snapshots=[before])
+
+    plugin.solve(
+        SolveContext(adapter=adapter, snapshot=before, attempt=1, hint=hint), det
+    )
+    assert adapter.cropped == ["#hint-bg", "#hint-piece"]
+    assert adapter.dragged == [("#hint-handle", 77, 0)]
+
+    # Verify False when handle remains (track gone).
+    only_handle = _slider_full_snapshot(
+        url="https://example.com/slider", controls=(handle,)
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingSliderAdapter(snapshots=[only_handle]),
+                snapshot=only_handle,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+    # Verify False when track remains (handle gone).
+    only_track = _slider_full_snapshot(
+        url="https://example.com/slider", controls=(track,)
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingSliderAdapter(snapshots=[only_track]),
+                snapshot=only_track,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+    # Verify True when both handle and track are gone on same URL.
+    cleared = _slider_full_snapshot(url="https://example.com/slider")
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingSliderAdapter(snapshots=[cleared]),
+                snapshot=before,
+                attempt=1,
+            ),
+            det,
+        )
+        is True
+    )
+    # Verify True when URL changes after solve() even if selectors remain.
+    plugin.solve(
+        SolveContext(
+            adapter=_RecordingSliderAdapter(snapshots=[before]),
+            snapshot=before,
+            attempt=1,
+        ),
+        det,
+    )
+    moved = _slider_full_snapshot(
+        url="https://example.com/done", controls=(handle, track)
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingSliderAdapter(snapshots=[moved]),
+                snapshot=moved,
+                attempt=1,
+            ),
+            det,
+        )
+        is True
+    )
+    # Verify False when slider text marker persists even after URL change.
+    next_slider = _slider_full_snapshot(
+        url="https://example.com/slider-2",
+        dom_summary="Slide to verify",
+    )
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=_RecordingSliderAdapter(snapshots=[next_slider]),
+                snapshot=before,
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )

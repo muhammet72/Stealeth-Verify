@@ -1070,3 +1070,105 @@ def test_zero_hint_visual_qa_declines_login_turnstile_audio_and_stubs(
     monkeypatch.setattr(vqa_mod, "has_grid_challenge", lambda _s: False)
     monkeypatch.setattr(vqa_mod, "has_slider_challenge", lambda _s: True)
     assert plugin.detect(plain_challenge, None) is None
+
+
+def test_zero_hint_visual_qa_real_grid_and_slider_guards() -> None:
+    from stealth_verify.contracts import PageElement
+
+    plugin = VisualQAPlugin()
+
+    grid_tiles = tuple(
+        PageElement(
+            selector=f"#tile-{i}",
+            tag="img",
+            element_id=f"tile-{i}",
+            parent_group="#grid-box",
+            form_id="grid-form",
+            width=100,
+            height=100,
+            data_index=i - 1,
+        )
+        for i in range(1, 10)
+    )
+    grid_snap = _make_full_snapshot(
+        images=(
+            *grid_tiles,
+            PageElement(
+                selector="#captcha-img",
+                tag="img",
+                element_id="captcha-img",
+                width=220,
+                height=70,
+                form_id="f1",
+            ),
+        ),
+        inputs=(_make_field(field_id="captcha_code", selector="#captcha_code"),),
+        buttons=(
+            PageElement(
+                selector="#verify",
+                tag="button",
+                input_type="submit",
+                text="Verify",
+                form_id="f1",
+            ),
+        ),
+        controls=(
+            PageElement(
+                selector="#captcha_code",
+                tag="input",
+                element_id="captcha_code",
+                input_type="text",
+                form_id="f1",
+            ),
+        ),
+    )
+    assert plugin.detect(grid_snap, None) is None
+
+    slider_snap = _make_full_snapshot(
+        images=(
+            PageElement(
+                selector="#captcha-img",
+                tag="img",
+                element_id="captcha-img",
+                width=220,
+                height=70,
+                form_id="f1",
+            ),
+            PageElement(
+                selector="#slider-bg",
+                tag="img",
+                element_id="slider-bg",
+                parent_group="#slider-box",
+                width=300,
+                height=150,
+            ),
+        ),
+        inputs=(_make_field(field_id="captcha_code", selector="#captcha_code"),),
+        buttons=(
+            PageElement(
+                selector="#verify",
+                tag="button",
+                input_type="submit",
+                text="Verify",
+                form_id="f1",
+            ),
+        ),
+        controls=(
+            PageElement(
+                selector="#captcha_code",
+                tag="input",
+                element_id="captcha_code",
+                input_type="text",
+                form_id="f1",
+            ),
+            PageElement(
+                selector="#slider-handle",
+                tag="div",
+                element_id="slider-handle",
+                role="slider",
+                classes=("slider-handle",),
+                parent_group="#slider-box",
+            ),
+        ),
+    )
+    assert plugin.detect(slider_snap, None) is None

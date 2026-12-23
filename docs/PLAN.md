@@ -148,7 +148,7 @@ The registry order becomes turnstile(100), upstream_captcha(90), visual_qa(50), 
 - verify() returns False when the challenge elements remain and the URL is unchanged.
 - uv run python scripts/verify.py exits 0.
 
-### - [ ] Faz 3: Zero-hint GridPlugin + SliderPlugin & concrete verify()
+### - [x] Faz 3: Zero-hint GridPlugin + SliderPlugin & concrete verify()
 
 **Goal:** Extend auto-discovery to grid tile groups and slider handles so Grid and Slider work with hint=None, keeping ChallengeHint precedence and the [cv] lazy-import behavior.
 
