@@ -258,3 +258,32 @@ def test_visual_qa_e2e_flows(fixture_server: FixtureServer) -> None:
         assert result_e.error_code == "SV_POLICY_DOMAIN"
         assert result_e.vision_calls == 0
         assert blocked_stub.calls == 0
+
+
+def test_visual_qa_zero_hint_e2e(fixture_server: FixtureServer) -> None:
+    from seleniumbase import SB
+
+    expected_value, expected_parts = _load_meta_field()
+    challenge_url = f"{fixture_server.base_url}/visual_qa/color_plus_number/index.html"
+    stub = _StubVisionProvider(expected_value, expected_parts)
+    settings = Settings(
+        budget=Budget(max_attempts=2, max_vision_calls=2, max_total_seconds=60.0),
+        backoff_base_seconds=0.0,
+        backoff_max_seconds=0.0,
+    )
+    verifier = StealthVerifier(
+        settings=settings,
+        policy=_enabled_policy(),
+        vision_provider=stub,
+        sleep=_noop_sleep,
+        audit_sinks=(),
+    )
+
+    with _restore_sb_config(), SB(headless=True) as sb:
+        sb.open(challenge_url)
+        result = verifier.verify(sb)
+        assert result.status is Status.SOLVED
+        assert result.plugin == "visual_qa"
+        assert result.vision_calls == 1
+        assert stub.calls == 1
+        assert sb.get_text("#result").strip() == "ok"

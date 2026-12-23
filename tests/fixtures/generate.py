@@ -308,8 +308,98 @@ def render_grid_challenge(
     return comp_buf.getvalue(), tiles, meta
 
 
+def render_grid_challenge_html() -> str:
+    """Render deterministic ``grid/challenge/index.html`` with ``#gridTiles``."""
+    return (
+        "<!doctype html>\n"
+        '<html lang="en">\n'
+        "  <head>\n"
+        '    <meta charset="utf-8">\n'
+        "    <title>Synthetic Grid Verification</title>\n"
+        "    <style>\n"
+        "      body { font-family: sans-serif; margin: 24px; color: #1f2933; }\n"
+        "      .panel { max-width: 360px; padding: 16px; border: 1px solid #cbd2d9; }\n"
+        "      .grid { display: grid; grid-template-columns: repeat(2, 80px);"
+        " gap: 6px; margin-top: 12px; }\n"
+        "      .tile { padding: 0; border: 2px solid #9aa5b1; background: #fff;"
+        " cursor: pointer; width: 84px; height: 84px; }\n"
+        "      .tile.selected { border-color: #1d4ed8; }\n"
+        "      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }\n"
+        "    </style>\n"
+        "  </head>\n"
+        "  <body>\n"
+        '    <main class="panel">\n'
+        "      <h1>Select all images with circles</h1>\n"
+        '      <img id="gridImage" src="challenge.png"'
+        ' alt="Synthetic 2x2 grid challenge" width="160" height="160">\n'
+        '      <div id="gridTiles" class="grid" role="group" aria-label="Grid tiles">\n'
+        '        <button id="tile1" class="tile" type="button"'
+        ' data-index="1" aria-pressed="false">\n'
+        '          <img src="tile_1.png" alt="Tile 1" width="80" height="80">\n'
+        "        </button>\n"
+        '        <button id="tile2" class="tile" type="button"'
+        ' data-index="2" aria-pressed="false">\n'
+        '          <img src="tile_2.png" alt="Tile 2" width="80" height="80">\n'
+        "        </button>\n"
+        '        <button id="tile3" class="tile" type="button"'
+        ' data-index="3" aria-pressed="false">\n'
+        '          <img src="tile_3.png" alt="Tile 3" width="80" height="80">\n'
+        "        </button>\n"
+        '        <button id="tile4" class="tile" type="button"'
+        ' data-index="4" aria-pressed="false">\n'
+        '          <img src="tile_4.png" alt="Tile 4" width="80" height="80">\n'
+        "        </button>\n"
+        "      </div>\n"
+        '      <p id="error" class="error" role="alert"></p>\n'
+        '      <form id="gridForm" method="post" action="/submit/grid/challenge">\n'
+        '        <input id="tilesInput" name="tiles" type="hidden" value="">\n'
+        '        <button id="submitBtn" type="submit">Verify</button>\n'
+        "      </form>\n"
+        "    </main>\n"
+        "    <script>\n"
+        "      (function () {\n"
+        "        var params = new URLSearchParams(window.location.search);\n"
+        '        var form = document.getElementById("gridForm");\n'
+        '        var input = document.getElementById("tilesInput");\n'
+        "        var selected = [];\n"
+        "\n"
+        '        if (params.get("fail") === "1") {\n'
+        '          form.action = "/submit/grid/challenge?fail=1";\n'
+        "        }\n"
+        '        if (params.get("error") === "1") {\n'
+        '          document.getElementById("error").textContent ='
+        ' "Incorrect selection, please try again.";\n'
+        '          document.getElementById("gridImage").src ='
+        ' "challenge.png?r=" + Date.now();\n'
+        "        }\n"
+        "\n"
+        '        document.querySelectorAll(".tile").forEach(function (btn) {\n'
+        '          btn.addEventListener("click", function () {\n'
+        '            var idx = btn.getAttribute("data-index");\n'
+        "            var pos = selected.indexOf(idx);\n"
+        "            if (pos === -1) {\n"
+        "              selected.push(idx);\n"
+        '              btn.classList.add("selected");\n'
+        '              btn.setAttribute("aria-pressed", "true");\n'
+        "            } else {\n"
+        "              selected.splice(pos, 1);\n"
+        '              btn.classList.remove("selected");\n'
+        '              btn.setAttribute("aria-pressed", "false");\n'
+        "            }\n"
+        "            selected.sort(function (a, b) {"
+        " return Number(a) - Number(b); });\n"
+        '            input.value = selected.join(",");\n'
+        "          });\n"
+        "        });\n"
+        "      })();\n"
+        "    </script>\n"
+        "  </body>\n"
+        "</html>\n"
+    )
+
+
 def generate_grid_challenge() -> Path:
-    """Write ``grid/challenge/challenge.png``, tile PNGs, and ``meta.json``."""
+    """Write ``grid/challenge`` PNGs, ``index.html``, and ``meta.json``."""
     out_dir = PAGES_ROOT / "grid" / "challenge"
     out_dir.mkdir(parents=True, exist_ok=True)
     comp_bytes, tiles, meta = render_grid_challenge(GRID_SEED)
@@ -317,6 +407,7 @@ def generate_grid_challenge() -> Path:
     png_path.write_bytes(comp_bytes)
     for name, data in tiles.items():
         (out_dir / name).write_bytes(data)
+    (out_dir / "index.html").write_text(render_grid_challenge_html(), encoding="utf-8")
     (out_dir / "meta.json").write_text(
         json.dumps(meta, indent=2) + "\n", encoding="utf-8"
     )
@@ -433,17 +524,260 @@ def render_audio_challenge(seed: int = AUDIO_SEED) -> tuple[bytes, dict[str, Any
     return buf.getvalue(), meta
 
 
+def render_audio_challenge_html() -> str:
+    """Render deterministic ``audio/challenge/index.html`` with discoverable input."""
+    return (
+        "<!doctype html>\n"
+        '<html lang="en">\n'
+        "  <head>\n"
+        '    <meta charset="utf-8">\n'
+        "    <title>Synthetic Audio Verification</title>\n"
+        "    <style>\n"
+        "      body { font-family: sans-serif; margin: 24px; color: #1f2933; }\n"
+        "      .panel { max-width: 420px; padding: 16px; border: 1px solid #cbd2d9; }\n"
+        "      .field { margin-top: 12px; display: block; width: 100%;"
+        " box-sizing: border-box; }\n"
+        "      .error { color: #b00020; margin-top: 8px; min-height: 1.2em; }\n"
+        "    </style>\n"
+        "  </head>\n"
+        "  <body>\n"
+        '    <main class="panel">\n'
+        "      <h1>Enter the numbers you hear</h1>\n"
+        '      <audio id="challengeAudio" controls src="challenge.wav"></audio>\n'
+        '      <p id="error" class="error" role="alert"></p>\n'
+        '      <form id="audioForm" method="post" action="/submit/audio/challenge">\n'
+        '        <label for="audioInput">Digits</label>\n'
+        '        <input id="audioInput" class="field" name="audioInput" type="text"'
+        ' placeholder="Enter the numbers you hear" autocomplete="off">\n'
+        '        <button id="submitBtn" class="field" type="submit">Verify</button>\n'
+        "      </form>\n"
+        "    </main>\n"
+        "    <script>\n"
+        "      (function () {\n"
+        "        var params = new URLSearchParams(window.location.search);\n"
+        '        var form = document.getElementById("audioForm");\n'
+        '        if (params.get("fail") === "1") {\n'
+        '          form.action = "/submit/audio/challenge?fail=1";\n'
+        "        }\n"
+        '        if (params.get("error") === "1") {\n'
+        '          document.getElementById("error").textContent ='
+        ' "Incorrect audio answer, please try again.";\n'
+        '          document.getElementById("challengeAudio").src ='
+        ' "challenge.wav?r=" + Date.now();\n'
+        "        }\n"
+        "      })();\n"
+        "    </script>\n"
+        "  </body>\n"
+        "</html>\n"
+    )
+
+
 def generate_audio_challenge() -> Path:
-    """Write ``audio/challenge/challenge.wav`` and ``meta.json``."""
+    """Write ``audio/challenge/challenge.wav``, ``index.html``, and ``meta.json``."""
     out_dir = PAGES_ROOT / "audio" / "challenge"
     out_dir.mkdir(parents=True, exist_ok=True)
     wav_bytes, meta = render_audio_challenge(AUDIO_SEED)
     wav_path = out_dir / "challenge.wav"
     wav_path.write_bytes(wav_bytes)
+    (out_dir / "index.html").write_text(render_audio_challenge_html(), encoding="utf-8")
     (out_dir / "meta.json").write_text(
         json.dumps(meta, indent=2) + "\n", encoding="utf-8"
     )
     return wav_path
+
+
+UPSTREAM_CAPTCHA_CASES: tuple[str, ...] = (
+    "recaptcha",
+    "hcaptcha",
+    "datadome",
+    "friendly_captcha",
+    "funcaptcha",
+)
+
+
+@dataclass(frozen=True)
+class _UpstreamFixtureSpec:
+    case: str
+    title: str
+    heading: str
+    widget_id: str
+    widget_class: str
+    iframe_id: str
+    iframe_title: str
+    iframe_data_attr: str
+    token_id: str
+    token_tag: str
+    token_value: str
+    remove_iframe_on_clear: bool = False
+    expected_status: str = "unsupported"
+
+
+_UPSTREAM_SPECS: dict[str, _UpstreamFixtureSpec] = {
+    "recaptcha": _UpstreamFixtureSpec(
+        case="recaptcha",
+        title="Synthetic reCAPTCHA Fixture",
+        heading="Synthetic reCAPTCHA Check",
+        widget_id="rcWidget",
+        widget_class="g-recaptcha",
+        iframe_id="rcFrame",
+        iframe_title="reCAPTCHA",
+        iframe_data_attr='data-recaptcha-id="local-1"',
+        token_id="g-recaptcha-response",
+        token_tag="textarea",
+        token_value="synthetic-recaptcha-ok",
+    ),
+    "hcaptcha": _UpstreamFixtureSpec(
+        case="hcaptcha",
+        title="Synthetic hCaptcha Fixture",
+        heading="Synthetic hCaptcha Check",
+        widget_id="hcWidget",
+        widget_class="h-captcha",
+        iframe_id="hcFrame",
+        iframe_title="hCaptcha",
+        iframe_data_attr='data-hcaptcha-widget-id="local-1"',
+        token_id="h-captcha-response",
+        token_tag="textarea",
+        token_value="synthetic-hcaptcha-ok",
+    ),
+    "datadome": _UpstreamFixtureSpec(
+        case="datadome",
+        title="Synthetic DataDome Fixture",
+        heading="Synthetic DataDome Check",
+        widget_id="ddWidget",
+        widget_class="datadome-widget",
+        iframe_id="ddFrame",
+        iframe_title="DataDome",
+        iframe_data_attr='data-datadome-cid="local-1"',
+        token_id="ddToken",
+        token_tag="input",
+        token_value="synthetic-datadome-ok",
+        remove_iframe_on_clear=True,
+    ),
+    "friendly_captcha": _UpstreamFixtureSpec(
+        case="friendly_captcha",
+        title="Synthetic Friendly Captcha Fixture",
+        heading="Synthetic Friendly Captcha Check",
+        widget_id="frcWidget",
+        widget_class="frc-captcha",
+        iframe_id="frcFrame",
+        iframe_title="Friendly Captcha",
+        iframe_data_attr='data--frc-frame-id="local-1"',
+        token_id="frc-captcha-solution",
+        token_tag="input",
+        token_value="synthetic-frc-ok",
+    ),
+    "funcaptcha": _UpstreamFixtureSpec(
+        case="funcaptcha",
+        title="Synthetic FunCaptcha Fixture",
+        heading="Synthetic FunCaptcha Check",
+        widget_id="fcWidget",
+        widget_class="funcaptcha",
+        iframe_id="fcFrame",
+        iframe_title="FunCaptcha",
+        iframe_data_attr='data-fc-widget="local-1"',
+        token_id="fc-token",
+        token_tag="input",
+        token_value="synthetic-fc-ok",
+    ),
+}
+
+
+def render_upstream_captcha_case(case: str) -> tuple[str, dict[str, Any]]:
+    """Render deterministic local-only HTML and metadata for an upstream provider."""
+    spec = _UPSTREAM_SPECS[case]
+    if spec.token_tag == "textarea":
+        token_markup = (
+            f'      <textarea id="{spec.token_id}" name="{spec.token_id}"'
+            ' class="token-field" aria-label="Synthetic token"></textarea>\n'
+        )
+    else:
+        token_markup = (
+            f'      <input id="{spec.token_id}" name="{spec.token_id}"'
+            ' type="hidden" value="">\n'
+        )
+    remove_js = ""
+    if spec.remove_iframe_on_clear:
+        remove_js = (
+            f'          var frame = document.getElementById("{spec.iframe_id}");\n'
+            "          if (frame && frame.parentNode) {\n"
+            "            frame.parentNode.removeChild(frame);\n"
+            "          }\n"
+        )
+    html = (
+        "<!doctype html>\n"
+        '<html lang="en">\n'
+        "  <head>\n"
+        '    <meta charset="utf-8">\n'
+        f"    <title>{spec.title}</title>\n"
+        "    <style>\n"
+        "      body { font-family: sans-serif; margin: 24px; color: #1f2933; }\n"
+        "      .panel { max-width: 420px; padding: 16px; border: 1px solid #cbd2d9; }\n"
+        "      .frame { width: 320px; height: 70px; border: 1px solid #9aa5b1;"
+        " display: block; margin-top: 12px; }\n"
+        "      .token-field { display: block; width: 320px; height: 48px;"
+        " margin-top: 10px; }\n"
+        "      button { margin-top: 12px; }\n"
+        "    </style>\n"
+        "  </head>\n"
+        "  <body>\n"
+        '    <main class="panel">\n'
+        f"      <h1>{spec.heading}</h1>\n"
+        f'      <div id="{spec.widget_id}" class="{spec.widget_class}"'
+        ' data-sitekey="local-synthetic-key"></div>\n'
+        f'      <iframe id="{spec.iframe_id}" class="frame"'
+        f' title="{spec.iframe_title}" {spec.iframe_data_attr}'
+        ' srcdoc="<!doctype html><html><body>'
+        '<p>Local synthetic widget</p></body></html>"></iframe>\n'
+        f"{token_markup}"
+        '      <button id="simulateClear" type="button">Simulate clearance</button>\n'
+        '      <p id="result" aria-live="polite"></p>\n'
+        "    </main>\n"
+        "    <script>\n"
+        "      (function () {\n"
+        '        var btn = document.getElementById("simulateClear");\n'
+        f'        var token = document.getElementById("{spec.token_id}");\n'
+        '        var result = document.getElementById("result");\n'
+        '        btn.addEventListener("click", function () {\n'
+        f'          if (token) {{ token.value = "{spec.token_value}"; }}\n'
+        f"{remove_js}"
+        '          result.textContent = "ok";\n'
+        "        });\n"
+        "      })();\n"
+        "    </script>\n"
+        "  </body>\n"
+        "</html>\n"
+    )
+    meta: dict[str, Any] = {
+        "case": f"upstream_captcha_{spec.case}",
+        "plugin": "upstream_captcha",
+        "challenge_type": spec.case,
+        "expected_status": spec.expected_status,
+        "token_id": spec.token_id,
+        "iframe_id": spec.iframe_id,
+        "remove_iframe_on_clear": spec.remove_iframe_on_clear,
+        "generator": {"script": "tests/fixtures/generate.py", "seed": 0},
+    }
+    return html, meta
+
+
+def generate_upstream_captcha_case(case: str) -> Path:
+    """Write ``upstream_captcha/<case>/index.html`` and ``meta.json``."""
+    out_dir = PAGES_ROOT / "upstream_captcha" / case
+    out_dir.mkdir(parents=True, exist_ok=True)
+    html, meta = render_upstream_captcha_case(case)
+    html_path = out_dir / "index.html"
+    html_path.write_text(html, encoding="utf-8")
+    (out_dir / "meta.json").write_text(
+        json.dumps(meta, indent=2) + "\n", encoding="utf-8"
+    )
+    return html_path
+
+
+def _make_upstream_generator(case: str) -> Callable[[], Path]:
+    def _gen() -> Path:
+        return generate_upstream_captcha_case(case)
+
+    return _gen
 
 
 GENERATORS: dict[str, Callable[[], Path]] = {
@@ -452,6 +786,10 @@ GENERATORS: dict[str, Callable[[], Path]] = {
     "grid_challenge": generate_grid_challenge,
     "slider_challenge": generate_slider_challenge,
     "visual_qa_color_plus_number": generate_visual_qa_color_plus_number,
+    **{
+        f"upstream_captcha_{case}": _make_upstream_generator(case)
+        for case in UPSTREAM_CAPTCHA_CASES
+    },
 }
 
 

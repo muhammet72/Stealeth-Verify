@@ -118,3 +118,39 @@ def test_slider_e2e_flows(
         assert blocked.status is Status.BLOCKED
         assert blocked.plugin == "slider"
         assert blocked.error_code == "SV_POLICY_DOMAIN"
+
+
+def test_slider_zero_hint_e2e(
+    fixture_server: FixtureServer,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from seleniumbase import SB
+
+    monkeypatch.setitem(sys.modules, "cv2", None)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+
+    meta = json.loads(_META_PATH.read_text(encoding="utf-8"))
+    gap_x = int(meta["fields"]["offset"]["gap_x"])
+    challenge_url = f"{fixture_server.base_url}/slider/challenge/index.html"
+
+    captured_crops: list[tuple[int, int | None]] = []
+
+    def _deterministic_offset(bg_png: bytes, piece_png: bytes | None) -> int:
+        captured_crops.append((len(bg_png), len(piece_png) if piece_png else None))
+        return gap_x
+
+    verifier = StealthVerifier(
+        policy=Policy(allowed_domains=("127.0.0.1",)),
+        plugins=(SliderPlugin(offset_calculator=_deterministic_offset),),
+        audit_sinks=(),
+    )
+
+    with _restore_sb_config(), SB(headless=True) as sb:
+        sb.open(challenge_url)
+        result = verifier.verify(sb)
+        assert result.status is Status.SOLVED
+        assert result.plugin == "slider"
+        assert len(captured_crops) == 1
+        assert captured_crops[0][0] > 0
+        assert captured_crops[0][1] is not None and captured_crops[0][1] > 0
+        assert sb.get_text("#result").strip() == "ok"

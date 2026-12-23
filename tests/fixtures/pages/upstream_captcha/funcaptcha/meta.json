@@ -1,0 +1,13 @@
+{
+  "case": "upstream_captcha_funcaptcha",
+  "plugin": "upstream_captcha",
+  "challenge_type": "funcaptcha",
+  "expected_status": "unsupported",
+  "token_id": "fc-token",
+  "iframe_id": "fcFrame",
+  "remove_iframe_on_clear": false,
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 0
+  }
+}

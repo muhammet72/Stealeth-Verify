@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Synthetic Friendly Captcha Fixture</title>
+    <style>
+      body { font-family: sans-serif; margin: 24px; color: #1f2933; }
+      .panel { max-width: 420px; padding: 16px; border: 1px solid #cbd2d9; }
+      .frame { width: 320px; height: 70px; border: 1px solid #9aa5b1; display: block; margin-top: 12px; }
+      .token-field { display: block; width: 320px; height: 48px; margin-top: 10px; }
+      button { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <main class="panel">
+      <h1>Synthetic Friendly Captcha Check</h1>
+      <div id="frcWidget" class="frc-captcha" data-sitekey="local-synthetic-key"></div>
+      <iframe id="frcFrame" class="frame" title="Friendly Captcha" data--frc-frame-id="local-1" srcdoc="<!doctype html><html><body><p>Local synthetic widget</p></body></html>"></iframe>
+      <input id="frc-captcha-solution" name="frc-captcha-solution" type="hidden" value="">
+      <button id="simulateClear" type="button">Simulate clearance</button>
+      <p id="result" aria-live="polite"></p>
+    </main>
+    <script>
+      (function () {
+        var btn = document.getElementById("simulateClear");
+        var token = document.getElementById("frc-captcha-solution");
+        var result = document.getElementById("result");
+        btn.addEventListener("click", function () {
+          if (token) { token.value = "synthetic-frc-ok"; }
+          result.textContent = "ok";
+        });
+      })();
+    </script>
+  </body>
+</html>

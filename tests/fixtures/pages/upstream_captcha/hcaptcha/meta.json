@@ -1,0 +1,13 @@
+{
+  "case": "upstream_captcha_hcaptcha",
+  "plugin": "upstream_captcha",
+  "challenge_type": "hcaptcha",
+  "expected_status": "unsupported",
+  "token_id": "h-captcha-response",
+  "iframe_id": "hcFrame",
+  "remove_iframe_on_clear": false,
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 0
+  }
+}

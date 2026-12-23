@@ -1,0 +1,13 @@
+{
+  "case": "upstream_captcha_friendly_captcha",
+  "plugin": "upstream_captcha",
+  "challenge_type": "friendly_captcha",
+  "expected_status": "unsupported",
+  "token_id": "frc-captcha-solution",
+  "iframe_id": "frcFrame",
+  "remove_iframe_on_clear": false,
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 0
+  }
+}

@@ -2,7 +2,7 @@
   "project_name": "stealth-verify — Automatic CSS selector discovery & upstream captcha delegation (Option B + F1)",
   "planner_model": "claude-opus-5-5",
   "created_at": "2026-12-23T18:43:38+03:00",
-  "updated_at": "2026-12-23T20:09:53+03:00",
+  "updated_at": "2026-12-23T20:23:17+03:00",
   "phases": {
     "1": {
       "id": 1,
@@ -41,18 +41,18 @@
       "attempts": 1,
       "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-4-attempt-1.json",
       "review_model": "claude-opus-5-5",
-      "commit_sha": null,
+      "commit_sha": "291f624",
       "updated_at": "2026-12-23T20:09:53+03:00"
     },
     "5": {
       "id": 5,
       "title": "Zero-hint E2E, upstream_captcha synthetic fixtures & E2E, documentation",
-      "status": "PENDING",
-      "attempts": 0,
-      "report_path": null,
-      "review_model": null,
+      "status": "DONE",
+      "attempts": 1,
+      "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-5-attempt-1.json",
+      "review_model": "claude-opus-5-5",
       "commit_sha": null,
-      "updated_at": "2026-12-23T18:43:38+03:00"
+      "updated_at": "2026-12-23T20:23:17+03:00"
     }
   }
 }

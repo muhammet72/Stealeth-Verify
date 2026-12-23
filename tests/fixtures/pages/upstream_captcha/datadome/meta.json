@@ -1,0 +1,13 @@
+{
+  "case": "upstream_captcha_datadome",
+  "plugin": "upstream_captcha",
+  "challenge_type": "datadome",
+  "expected_status": "unsupported",
+  "token_id": "ddToken",
+  "iframe_id": "ddFrame",
+  "remove_iframe_on_clear": true,
+  "generator": {
+    "script": "tests/fixtures/generate.py",
+    "seed": 0
+  }
+}

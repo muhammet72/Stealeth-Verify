@@ -196,7 +196,7 @@ The registry order becomes turnstile(100), upstream_captcha(90), visual_qa(50), 
 - default_plugins() and the entry points include upstream_captcha, and uv.lock, version and dependencies are unchanged.
 - uv run python scripts/verify.py exits 0.
 
-### - [ ] Faz 5: Zero-hint E2E, upstream_captcha synthetic fixtures & E2E, documentation
+### - [x] Faz 5: Zero-hint E2E, upstream_captcha synthetic fixtures & E2E, documentation
 
 **Goal:** Prove zero-hint operation end to end with real headless SeleniumBase on loopback fixtures, cover upstream_captcha detection, delegation, verify and FunCaptcha UNSUPPORTED offline, and document the change.
 

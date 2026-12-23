@@ -152,3 +152,25 @@ def test_grid_e2e_flows(fixture_server: FixtureServer) -> None:
         assert blocked.plugin == "grid"
         assert blocked.error_code == "SV_POLICY_DOMAIN"
         assert blocked_vision.calls == 0
+
+
+def test_grid_zero_hint_e2e(fixture_server: FixtureServer) -> None:
+    from seleniumbase import SB
+
+    meta = json.loads(_META_PATH.read_text(encoding="utf-8"))
+    expected_tiles = str(meta["fields"]["tiles"]["value"])
+    challenge_url = f"{fixture_server.base_url}/grid/challenge/index.html"
+    vision = _FakeGridVision(expected_tiles)
+    verifier = StealthVerifier(
+        policy=Policy(allowed_domains=("127.0.0.1",)),
+        vision_provider=vision,
+        audit_sinks=(),
+    )
+
+    with _restore_sb_config(), SB(headless=True) as sb:
+        sb.open(challenge_url)
+        result = verifier.verify(sb)
+        assert result.status is Status.SOLVED
+        assert result.plugin == "grid"
+        assert vision.calls == 1
+        assert sb.get_text("#result").strip() == "ok"

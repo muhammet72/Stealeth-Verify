@@ -106,11 +106,11 @@ finally:
 
 ### Visual Q&A with `GeminiVisionProvider`
 
-`VisualQAPlugin` is opt-in and requires:
+`VisualQAPlugin` supports zero-hint auto-discovery for standard discoverable challenge pages and accepts an explicit `ChallengeHint` override when needed. It requires:
 
-1. `Policy.plugins["visual_qa"] = True` and an allowlisted domain.
+1. `Policy.plugins["visual_qa"] = True` and an allowlisted domain (when `DEFAULT_DENY = True`).
 2. `ExternalAIPolicy(enabled=True, provider="gemini")` (only the cropped challenge element and sanitized field context leave the host).
-3. `ChallengeHint` with `image_selector`, `input_selectors`, and `submit_selector` (`PageSnapshot` does not collect image or button elements automatically).
+3. Optional `ChallengeHint` with `image_selector`, `input_selectors`, and `submit_selector` (required only when auto-discovery cannot identify custom or unlabeled markup).
 4. `Settings` environment variables (`.env` files and secrets directories are never loaded automatically; supply them via the process environment or explicit `Settings(...)` kwargs):
    - `SV_GEMINI_API_KEY`: API key stored as a Pydantic `SecretStr`
    - `SV_VISION_MODEL_PRIMARY`: primary Vision model identifier (no hard-coded default)
@@ -173,9 +173,42 @@ async def run() -> None:
 asyncio.run(run())
 ```
 
+### Zero-hint auto-discovery
+
+When `hint=None`, `StealthVerifier().verify(sb)` enriches a single-pass `PageSnapshot` with sanitized `images`, `buttons`, `audios`, and `controls` metadata (`PageElement`) plus `IframeInfo.title` and `IframeInfo.data_attrs`, then runs the shared scoring helpers in `stealth_verify.plugins._auto_select`:
+
+- **`visual_qa`, `grid`, `slider`, and `audio`** auto-discover their required selectors (image/container, input fields, submit button, valid-size tile group with `4`/`6`/`9`/`12`/`16` tiles, slider handle/track/background, or `<audio>` element) and emit detections at confidence `0.75`. Pass an explicit `ChallengeHint` to override auto-discovery (`confidence = 1.0`).
+- **Auto-discovery limits**: pages whose widgets lack semantic keywords, ARIA roles, stable ancestor `id`/`data-testid`/`name` attributes, or recognizable `data-index`/`data-tile`/`data-idx` markers (for example, deeply custom canvas puzzles or unlabeled inputs) may fall back to heuristic detection (`0.55`) or require an explicit `ChallengeHint`. Plain `<input type="range">` controls are intentionally rejected to avoid false positives.
+- **Dangerous-control filtering**: `_auto_select.is_dangerous()` excludes elements matching action/logo terms such as `logout`, `log-out`, `signout`, `delete`, `remove`, `cancel`, `close`, `dismiss`, and `logo`. Known captcha-provider response token fields (`cf-turnstile-response`, `g-recaptcha-response`, `h-captcha-response`, `frc-captcha-solution`, `fc-token`, `funcaptcha-token`) and provider widget classes are never chosen as free-text answer inputs or grid tiles.
+
+```python
+from seleniumbase import SB
+from stealth_verify import StealthVerifier
+
+with SB(headless=True) as sb:
+    sb.open("https://portal.your-org.example")
+    # hint=None runs auto-discovery across all registered default_plugins().
+    result = StealthVerifier().verify(sb)
+    assert result.status is not None
+```
+
+### Upstream CAPTCHA providers (`upstream_captcha`)
+
+`UpstreamCaptchaPlugin` (`priority = 90`, `sends_to_external_ai = False`, `requires = frozenset()`) detects third-party widgets from sanitized snapshot metadata and delegates solving to SeleniumBase capabilities in `SOLVE_CHAIN` order (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`). It contains no stealth or humanizer code.
+
+| Provider | `ChallengeType` | Detection markers | Solving behavior |
+| --- | --- | --- | --- |
+| Google reCAPTCHA | `RECAPTCHA` | `recaptcha.net` iframe, corroborated `google.com` / `gstatic.com` iframe (requires iframe `title`, `g-recaptcha-response` token, or `.g-recaptcha` control), token input/textarea, or `.g-recaptcha` | Delegates to `SOLVE_CHAIN`; `UNSUPPORTED` / `SV_CAP_MISSING` if session lacks captcha capabilities |
+| hCaptcha / Incapsula | `HCAPTCHA` | `hcaptcha.com` iframe, `h-captcha-response` token input/textarea, or `.h-captcha` (`data-hcaptcha-widget-id` supporting) | Delegates to `SOLVE_CHAIN`; `UNSUPPORTED` / `SV_CAP_MISSING` if unavailable |
+| DataDome | `DATADOME` | `captcha-delivery.com` iframe (exact or subdomain host match only) | Delegates to `SOLVE_CHAIN`; `UNSUPPORTED` / `SV_CAP_MISSING` if unavailable |
+| Friendly Captcha | `FRIENDLY_CAPTCHA` | `friendlycaptcha.com` / `friendlycaptcha.eu` iframe, `frc-captcha-solution` token, or `.frc-captcha` (`data--frc-frame-id` supporting) | Delegates to `SOLVE_CHAIN`; `UNSUPPORTED` / `SV_CAP_MISSING` if unavailable |
+| FunCaptcha (Arkose Labs) | `FUNCAPTCHA` | `arkoselabs.com` / `funcaptcha.com` iframe, `fc-token` / `funcaptcha-token` token, or `.funcaptcha` (checked first) | **Not supported (F1):** raises `CapabilityMissingError(SV_CAP_MISSING)` before touching the adapter → `Status.UNSUPPORTED` |
+
+> **F1 — FunCaptcha `UNSUPPORTED`:** Upstream SeleniumBase `v4.60.4` contains no `funcaptcha` or `arkose` solver under `seleniumbase/`. `UpstreamCaptchaPlugin` detects FunCaptcha solely for classification and immediately returns `Status.UNSUPPORTED` with error code `SV_CAP_MISSING` (and `verify()` always returns `False`).
+
 ### Grid, Slider, and Audio plugins (opt-in)
 
-All five built-in plugins (`turnstile`, `visual_qa`, `grid`, `slider`, `audio`) are registered by default via `default_plugins()` and are allowed when `DEFAULT_DENY` is `False` (the default). When `DEFAULT_DENY = True`, explicit `Policy(...)` opt-in applies:
+All six built-in plugins (`turnstile`, `upstream_captcha`, `visual_qa`, `grid`, `slider`, `audio`) are registered by default via `default_plugins()` and are allowed when `DEFAULT_DENY` is `False` (the default). When `DEFAULT_DENY = True`, explicit `Policy(...)` opt-in applies:
 
 - **Grid (`grid`, core — no extra)**: crops the grid image, asks a `VisionProvider` for 1-based tile indexes, clicks them, and optionally clicks submit. Requires `Policy.plugins["grid"] = True` and `external_ai.enabled = True`.
 - **Slider (`slider`, optional `[cv]` extra)**: crops the background (and optional piece) image, computes horizontal offset via OpenCV (`cv2`/`numpy`, lazy-imported; or pass `SliderPlugin(offset_calculator=...)`), and drags the handle. Runs locally (`sends_to_external_ai = False`). Requires `Policy.plugins["slider"] = True`.
@@ -269,15 +302,16 @@ Exits `0` when SeleniumBase is installed (even if drift is reported) and `2` if 
 
 ## Supported challenges
 
-Built-in plugins (`turnstile`, `visual_qa`, `slider`, `grid`, `audio`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed and are allowed when `DEFAULT_DENY` is `False`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and load automatically when `DEFAULT_DENY` is `False` (or when listed in `Settings.enabled_plugins`).
+Built-in plugins (`turnstile`, `upstream_captcha`, `visual_qa`, `grid`, `slider`, `audio`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed and are allowed when `DEFAULT_DENY` is `False`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and load automatically when `DEFAULT_DENY` is `False` (or when listed in `Settings.enabled_plugins`).
 
 | Challenge | Plugin | Status | Notes |
 | --- | --- | --- | --- |
 | Cloudflare Turnstile | `turnstile` | Implemented | Delegates to SeleniumBase capabilities (`captcha.auto` → `captcha.gui_click` → `captcha.gui_keyboard`). Requires `Policy.plugins["turnstile"] = True`. |
-| Visual Q&A | `visual_qa` | Implemented (opt-in) | Crops only the target element and sends sanitized field context to `GeminiVisionProvider`. Requires `Policy.plugins["visual_qa"] = True`, `Policy.external_ai.enabled = True`, and `ChallengeHint(image_selector=..., input_selectors=..., submit_selector=...)`. |
-| Grid selection | `grid` | Implemented (opt-in) | Core (no extra). Crops the grid image, requests 1-based tile indexes from a `VisionProvider`, clicks tiles (+ optional submit). Requires `Policy.plugins["grid"] = True` and `Policy.external_ai.enabled = True`. |
-| Slider puzzle | `slider` | Implemented (opt-in) | Optional `[cv]` extra (lazy `cv2`/`numpy` import, or custom `offset_calculator`). Local only (`sends_to_external_ai = False`). Requires `Policy.plugins["slider"] = True`. |
-| Audio challenge | `audio` | Implemented (opt-in) | Optional `[audio]` / `[audio-local]` extras via `stealth_verify.providers`. Same-origin `media.read` + STT + type + submit. Requires `Policy.plugins["audio"] = True` and `Policy.external_ai.enabled = True`. |
+| Upstream CAPTCHAs (reCAPTCHA, hCaptcha, DataDome, Friendly Captcha, FunCaptcha) | `upstream_captcha` | Implemented (FunCaptcha `UNSUPPORTED`) | Priority `90`. Delegates reCAPTCHA/hCaptcha/DataDome/Friendly Captcha to `SOLVE_CHAIN`; FunCaptcha raises `SV_CAP_MISSING` (`Status.UNSUPPORTED`) before touching the adapter. |
+| Visual Q&A | `visual_qa` | Implemented (opt-in) | Zero-hint auto-discovery + optional `ChallengeHint` override. Crops only the target element and sends sanitized field context to `GeminiVisionProvider`. Requires `Policy.plugins["visual_qa"] = True` and `Policy.external_ai.enabled = True`. |
+| Grid selection | `grid` | Implemented (opt-in) | Core (no extra). Zero-hint auto-discovery + concrete `verify()`. Crops the grid image/container, requests 1-based tile indexes from a `VisionProvider`, clicks tiles (+ optional submit). Requires `Policy.plugins["grid"] = True` and `Policy.external_ai.enabled = True`. |
+| Slider puzzle | `slider` | Implemented (opt-in) | Optional `[cv]` extra (lazy `cv2`/`numpy` import, or custom `offset_calculator`). Zero-hint auto-discovery + concrete `verify()`. Local only (`sends_to_external_ai = False`). Requires `Policy.plugins["slider"] = True`. |
+| Audio challenge | `audio` | Implemented (opt-in) | Optional `[audio]` / `[audio-local]` extras via `stealth_verify.providers`. Zero-hint auto-discovery + same-origin `media.read` + STT + type + submit. Requires `Policy.plugins["audio"] = True` and `Policy.external_ai.enabled = True`. |
 
 ## Automated update pipeline
 

@@ -1349,3 +1349,27 @@ What was checked:
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-23 20:23] | Konu: Faz 5 - Zero-hint E2E, upstream_captcha synthetic fixtures & E2E, documentation
+- **Görev / Amaç**: Prove zero-hint operation end to end with real headless SeleniumBase on loopback fixtures, cover upstream_captcha detection, delegation, verify and FunCaptcha UNSUPPORTED offline, and document the change.
+- **Yapılan Değişiklikler**:
+  - Phase 5 meets every acceptance criterion. verify.py exited 0 with 703 tests passed, and sync_agent_config, ruff, mypy, lint-imports and doctor are all green. Zero-hint (hint=None) E2E tests for visual_qa, grid, slider and audio were added alongside the existing hint tests and assert Status.SOLVED. The diff only adds to the four E2E files; the hint tests are untouched. The grid and audio index.html changes (the #gridTiles container and the input placeholder) now come from generate.py, and test_fixtures_deterministic checks them byte-for-byte. Five upstream_captcha fixtures are generated deterministically. They use srcdoc iframes, title and data-* markers, and token inputs or textareas, with inline JS that fills the token on a local click. They contain no 'http' strings, and the existing rglob guard now also scans them. test_upstream_captcha_e2e.py uses real SeleniumBaseAdapter snapshots over loopback. It checks detection, checks that verify() is False before the simulated clearance and True after it, and checks UNSUPPORTED/SV_CAP_MISSING for the token providers and for FunCaptcha (F1), with no GUI or CDP solve. README, plugins/AGENTS.md and CHANGELOG [Unreleased] are updated, and the docs and CHANGELOG tests pass. No hard boundary is crossed, there are no new dependencies, nothing is weakened, and nothing needs Python 3.11+.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `CHANGELOG.md`
+  - `README.md`
+  - `src/stealth_verify/plugins/AGENTS.md`
+  - `tests/e2e/test_audio_e2e.py`
+  - `tests/e2e/test_grid_e2e.py`
+  - `tests/e2e/test_slider_e2e.py`
+  - `tests/e2e/test_visual_qa_e2e.py`
+  - `tests/fixtures/generate.py`
+  - `tests/fixtures/pages/audio/challenge/index.html`
+  - `tests/fixtures/pages/grid/challenge/index.html`
+  - `tests/unit/test_fixtures_deterministic.py`
+  - `tests/e2e/test_upstream_captcha_e2e.py`
+  - `tests/fixtures/pages/upstream_captcha/`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Offline fixtures cannot hold provider hostnames because the guard test rejects any 'http' in fixture HTML/JSON. DataDome matches only on iframe src_domain, so its E2E injects src_domain through model_copy, and the raw snapshot must not detect.; A headless SB(headless=True) session in WEBDRIVER mode has none of the SOLVE_CHAIN capabilities, so supported upstream providers return UNSUPPORTED/SV_CAP_MISSING in E2E.; verify() sees a token as filled from InputField.filled, and the raw token value must never appear in model_dump_json().
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+
