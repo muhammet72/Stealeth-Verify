@@ -1,4 +1,4 @@
-"""Priority-ordered plugin registry with default-deny entry-point discovery."""
+"""Priority-ordered plugin registry with entry-point discovery."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterable
 from typing import Any, Protocol
 
 from stealth_verify.contracts import BasePlugin, Capability
+from stealth_verify.core import policy as _policy_mod
 
 logger = logging.getLogger(__name__)
 
@@ -70,19 +71,20 @@ class PluginRegistry:
             registered.append(plugin)
 
         enabled = frozenset(enabled_plugins)
-        if enabled:
+        if enabled or not _policy_mod.DEFAULT_DENY:
             discover = (
                 _default_entry_points if entry_points_fn is None else entry_points_fn
             )
             for ep in discover():
                 ep_name = ep.name
-                if ep_name not in enabled:
+                if enabled and ep_name not in enabled:
                     continue
                 if ep_name in seen_names:
-                    logger.warning(
-                        "Skipping entry-point plugin %r: name already registered.",
-                        ep_name,
-                    )
+                    if ep_name in enabled:
+                        logger.warning(
+                            "Skipping entry-point plugin %r: name already registered.",
+                            ep_name,
+                        )
                     continue
                 instance = _load_entry_point(ep)
                 if instance is None:

@@ -39,6 +39,7 @@ from stealth_verify.core.exceptions import (
     StealthVerifyError,
     TerminalError,
 )
+from stealth_verify.core.policy import DEFAULT_DENY
 from stealth_verify.verifier import StealthVerifier
 
 if TYPE_CHECKING:
@@ -66,6 +67,7 @@ __all__ = [
     "CapabilityMissingError",
     "ChallengeHint",
     "ChallengeType",
+    "DEFAULT_DENY",
     "DebugPolicy",
     "Detection",
     "ExternalAIPolicy",

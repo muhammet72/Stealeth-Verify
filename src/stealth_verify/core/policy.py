@@ -1,4 +1,4 @@
-"""Default-deny policy engine for domain, plugin, AI, and mode permissions."""
+"""Policy engine and central ``DEFAULT_DENY`` switch for verification runs."""
 
 from __future__ import annotations
 
@@ -8,6 +8,12 @@ from types import MappingProxyType
 
 from stealth_verify.contracts import BasePlugin, DebugPolicy, PageSnapshot, Policy
 from stealth_verify.core.exceptions import PolicyViolationError
+
+# Central switch for default-deny enforcement across the project.
+# When False, no policy, registry, or test network checks block execution.
+# Set to True to re-enable strict allowlist/opt-in enforcement, or delete
+# this switch and its guarded branches to retire default-deny permanently.
+DEFAULT_DENY: bool = False
 
 
 @dataclass(frozen=True)
@@ -38,7 +44,11 @@ def _normalize_domain(raw: str) -> str:
 
 
 class PolicyEngine:
-    """Immutable, default-deny evaluator for solving and mode-switch policy."""
+    """Immutable evaluator for solving and mode-switch policy.
+
+    Controlled by the module-level ``DEFAULT_DENY`` switch: when ``False``,
+    every evaluation returns allowed without blocking.
+    """
 
     def __init__(self, policy: Policy) -> None:
         exact: set[str] = set()
@@ -72,7 +82,9 @@ class PolicyEngine:
         return True
 
     def domain_allowed(self, domain: str) -> bool:
-        """Return True only when ``domain`` matches the configured allowlist."""
+        """Return True unless ``DEFAULT_DENY`` is True and domain is not allowed."""
+        if not DEFAULT_DENY:
+            return True
         normalized = _normalize_domain(domain)
         if not normalized:
             return False
@@ -86,6 +98,12 @@ class PolicyEngine:
         self, snapshot: PageSnapshot, plugin: BasePlugin
     ) -> PolicyDecision:
         """Evaluate whether ``plugin`` may solve on ``snapshot``."""
+        if not DEFAULT_DENY:
+            return PolicyDecision(
+                allowed=True,
+                code=None,
+                reason=f"Allowed plugin {plugin.name} (DEFAULT_DENY is False)",
+            )
         domain = _normalize_domain(snapshot.domain)
         if not self.domain_allowed(domain):
             label = domain or "<empty>"
@@ -126,7 +144,7 @@ class PolicyEngine:
 
     def mode_switch_decision(self) -> PolicyDecision:
         """Return whether session mode switching is allowed by policy."""
-        if self._allow_mode_switch:
+        if not DEFAULT_DENY or self._allow_mode_switch:
             return PolicyDecision(
                 allowed=True,
                 code=None,
@@ -146,4 +164,4 @@ class PolicyEngine:
         return self._answer_format.get(normalized)
 
 
-__all__ = ["PolicyDecision", "PolicyEngine"]
+__all__ = ["DEFAULT_DENY", "PolicyDecision", "PolicyEngine"]

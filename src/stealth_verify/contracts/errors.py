@@ -86,7 +86,7 @@ class CapabilityMissingError(TerminalError):
 
 
 class PolicyViolationError(StealthVerifyError):
-    """Raised when the default-deny policy blocks an operation."""
+    """Raised when policy enforcement blocks an operation."""
 
     default_code: ClassVar[str] = "SV_POLICY_DOMAIN"
 

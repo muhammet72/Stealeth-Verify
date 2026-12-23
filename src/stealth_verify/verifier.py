@@ -96,11 +96,22 @@ class StealthVerifier:
             from stealth_verify.providers.gemini_vision import GeminiVisionProvider
 
             resolved_vision = GeminiVisionProvider.from_settings(resolved_settings)
+        resolved_entry_points = entry_points_fn
+        if (
+            plugins is not None
+            and resolved_entry_points is None
+            and not resolved_settings.enabled_plugins
+        ):
+
+            def _no_entry_points() -> tuple[EntryPointLike, ...]:
+                return ()
+
+            resolved_entry_points = _no_entry_points
         policy_engine = PolicyEngine(resolved_policy)
         registry = PluginRegistry(
             builtin=resolved_plugins,
             enabled_plugins=resolved_settings.enabled_plugins,
-            entry_points_fn=entry_points_fn,
+            entry_points_fn=resolved_entry_points,
         )
         orchestrator = Orchestrator(
             registry=registry,
@@ -153,7 +164,7 @@ class StealthVerifier:
             adapter = SeleniumBaseAdapter(
                 session,
                 locks=self._session_locks,
-                allow_mode_switch=self._policy.allow_mode_switch,
+                allow_mode_switch=self._policy_engine.mode_switch_decision().allowed,
                 on_event=_log_adapter_event,
             )
         if hint is not None and not isinstance(hint, ChallengeHint):

@@ -33,8 +33,9 @@ class Settings(BaseSettings):
     enabled_plugins: tuple[str, ...] = Field(
         default=(),
         description=(
-            "Explicit allowlist of third-party plugin names permitted to load; "
-            "solving permission is still governed by Policy."
+            "Optional list of third-party plugin names to load; when empty and "
+            "DEFAULT_DENY is False, discovered valid entry-point plugins load "
+            "automatically."
         ),
     )
     budget: Budget = Field(

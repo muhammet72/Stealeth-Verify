@@ -438,7 +438,7 @@ class DebugPolicy(BaseModel):
 
 
 class Policy(BaseModel):
-    """Default-deny policy configuration for authorized verification."""
+    """Policy configuration for verification runs (enforced if DEFAULT_DENY=True)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
