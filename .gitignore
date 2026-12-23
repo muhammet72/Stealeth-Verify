@@ -11,24 +11,52 @@ CLAUDE.local.md
 # Secrets
 .env
 .env.*
+!.env.example
+*.pem
+*.key
 
 # Python
 __pycache__/
 *.py[cod]
+*.so
 .venv/
+venv/
 dist/
 build/
+.eggs/
 *.egg-info/
+.import_linter_cache/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 .coverage
+.coverage.*
+coverage.xml
 htmlcov/
 
 # SeleniumBase output
 latest_logs/
 archived_logs/
 downloaded_files/
+recordings/
+visual_baseline/
+chromedriver.log
+geckodriver.log
 
 # Tool output
 doctor.json
+capability-diff.md
+eval-report.json
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
