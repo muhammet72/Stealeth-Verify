@@ -436,7 +436,7 @@ Policy(
 ### Rules
 
 - **Domain matching:** exact host names and `*.` patterns are supported, and matching is re-checked on every snapshot. If a challenge redirects to another domain, permission is re-evaluated too.
-- **External AI:** disabled by default. When enabled, only the crop is sent. A plugin with `sends_to_external_ai=True` cannot run without this permission.
+- **External AI:** allowed when `DEFAULT_DENY` is `False`; when `DEFAULT_DENY` is `True`, disabled unless `external_ai.enabled=True`. Only the crop is sent (`send="crop_only"`).
 - **Masking:** in debug screenshots, every input value (passwords, emails, ID numbers and so on) is covered with a black box. Query strings are removed from URLs.
 - **Secrets:** the Gemini API key is read from env as a `SecretStr`. It is never written to logs, repr output or debug artifacts.
 - **Mode switching:** the adapter may not switch from UC to CDP while `allow_mode_switch` is off.

@@ -23,10 +23,10 @@ from stealth_verify.contracts import (
     VisionRequest,
     VisionResponse,
 )
+from stealth_verify.core import policy as policy_mod
 from stealth_verify.core.audit import AuditRecord, CallbackAuditSink
 from stealth_verify.core.exceptions import RetryableError, TerminalError
 from stealth_verify.core.orchestrator import Orchestrator
-from stealth_verify.core import policy as policy_mod
 from stealth_verify.core.policy import PolicyEngine
 from stealth_verify.core.registry import PluginRegistry
 from stealth_verify.verifier import StealthVerifier
