@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from typing import Literal
 from urllib.parse import urlsplit, urlunsplit
 
@@ -72,6 +73,12 @@ class Status(StrEnum):
     BUDGET_EXCEEDED = "budget_exceeded"
 
 
+def _sanitize_element_text(text: str, max_len: int = _MAX_CONTEXT_TEXT_LEN) -> str:
+    """Strip control (``Cc``) and invisible format (``Cf``) chars and truncate."""
+    cleaned = "".join(ch for ch in text if unicodedata.category(ch) not in {"Cc", "Cf"})
+    return cleaned[:max_len]
+
+
 class ChallengeType(StrEnum):
     """Category of verification challenge detected on a page."""
 
@@ -82,6 +89,69 @@ class ChallengeType(StrEnum):
     GRID = "grid"
     SLIDER = "slider"
     AUDIO = "audio"
+    RECAPTCHA = "recaptcha"
+    HCAPTCHA = "hcaptcha"
+    DATADOME = "datadome"
+    FRIENDLY_CAPTCHA = "friendly_captcha"
+    FUNCAPTCHA = "funcaptcha"
+
+
+class PageElement(BaseModel):
+    """Sanitized metadata for a relevant DOM element captured in a snapshot."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    selector: str = Field(description="CSS selector targeting the element.")
+    tag: str = Field(description="Lowercased HTML tag name.")
+    role: str | None = Field(
+        default=None, description="Element ARIA role attribute, if present."
+    )
+    element_id: str | None = Field(
+        default=None, description="Element HTML id attribute, if present."
+    )
+    name: str | None = Field(
+        default=None, description="Element HTML name attribute, if present."
+    )
+    input_type: str | None = Field(
+        default=None, description="Element HTML type attribute, if present."
+    )
+    form_id: str | None = Field(
+        default=None,
+        description="Enclosing form id or name attribute, if present.",
+    )
+    parent_group: str | None = Field(
+        default=None,
+        description="Nearest ancestor element's stable CSS selector, if present.",
+    )
+    classes: tuple[str, ...] = Field(
+        default=(), description="CSS class tokens declared on the element."
+    )
+    text: str = Field(
+        default="",
+        description="Sanitized visible element text truncated to 200 characters.",
+    )
+    width: int | None = Field(
+        default=None,
+        ge=0,
+        description="Integer HTML width attribute in pixels, if present.",
+    )
+    height: int | None = Field(
+        default=None,
+        ge=0,
+        description="Integer HTML height attribute in pixels, if present.",
+    )
+    data_index: int | None = Field(
+        default=None,
+        ge=0,
+        description=(
+            "Integer index from data-index, data-tile, or data-idx, if present."
+        ),
+    )
+
+    @field_validator("text")
+    @classmethod
+    def _clean_text(cls, value: str) -> str:
+        return _sanitize_element_text(value)
 
 
 class InputField(BaseModel):
@@ -133,6 +203,13 @@ class IframeInfo(BaseModel):
     title: str | None = Field(
         default=None, description="Iframe title attribute, if present."
     )
+    data_attrs: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Sorted, deduplicated data-* attribute names present on the iframe "
+            "(attribute names only; never values)."
+        ),
+    )
 
 
 class PageSnapshot(BaseModel):
@@ -158,6 +235,18 @@ class PageSnapshot(BaseModel):
     )
     inputs: tuple[InputField, ...] = Field(
         default=(), description="Relevant input fields detected on the page."
+    )
+    images: tuple[PageElement, ...] = Field(
+        default=(), description="Candidate image elements detected on the page."
+    )
+    buttons: tuple[PageElement, ...] = Field(
+        default=(), description="Candidate button elements detected on the page."
+    )
+    audios: tuple[PageElement, ...] = Field(
+        default=(), description="Candidate audio elements detected on the page."
+    )
+    controls: tuple[PageElement, ...] = Field(
+        default=(), description="Candidate interactive controls detected on the page."
     )
     captured_at: float = Field(description="Timestamp when the snapshot was captured.")
 

@@ -18,7 +18,12 @@
     "visual_qa",
     "grid",
     "slider",
-    "audio"
+    "audio",
+    "recaptcha",
+    "hcaptcha",
+    "datadome",
+    "friendly_captcha",
+    "funcaptcha"
   ],
   "SessionMode": [
     "webdriver",

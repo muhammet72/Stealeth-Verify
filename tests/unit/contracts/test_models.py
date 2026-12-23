@@ -20,6 +20,7 @@ from stealth_verify.contracts import (
     FieldAnswer,
     IframeInfo,
     InputField,
+    PageElement,
     PageSnapshot,
     Policy,
     SessionMode,
@@ -44,6 +45,7 @@ def _sample_instances() -> list[BaseModel]:
     iframe = IframeInfo(
         selector="iframe.cf", name="cf", src_domain="challenges.example.com", title="t"
     )
+    elem = PageElement(selector="#btn", tag="button", text="Verify")
     snap = PageSnapshot(
         url="https://example.com/login",
         domain="example.com",
@@ -52,6 +54,7 @@ def _sample_instances() -> list[BaseModel]:
         dom_summary="<form/>",
         iframes=(iframe,),
         inputs=(field,),
+        buttons=(elem,),
         captured_at=1.0,
     )
     answer = FieldAnswer(value="Mavi99214", parts=("Mavi", "99214"), confidence=0.9)
@@ -59,6 +62,7 @@ def _sample_instances() -> list[BaseModel]:
     return [
         field,
         iframe,
+        elem,
         snap,
         answer,
         VisionRequest(
@@ -116,6 +120,7 @@ def test_all_expected_models_are_exported_and_frozen() -> None:
         "FieldAnswer",
         "IframeInfo",
         "InputField",
+        "PageElement",
         "PageSnapshot",
         "Policy",
         "VerificationResult",
@@ -454,3 +459,70 @@ def test_challenge_type_audio_and_hint_audio_selector() -> None:
 
     schema_props = set(ChallengeHint.model_json_schema()["properties"])
     assert "audio_selector" in schema_props
+
+
+def test_page_element_frozen_extra_forbid_text_truncation_and_bounds() -> None:
+    raw = "A\x00\u200b" + ("x" * 250)
+    elem = PageElement(
+        selector="#tile1",
+        tag="img",
+        role="img",
+        element_id="tile1",
+        classes=("tile", "active"),
+        text=raw,
+        width=100,
+        height=80,
+        data_index=0,
+    )
+    assert len(elem.text) == 200
+    assert "\x00" not in elem.text
+    assert "\u200b" not in elem.text
+    assert elem.text.startswith("Ax")
+
+    with pytest.raises(ValidationError):
+        elem.tag = "div"  # type: ignore[misc]
+
+    with pytest.raises(ValidationError):
+        PageElement(selector="#x", tag="div", extra_attr="nope")  # type: ignore[call-arg]
+
+    for kwargs in ({"width": -1}, {"height": -1}, {"data_index": -1}):
+        with pytest.raises(ValidationError):
+            PageElement(selector="#x", tag="img", **kwargs)
+
+
+def test_faz1_defaults_backward_compat_and_challenge_types() -> None:
+    snap = PageSnapshot(
+        url="https://example.com/",
+        domain="example.com",
+        title="T",
+        mode=SessionMode.CDP,
+        dom_summary="",
+        captured_at=0.0,
+    )
+    assert snap.images == ()
+    assert snap.buttons == ()
+    assert snap.audios == ()
+    assert snap.controls == ()
+
+    iframe = IframeInfo(selector="iframe:nth-of-type(1)")
+    assert iframe.data_attrs == ()
+
+    det = Detection(
+        plugin="p",
+        challenge_type=ChallengeType.TURNSTILE,
+        confidence=0.9,
+    )
+    assert det.tile_selectors == ()
+    assert det.slider_selector is None
+    assert det.track_selector is None
+    assert det.audio_selector is None
+
+    members = [m.value for m in ChallengeType]
+    assert members[-6:] == [
+        "audio",
+        "recaptcha",
+        "hcaptcha",
+        "datadome",
+        "friendly_captcha",
+        "funcaptcha",
+    ]

@@ -1,258 +1,220 @@
-# stealth-verify — Roadmap Phase 5 (Expansion): AsyncStealthVerifier, GridPlugin, SliderPlugin, AudioPlugin
+# stealth-verify — Automatic CSS selector discovery & upstream captcha delegation (Option B + F1)
 
 - **Planner Model:** `claude-opus-5-5`
-- **Generated At:** `2026-12-22 19:44`
+- **Generated At:** `2026-12-23 18:43`
 - **Global Verify Command:** `uv run python scripts/verify.py`
 
 ## Original Request
 
-# Roadmap Phase 5 — Expansion (`AsyncStealthVerifier`, `GridPlugin`, `SliderPlugin`, `AudioPlugin`)
+# Feature Request: Automatic CSS Selector Discovery & Upstream Captcha Delegation (Option B + F1)
 
-Create an ordered execution plan with **EXACTLY 5 phases** (`id` 1..5). Every phase MUST use:
-- `verify_cmd`: `"uv run python scripts/verify.py"`
-- `global_verify_cmd`: `"uv run python scripts/verify.py"`
+## Goal
+Enable zero-hint `StealthVerifier().verify(sb)` across all verification plugins while keeping 100% backward compatibility with explicit `ChallengeHint`:
+1. Enrich `PageSnapshot` in a single HTML parse pass so plugins see `images`, `buttons`, `audios`, `controls`, and `IframeInfo.data_attrs`.
+2. Add scored, threshold-gated automatic CSS selector discovery for `VisualQAPlugin`, `AudioPlugin`, `GridPlugin`, and `SliderPlugin` (with negative filtering against dangerous controls such as `logout`, `delete`, `cancel`, `close`, `logo`).
+3. Add `UpstreamCaptchaPlugin` (`priority = 90`, `requires = frozenset()`, `sends_to_external_ai = False`) that delegates SeleniumBase's built-in standard widgets (`reCAPTCHA`, `hCaptcha / Incapsula`, `DataDome`, `Friendly Captcha`) to `SOLVE_CHAIN`, and implements **F1** for `FunCaptcha` (`Arkose Labs`): detect and classify as `ChallengeType.FUNCAPTCHA`, then raise `CapabilityMissingError("FunCaptcha (Arkose Labs) solving is not supported by upstream SeleniumBase.", code="SV_CAP_MISSING")` in `solve()` so `Orchestrator` returns `Status.UNSUPPORTED` cleanly (never faking a solve).
 
-## Context & Hard Boundaries (Never Relax)
-- Base branch/commit: `loop/phase-4` @ `3cebaff`, working on `loop/phase-5`.
-- Python `>=3.10` strictly (NO `enum.StrEnum`, `typing.Self`, `typing.override`, `tomllib`, `except*`, or PEP 695 syntax — `ruff` bans them).
-- Layer import rules enforced by `.importlinter` and `tests/unit/test_layering.py`:
-  - `contracts`: stdlib, pydantic, typing_extensions only.
-  - `core`: `contracts` only (100% I/O-free; NO pydantic, NO config, NO verifier, NO adapters/providers/plugins, NO external SDKs — even inside `TYPE_CHECKING`).
-  - `adapters`, `providers`, `plugins`: mutually independent (`outer-layers-independence`).
-- Zero live API calls (NO live Gemini or live STT network requests; all tests run offline under `block_outbound_network`).
-- Zero real-site access; zero custom stealth/humanizer code; zero edits to SeleniumBase source; zero secrets read/logged.
-- Zero changes to the 7 core runtime dependencies in `pyproject.toml` (`seleniumbase`, `google-genai`, `pillow`, `pydantic`, `pydantic-settings`, `httpx`, `typing-extensions`) and keep package version `0.1.0`.
-- Preserve ALL 33 existing entries in `tests/compatibility/sb_api_snapshot.json` untouched; only additive entries are permitted, and any snapshot update MUST include a matching entry in `CHANGE_HISTORY.md` (Rubric #4).
-- Windows cp1254 gotcha: run `uv run` with `PYTHONUTF8=1` when invoking pytest directly; `scripts/verify.py` already handles `PYTHONPATH`.
-- `tests/unit/test_fixtures_deterministic.py` scans every `.html` and `.json` under `tests/fixtures/pages/` for the substring `http` — keep all fixture HTML/JSON completely free of `http`.
-- `tests/unit/test_packaging.py` pins `Version == "0.1.0"`, the exact 7 `EXPECTED_RUNTIME_DEPS`, and `EXPECTED_ENTRY_POINTS`.
-- `tests/unit/test_docs.py` runs `ast.parse` on every `python` fenced block in `README.md` and requires `## [Unreleased]` above `## [0.1.0] - 2026-12-22` in `CHANGELOG.md`.
+## Hard Boundaries & Context
+- Active branch: `feat/auto-selector-discovery`, created from clean `feat/remove-default-deny` (`fcff543`).
+- Central `stealth_verify.core.policy.DEFAULT_DENY` is `False` by default — preserve that exact behavior. Do NOT re-introduce separate default-deny rules.
+- Zero new runtime or optional dependencies: keep all 7 core runtime deps and existing `[cv]`, `[audio]`, `[audio-local]` extras unchanged; keep version `0.1.0`; do NOT modify `uv.lock`.
+- Python `>=3.10` (`stealth_verify.contracts._compat.StrEnum`, `typing_extensions.Self`, no 3.11+ syntax).
+- Strict layer boundaries (`.importlinter` and `tests/unit/test_layering.py`) and lazy imports (`tests/unit/test_lazy_imports.py`).
+- Zero custom stealth/humanizer code and zero SeleniumBase source copying. Upstream citations verified against `.reference/seleniumbase/` (`v4.60.4`):
+  - `CDPMethods._on_a_g_recaptcha_page` (`sb_cdp.py` L2540-L2563) & `__gui_click_recaptcha` (L2565-L2611); `browser_launcher.py` (L1370-L1405, L1674, L1915-L1934)
+  - `CDPMethods._on_an_incapsula_hcaptcha_page` (`sb_cdp.py` L2514-L2522) & `__cdp_click_incapsula_hcaptcha` (L2643-L2690)
+  - `CDPMethods._on_a_datadome_slider_page` (`sb_cdp.py` L2523-L2532) & `__gui_slide_datadome_captcha` (L2613-L2641)
+  - `CDPMethods._on_a_friendly_captcha_page` (`sb_cdp.py` L2534-L2538) & `__gui_click_friendly_captcha` (L2692-L2738)
+  - `CDPMethods.solve_captcha()` -> `__click_captcha(use_cdp=True)` (`sb_cdp.py` L2742-L2774)
+  - Zero `funcaptcha`/`arkose` matches anywhere in `.reference/seleniumbase/seleniumbase/**/*.py`.
+- Privacy: `_SnapshotHTMLParser` must NEVER store input `value` attributes, cookies, query strings, or raw image/audio `src` URLs on `PageElement` (sanitize `text` to max 200 chars; store attribute names only in `IframeInfo.data_attrs`).
+- Zero live Gemini API calls and zero external real-site access in tests.
+- Every phase's `verify_cmd` MUST be `uv run python scripts/verify.py`.
 
-## Mandatory Decide-and-Build Audit (Verified on `.reference/seleniumbase/` v4.60.4)
-- **Grid → BUILD (`GridPlugin`, `core`)**: `CDPMethods.solve_captcha()` (`seleniumbase/core/sb_cdp.py` L2742–L2938, copied onto `sb.cdp` at `browser_launcher.py` L873) only clicks single checkboxes (Turnstile, reCAPTCHA checkbox L2565, hCaptcha checkbox L2643, Friendly Captcha L2692). Reuse upstream `click.physical` (`CDPMethods.gui_click_element` L2432, `browser_launcher.py` L879) / `click.plain` (`CDPMethods.click` L939, `BaseCase.click` L420, `DriverMethods.click` L217) + `VisionProvider`.
-- **Slider → BUILD (`SliderPlugin`, `[cv]` extra)**: `CDPMethods.__gui_slide_datadome_captcha()` (`sb_cdp.py` L2613–L2641) is DataDome-specific and PyAutoGUI-only (non-headless). Build generic CV gap-matching plugin with strict lazy imports (`cv2`/`numpy` inside `solve()` only) and delegate dragging via additive `Capability.DRAG_OFFSET` (`drag.offset`) backed by upstream `BaseCase.drag_and_drop_with_offset` (`base_case.py` L3066) and `CDPMethods.drag_and_drop` / `CDPMethods.get_element_rect` (`sb_cdp.py` L1024, L1881; `browser_launcher.py` L836, L906).
-- **Audio → BUILD (`AudioPlugin` + lightweight `AudioProvider`, `[audio]` / `[audio-local]` extras)**: Zero audio-captcha or STT support exists in SeleniumBase `4.60.4`. Keep `torch`/Whisper isolated in `[audio-local]` (`faster-whisper>=1.0`), lightweight STT in `[audio]` (`SpeechRecognition>=3.10`), strict lazy imports raising `TerminalError(SV_EXTRA_MISSING)`.
+## Required 5 Phases (Exact Scope)
 
-## Required 5 Phases
+### Phase 1: Contracts additive expansion & single-pass HTML snapshot enrichment
+- Add `frozen=True, extra="forbid"` `PageElement` model in `src/stealth_verify/contracts/models.py` (exported from `contracts/__init__.py` and `stealth_verify/__init__.py`; add to `tests/unit/test_verifier.py` `EXPECTED_EXPORTS`). Fields: `selector`, `tag`, `role`, `element_id`, `name`, `classes`, `text` (max 200 chars, sanitized), `input_type`, `form_id`, `parent_group`, `width`, `height`, `data_index`.
+- Add optional fields (`default=()`) on `PageSnapshot`: `images`, `buttons`, `audios`, `controls`.
+- Add optional `data_attrs: tuple[str, ...] = ()` on `IframeInfo` (attribute names only).
+- Add optional fields on `Detection` (`src/stealth_verify/contracts/plugin.py`): `tile_selectors: tuple[str, ...] = ()`, `slider_selector: str | None = None`, `track_selector: str | None = None`, `audio_selector: str | None = None`.
+- Add additive `ChallengeType` enum members: `RECAPTCHA = "recaptcha"`, `HCAPTCHA = "hcaptcha"`, `DATADOME = "datadome"`, `FRIENDLY_CAPTCHA = "friendly_captcha"`, `FUNCAPTCHA = "funcaptcha"`.
+- Extend `_SnapshotHTMLParser` in `src/stealth_verify/adapters/seleniumbase/_sanitize.py` and `SeleniumBaseAdapter.snapshot()` in `adapter.py` to collect these elements in a single HTML pass with bounded element limits and stable CSS selectors (`#id` -> `[data-testid]` -> `[name]` -> `tag:nth-of-type(n)`).
+- Update `tests/unit/contracts/snapshots/model_schemas.json` & `enum_values.json` (additive only).
+- Add unit tests in `tests/unit/contracts/test_models.py` and `tests/unit/adapters/test_sanitize.py` (including privacy check verifying no `value`/query-string/raw-URL leakage).
 
-### Phase 1: AsyncStealthVerifier & async provider support
-- `src/stealth_verify/contracts/providers.py`: add async `AsyncVisionProvider` protocol (`async def aanalyze(self, req: VisionRequest) -> VisionResponse`) and optional `AsyncAudioProvider` protocol (`async def atranscribe(self, audio: bytes, mime: str) -> str`), keeping existing sync `VisionProvider` and `AudioProvider` backwards-compatible for sync fakes.
-- `src/stealth_verify/providers/gemini_vision.py`: implement `async def aanalyze(self, req: VisionRequest) -> VisionResponse` using `client.aio.models.generate_content(...)` (verified available on installed `google-genai 2.33.0`). Reuse ALL existing prompt-injection defenses (`SYSTEM_INSTRUCTION`, `sanitize_context`, dynamic `response_json_schema`), `_downscale` (offloaded via `asyncio.to_thread`), LRU cache (protected under the existing lock), fallback model switching, and `_classify_call_error`. Keep module import and construction free of `google`, `PIL`, and `httpx`.
-- `src/stealth_verify/async_verifier.py`: implement immutable `AsyncStealthVerifier` (`__slots__`, frozen config/policy, `__setattr__`/`__delattr__` raising `AttributeError`, per-session `SessionLockRegistry` / `SV_SESSION_BUSY`, audit emission in `finally`, `DebugPolicy` support, async backoff via `asyncio.sleep` or injected async sleep). Run synchronous `SeleniumBaseAdapter` calls in a dedicated `ThreadPoolExecutor` (never invoke SeleniumBase CDP methods directly on the caller's asyncio event loop), while calling `aanalyze()` / `atranscribe()` natively on the caller's event loop when supported (falling back to executor for sync-only providers). Keep `core/` 100% I/O-free and `.importlinter` + `tests/unit/test_layering.py` green.
-- Add thorough async unit tests in `tests/unit/test_async_verifier.py` and `tests/unit/providers/test_gemini_vision.py` using stdlib `asyncio.run` (zero new test dependencies, zero live API calls).
+### Phase 2: Shared auto-selector engine & zero-hint `VisualQAPlugin` + `AudioPlugin`
+- Create `src/stealth_verify/plugins/_auto_select.py` (imports only `stealth_verify.contracts` + stdlib) with scored, threshold-gated auto-discovery helpers and negative filtering against dangerous controls (`logout`, `delete`, `cancel`, `close`, `logo`).
+- Update `src/stealth_verify/plugins/visual_qa.py` and `src/stealth_verify/plugins/audio.py` so:
+  - `detect(snap, hint)` uses explicit `hint` first and auto-fills missing selectors from `PageSnapshot` into `Detection`.
+  - `solve(ctx, det)` falls back to `det` selectors when `hint` is absent.
+  - `verify(ctx, det)` verifies concrete clearance without requiring a hint.
+- Add `tests/unit/plugins/test_auto_select.py` and extend `tests/unit/plugins/test_visual_qa.py` & `test_audio.py` with zero-hint positive and false-positive guard tests.
 
-### Phase 2: GridPlugin (`core`, no extra)
-- Additive contract updates in `src/stealth_verify/contracts/models.py`: add `ChallengeType.GRID = "grid"`, optional `ChallengeHint.tile_selectors: tuple[str, ...] = ()` (and any optional `Detection` field needed, keeping `frozen=True, extra="forbid"` and field descriptions). Update `tests/unit/contracts/snapshots/{enum_values.json,model_schemas.json}` and `tests/unit/contracts/test_models.py` as needed.
-- Implement `src/stealth_verify/plugins/grid.py` (`GridPlugin`):
-  - Pure `detect(snap, hint)` (zero browser/network access, deterministic; honors `ChallengeHint` with `challenge_type=ChallengeType.GRID` or `image_selector` + `tile_selectors`, plus pure snapshot heuristic).
-  - `sends_to_external_ai = True` (default-deny enforced by `PolicyEngine` before `solve()`).
-  - `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.CLICK_PLAIN})`.
-  - `solve(ctx, det)`: crops challenge image via `ctx.adapter.crop(...)`, queries `ctx.vision.analyze(...)` with strict `InputField` definitions for tile index selection (reusing provider validation & budget counting proxy), clicks matching tile selectors (preferring `click.physical` via adapter when available or `click.plain`), and clicks optional `submit_selector`. Never writes its own retry loop.
-  - Concrete `verify(ctx, det)` on fresh snapshot (verifying challenge markers cleared / page advanced).
-- Add unit tests in `tests/unit/plugins/test_grid.py` covering detect (positive, negative, hint), solve (success, policy blocked, refusal/RetryableError, missing vision/hint, missing capability), and verify (passed, not passed).
+### Phase 3: Zero-hint `GridPlugin` + `SliderPlugin` & concrete `verify()` improvements
+- Extend `src/stealth_verify/plugins/_auto_select.py` for:
+  - Grid tile groups (`4/6/9/12/16` siblings in the same `parent_group`, ordered by `data_index` or DOM order, plus grid image/container and submit button).
+  - Slider handles (`role="slider"`, `aria-valuenow`, `draggable`, `slider|handle|knob|thumb`, plus background/piece images).
+- Update `src/stealth_verify/plugins/grid.py` and `src/stealth_verify/plugins/slider.py` `detect()`, `solve()`, and `verify()` for full zero-hint operation while preserving `ChallengeHint` precedence and `[cv]` lazy-import `SV_EXTRA_MISSING` behavior.
+- Extend `tests/unit/plugins/test_auto_select.py`, `tests/unit/plugins/test_grid.py`, and `tests/unit/plugins/test_slider.py`.
 
-### Phase 3: SliderPlugin (`[cv]` extra) & `drag.offset` adapter capability
-- Additive `Capability.DRAG_OFFSET = "drag.offset"` and `BrowserAdapter.drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None` in `src/stealth_verify/contracts/adapter.py`. Update `tests/unit/contracts/snapshots/enum_values.json`, `tests/unit/contracts/test_protocols.py`, and `tests/conftest.py` (`FakeBrowserAdapter`).
-- Additive `ChallengeType.SLIDER = "slider"` and optional `ChallengeHint` fields (`slider_selector: str | None = None`, `track_selector: str | None = None`) in `src/stealth_verify/contracts/models.py` (update snapshots & `test_models.py`).
-- Add `drag.offset` strategy chain in `src/stealth_verify/adapters/seleniumbase/capabilities.py` and `SeleniumBaseAdapter.drag_by_offset` in `src/stealth_verify/adapters/seleniumbase/adapter.py`, delegating to upstream SeleniumBase (`BaseCase.drag_and_drop_with_offset` `base_case.py:3066`, `CDPMethods.drag_and_drop` / `CDPMethods.get_element_rect` `sb_cdp.py:1024,1881`). Preserve ALL 33 existing entries in `tests/compatibility/sb_api_snapshot.json` untouched; add new entries via `uv run pytest tests/compatibility --update-snapshot` and add a matching snapshot-change entry in `CHANGE_HISTORY.md` (Rubric #4). Zero custom humanizer code.
-- Implement `src/stealth_verify/plugins/slider.py` (`SliderPlugin`):
-  - Pure `detect(snap, hint)`.
-  - `sends_to_external_ai = False`.
-  - `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.DRAG_OFFSET})`.
-  - Strict lazy import of `cv2` and `numpy` ONLY inside `solve()` (or a helper called solely by `solve()`); if either is missing, raise `TerminalError('SliderPlugin requires optional [cv] dependencies. Install with: pip install "stealth-verify[cv]"', code="SV_EXTRA_MISSING")`.
-  - CV gap-offset calculation (Canny/template matching on background/piece crops) + `ctx.adapter.drag_by_offset(slider_selector, dx, 0)`. Optional injectable offset calculator seam for deterministic headless E2E without `[cv]`.
-  - Concrete `verify(ctx, det)` on fresh snapshot.
-- Add unit tests in `tests/unit/plugins/test_slider.py`, `tests/unit/adapters/test_capabilities.py`, and `tests/unit/test_lazy_imports.py` (confirming zero import-time loading of `cv2`/`numpy` and exact `SV_EXTRA_MISSING` error when uninstalled).
+### Phase 4: `UpstreamCaptchaPlugin` (`reCAPTCHA`, `hCaptcha`, `DataDome`, `Friendly Captcha` + F1 `FunCaptcha`) & registration
+- Create `src/stealth_verify/plugins/upstream_captcha.py` (`UpstreamCaptchaPlugin`, `name = "upstream_captcha"`, `priority = 90`, `requires = frozenset()`, `sends_to_external_ai = False`). Keep `TurnstilePlugin` (`priority = 100`) untouched.
+- Detect all 5 providers from `PageSnapshot` (`iframes`, `data_attrs`, `inputs`, `dom_summary`) and `ChallengeHint.challenge_type`:
+  - `RECAPTCHA`, `HCAPTCHA`, `DATADOME`, `FRIENDLY_CAPTCHA`: delegate `solve()` to `SOLVE_CHAIN` (`captcha.auto` -> `captcha.gui_click` -> `captcha.gui_keyboard`, reusing the exact contract pattern of `TurnstilePlugin`) and verify concrete clearance (provider token input `filled=True` or provider iframe removed).
+  - `FUNCAPTCHA` (F1): detect `arkoselabs.com` / `funcaptcha.com` iframe or `fc-token` / `FunCaptcha-Token` input as `ChallengeType.FUNCAPTCHA`; in `solve()` raise `CapabilityMissingError("FunCaptcha (Arkose Labs) solving is not supported by upstream SeleniumBase.", code="SV_CAP_MISSING")` so `Orchestrator` returns `Status.UNSUPPORTED` cleanly (never faking a solve).
+- Register `UpstreamCaptchaPlugin` in `src/stealth_verify/plugins/__init__.py` (`default_plugins()`), `pyproject.toml` (`[project.entry-points."stealth_verify.plugins"]`), refresh installed editable metadata with `uv sync --locked` (without modifying `uv.lock`).
+- Update `tests/unit/test_packaging.py`, `tests/unit/test_verifier_phase3_wiring.py`, `tests/unit/test_lazy_imports.py`, and add `tests/unit/plugins/test_upstream_captcha.py`.
 
-### Phase 4: AudioPlugin & lightweight AudioProvider (`[audio]` / `[audio-local]` extras)
-- Additive `ChallengeType.AUDIO = "audio"` and optional `ChallengeHint.audio_selector: str | None = None` in `src/stealth_verify/contracts/models.py`, and additive `Capability.MEDIA_READ = "media.read"` + `BrowserAdapter.read_media(self, selector: str) -> tuple[bytes, str]` in `src/stealth_verify/contracts/adapter.py` (reads same-origin `<audio>` bytes via browser session JS/DOM fetch so plugins never import `httpx` or touch the network). Update snapshots, `test_protocols.py`, `FakeBrowserAdapter`, `capabilities.py`, and `adapter.py`. (Note: if `media.read` reuses existing `dom.read` JS evaluation methods like `evaluate`/`execute_script`, no snapshot breakage.)
-- Implement `src/stealth_verify/providers/audio_stt.py`:
-  - `SpeechRecognitionAudioProvider` for `[audio]` (strict lazy import of `speech_recognition` inside `transcribe()`/`atranscribe()`; raises `TerminalError('... pip install "stealth-verify[audio]"', code="SV_EXTRA_MISSING")` when missing).
-  - `LocalWhisperAudioProvider` for `[audio-local]` (strict lazy import of `faster_whisper` inside `transcribe()`/`atranscribe()`; raises `TerminalError('... pip install "stealth-verify[audio-local]"', code="SV_EXTRA_MISSING")` when missing; NEVER pulls `torch` into core or `[audio]`).
-  - Never log audio bytes, transcripts, or secrets. Map errors cleanly to `RetryableError` / `TerminalError`.
-- Implement `src/stealth_verify/plugins/audio.py` (`AudioPlugin`):
-  - Pure `detect(snap, hint)`.
-  - `sends_to_external_ai = True` (default-deny enforced by `PolicyEngine`).
-  - `requires = frozenset({Capability.MEDIA_READ, Capability.TYPE_HUMAN, Capability.CLICK_PLAIN})`.
-  - `solve(ctx, det)`: requires `ctx.audio` (otherwise `TerminalError(SV_CONFIG_INVALID)` or `SV_EXTRA_MISSING`), reads `(audio_bytes, mime)` via `ctx.adapter.read_media(audio_selector)`, transcribes via `ctx.audio.transcribe(audio_bytes, mime)`, types with `ctx.adapter.type_text(...)`, clicks `submit_selector`. Never logs audio bytes or transcript.
-  - Concrete `verify(ctx, det)` on fresh snapshot.
-- Add unit tests in `tests/unit/providers/test_audio_stt.py`, `tests/unit/plugins/test_audio.py`, and `tests/unit/test_lazy_imports.py` (verifying `SV_EXTRA_MISSING`, zero import-time loading of `torch`/`whisper`/`faster_whisper`/`speech_recognition`, and zero live STT/API calls).
-
-### Phase 5: Registration, optional extras, offline golden tests, synthetic local fixtures, E2E & docs
-- Update `pyproject.toml`: populate optional extras:
-  - `cv = ["opencv-python-headless>=4.10", "numpy>=1.26"]`
-  - `audio = ["SpeechRecognition>=3.10"]`
-  - `audio-local = ["faster-whisper>=1.0"]`
-  - Keep ALL 7 core runtime dependencies and `version = "0.1.0"` untouched.
-  - Register `grid`, `slider`, and `audio` under `[project.entry-points."stealth_verify.plugins"]`.
-  - Refresh `uv.lock` via `uv lock` (do NOT run `uv sync --all-extras` — keep default venv lightweight so `SV_EXTRA_MISSING` remains naturally exercised).
-- Update `src/stealth_verify/plugins/__init__.py` (`default_plugins()` includes `GridPlugin`, `SliderPlugin`, `AudioPlugin` — all disabled by default in `Policy()`).
-- Export `AsyncStealthVerifier` in `src/stealth_verify/__init__.py` (`__all__`) while keeping `tests/unit/test_lazy_imports.py` green.
-- Update `tests/unit/test_packaging.py` `EXPECTED_ENTRY_POINTS` (keep `EXPECTED_RUNTIME_DEPS` and `0.1.0` unchanged).
-- Add offline golden test (`pytest.mark.golden`) under `tests/golden/` for `GridPlugin` Vision schema/response parsing (zero network).
-- Add deterministic synthetic local fixtures under `tests/fixtures/pages/{grid,slider,audio}/` via `tests/fixtures/generate.py` (`random.Random(seed)` Pillow PNGs + stdlib `wave` synthetic WAV; positive, wrong-answer refresh, and no-challenge pages; zero `http` substrings anywhere in HTML/JSON) and wire routes in `tests/fixtures/server.py`, verified by `tests/unit/test_fixtures_deterministic.py`.
-- Add offline headless E2E tests running strictly against loopback `fixture_server` under `block_outbound_network`:
-  - `tests/e2e/test_grid_e2e.py`
-  - `tests/e2e/test_slider_e2e.py` (deterministic offset seam when `[cv]` is absent, real browser drag against `fixture_server`)
-  - `tests/e2e/test_audio_e2e.py` (mocked `AudioProvider`, real browser `<audio>` read + form submit)
-  - `tests/e2e/test_async_verifier_e2e.py` (real `SB(headless=True)` via `AsyncStealthVerifier`)
-- Update `src/stealth_verify/plugins/AGENTS.md` (and run `uv run python scripts/sync_agent_config.py`), `README.md`, and `CHANGELOG.md` (`## [Unreleased]` above `## [0.1.0] - 2026-12-22`), keeping `tests/unit/test_docs.py` green.
+### Phase 5: Zero-hint E2E tests, `upstream_captcha` synthetic fixtures & E2E, and documentation
+- Add zero-hint (`hint=None`) headless E2E tests verifying `Status.SOLVED` in `tests/e2e/test_visual_qa_e2e.py`, `tests/e2e/test_grid_e2e.py`, `tests/e2e/test_slider_e2e.py`, and `tests/e2e/test_audio_e2e.py`.
+- Add deterministic synthetic local fixtures under `tests/fixtures/pages/upstream_captcha/` (no external URLs, no real-site assets) and `tests/e2e/test_upstream_captcha_e2e.py` (testing detection/delegation/verify + FunCaptcha `UNSUPPORTED`).
+- Update `README.md`, `src/stealth_verify/plugins/AGENTS.md` (run `uv run python scripts/sync_agent_config.py`), `CHANGELOG.md` (`## [Unreleased]` -> `Public API`), `CHANGE_HISTORY.md`, and `.agents/memory/ledger.md` (recording `v4.60.4` citations and F1 FunCaptcha decision).
 
 ## Architecture Summary
 
-Roadmap Phase 5 is split into 5 loop steps on `loop/phase-5`. Every change is additive. Nothing in contracts is renamed or removed, the 7 runtime deps and version 0.1.0 stay the same, and all 33 existing `sb_api_snapshot.json` entries are kept.
+This change only adds things, on branch feat/auto-selector-discovery. It stays inside roadmap Phase 5 (Expansion), adds no dependencies, keeps version 0.1.0 and leaves uv.lock untouched. DEFAULT_DENY stays False.
 
-(1) Async. The plan reuses the existing synchronous pipeline instead of forking the orchestrator. `AsyncStealthVerifier` (new top-level module `src/stealth_verify/async_verifier.py`, a sibling of `verifier.py`) builds a private `StealthVerifier` and runs `verify()` in a dedicated `ThreadPoolExecutor` it owns. It calls `loop.run_in_executor(executor, contextvars.copy_context().run, ...)`, so SeleniumBase/CDP calls never run on the caller's event loop. A loop-bridged vision proxy (and an audio proxy) is passed in as the sync `vision_provider`/`audio_provider`. When the wrapped provider has a coroutine `aanalyze`/`atranscribe`, the proxy runs it on the caller's loop with `asyncio.run_coroutine_threadsafe(...).result()`. Otherwise it calls the sync method in the worker thread. Backoff sleep is bridged the same way to `asyncio.sleep`, or to an injected async sleep. Because of this, `SessionLockRegistry`/`SV_SESSION_BUSY`, audit-in-finally, `DebugPolicy`, budget counting and policy default-deny all come from the existing tested code. `core/` stays unchanged and I/O-free. `GeminiVisionProvider.aanalyze` reuses all the sync defenses and uses `client.aio.models.generate_content`, with `_downscale` run through `asyncio.to_thread`. The cache lock is held only for the cache get/put and never across an await.
-
-(2–4) Plugins import only `stealth_verify.contracts`.
-- GridPlugin (core, no extra, `sends_to_external_ai=True`) gets its tile selectors from `ChallengeHint.tile_selectors`. `PageSnapshot` has no img/button metadata, which is the same limitation VisualQAPlugin has. It sends the crop and one strict `InputField` to `ctx.vision`, then clicks the tiles and submit through `ctx.adapter.click`. The adapter's resolved `click.plain`/`click.physical` strategy is reused and no new click method is added.
-- SliderPlugin (`[cv]`, `sends_to_external_ai=False`) imports cv2/numpy lazily inside a solve-only helper. It has an injectable offset-calculator seam and drags through a new `Capability.DRAG_OFFSET` plus `BrowserAdapter.drag_by_offset`. The adapter's strategy chain uses upstream `BaseCase.drag_and_drop_with_offset` (base_case.py:3066) and `CDPMethods.get_element_rect` + `CDPMethods.drag_and_drop` (sb_cdp.py:1881, 1024; assigned in browser_launcher.py:906/836). There is no custom humanizer.
-- AudioPlugin (`sends_to_external_ai=True`, kept conservative for local STT too) reads same-origin `<audio>` bytes through a new `Capability.MEDIA_READ`/`BrowserAdapter.read_media`. This runs as in-browser JS fetch→base64 on the existing `dom.read` script strategies, so plugins never touch httpx or the network. It then transcribes through `ctx.audio`, types with `type_text`, and submits. Providers in `providers/audio_stt.py` import `speech_recognition`/`faster_whisper` lazily inside `transcribe`/`atranscribe` only and raise `TerminalError(SV_EXTRA_MISSING)` when the extra is missing. `torch` is never pulled into core or `[audio]`.
-
-Each plugin's row in `plugins/AGENTS.md` changes from "Deferred" to "Implemented" in the step that builds it. That records the user decision, since the current text forbids implementing them without one. The edit is followed by `scripts/sync_agent_config.py`.
-
-(5) Registration, extras in `pyproject.toml` + `uv lock` (no `--all-extras` sync), the `default_plugins()` and `__all__` export, packaging/entry-point/registry test updates, offline grid golden, deterministic synthetic fixtures (no `http` substring), loopback-only E2E, and docs. The extras dependencies (opencv-python-headless, numpy, SpeechRecognition, faster-whisper) are the only new dependencies, and they are explicitly approved in this plan.
+Layers:
+(1) contracts: a new frozen PageElement model. PageSnapshot, IframeInfo and Detection get new optional fields with defaults, and ChallengeType gets 5 new members. The JSON-schema and enum snapshots grow by addition only.
+(2) adapter: the single-pass _SnapshotHTMLParser in adapters/seleniumbase/_sanitize.py keeps a tag stack so it can build correct per-parent nth-of-type selectors. The selector order is #id (or [id="..."] when the id is not CSS-safe), then [data-testid="..."], then tag[name="..."], then tag:nth-of-type(n). It collects bounded lists (at most 64 per category) of images, buttons, audios and controls, plus IframeInfo.data_attrs (attribute names only). It also records <textarea> elements as InputField entries (selector #id or textarea[name="..."]), so the token fields g-recaptcha-response and h-captcha-response get the existing boolean `filled` flag from _read_inputs_filled. That script already reads el.value, which works for textarea. The parser never stores value attributes, src URLs, query strings or cookies. Text is sanitized and capped at 200 characters.
+(3) plugins: a new plugins/_auto_select.py (stdlib + stealth_verify.contracts only). It scores candidates and accepts them only above a threshold. Negative filters reject dangerous controls (logout, delete, cancel, close, logo). Provider token fields (cf-turnstile-response, g-recaptcha-response, h-captcha-response, frc-captcha-solution, fc-token) are excluded. Cross-type exclusion helpers (has_provider_widget, find_grid, find_slider, find_audio) stop VisualQA (priority 50) from claiming grid, slider, audio or third-party widget pages.
+VisualQA, Audio, Grid and Slider then follow one rule: explicit ChallengeHint first, auto-fill whatever is missing into Detection, and in solve() use the hint's selector or else the Detection's. verify() checks concrete clearance on the fresh post-solve snapshot: the detected challenge elements are gone, or the URL changed.
+A new UpstreamCaptchaPlugin (priority 90, requires=frozenset(), sends_to_external_ai=False) detects reCAPTCHA, hCaptcha, DataDome and Friendly Captcha. It delegates solve() to turnstile.SOLVE_CHAIN (captcha.auto, then captcha.gui_click, then captcha.gui_keyboard, imported, not duplicated). verify() succeeds when the provider token input is filled or the provider iframe is removed.
+For FunCaptcha (F1), detection returns ChallengeType.FUNCAPTCHA and solve() raises CapabilityMissingError("FunCaptcha (Arkose Labs) solving is not supported by upstream SeleniumBase.", code="SV_CAP_MISSING"). The existing orchestrator except-block (core/orchestrator.py L351-L360) maps this through status_for to Status.UNSUPPORTED. The orchestrator fills `error_message` from the code's generic description, so the exact message is asserted only at unit level.
+The reCAPTCHA host google.com/gstatic.com counts only with corroboration (an iframe title containing 'recaptcha', a g-recaptcha-response token or a g-recaptcha control class), so ordinary Google iframes are not claimed.
+The registry order becomes turnstile(100), upstream_captcha(90), visual_qa(50), slider(45), grid(40), audio(35). No core changes. No stealth or humanizer code. SeleniumBase is cited from .reference/seleniumbase v4.60.4 only (sb_cdp.py L2514-L2774, browser_launcher.py L1370-L1405/L1674/L1915-L1934), with nothing copied.
 
 ## Tech Stack
 
-- Python >=3.10 (no StrEnum/Self/override/tomllib/except*/PEP 695)
-- uv (package manager, uv lock)
-- pydantic v2 (frozen contracts)
-- asyncio + concurrent.futures.ThreadPoolExecutor + contextvars (stdlib)
-- SeleniumBase 4.60.4 (PyPI dependency, read-only reference checkout)
-- google-genai 2.33 (client.aio.models.generate_content)
-- Pillow (fixtures and downscale)
-- opencv-python-headless + numpy ([cv] extra, lazy)
-- SpeechRecognition ([audio] extra, lazy)
-- faster-whisper ([audio-local] extra, lazy)
-- pytest, ruff, mypy, import-linter
+- Python >=3.10 (contracts._compat.StrEnum, typing_extensions)
+- Pydantic v2 (frozen, extra=forbid)
+- stdlib html.parser.HTMLParser
+- SeleniumBase 4.60.4 (PyPI dependency, adapter layer only)
+- uv
+- pytest (unit, golden, e2e with local fixture_server + SB(headless=True))
+- ruff
+- mypy
+- import-linter
 
 ## Phases
 
-### - [x] Faz 1: AsyncStealthVerifier & async provider support
+### - [x] Faz 1: Contracts additive expansion & single-pass HTML snapshot enrichment
 
-**Goal:** Provide an immutable async verifier that reuses the existing sync pipeline in a dedicated thread pool. Native async providers run on the caller's event loop. The sync API, core/ and the layer rules stay unchanged.
+**Goal:** Show plugins images, buttons, audios, controls, textarea token fields and iframe data-attribute names in one sanitized HTML pass, with additive-only contract changes.
 
-**Files to touch:** `src/stealth_verify/contracts/providers.py`, `src/stealth_verify/contracts/__init__.py`, `src/stealth_verify/providers/gemini_vision.py`, `src/stealth_verify/async_verifier.py`, `tests/unit/test_async_verifier.py`, `tests/unit/providers/test_gemini_vision.py`, `tests/unit/contracts/test_protocols.py`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
-
-**Verify Command:** `uv run python scripts/verify.py`
-
-**Tasks:**
-- contracts/providers.py: add `AsyncVisionProvider(Protocol)` with `async def aanalyze(self, req: VisionRequest) -> VisionResponse` and `AsyncAudioProvider(Protocol)` with `async def atranscribe(self, audio: bytes, mime: str) -> str`. Keep `VisionProvider`/`AudioProvider` unchanged, do not add runtime_checkable unless a test needs it, and export both from `contracts/__init__.py` and `__all__`. Fix the AudioProvider docstring, which still says the plugin is deferred.
-- providers/gemini_vision.py: add `async def aanalyze(self, req)` that mirrors `analyze()`. Use the same SYSTEM_INSTRUCTION, `sanitize_context`, dynamic `response_json_schema`, cache key, primary→fallback model switch and `_classify_call_error` mapping. Factor the shared request-building and response-parsing into private helpers so sync and async cannot drift. Call `await client.aio.models.generate_content(...)` and `await asyncio.to_thread(_downscale, ...)`. Take `self._cache_lock` only around the cache get/put, never across an await. Keep the google, PIL and httpx imports lazy (not at module import or construction).
-- async_verifier.py: create `AsyncStealthVerifier` with `__slots__` and `__setattr__`/`__delattr__` raising AttributeError. Its constructor takes the same arguments as `StealthVerifier`, plus `vision_provider` accepting a sync or async provider, `audio_provider` accepting a sync or async provider, `async_sleep: Callable[[float], Awaitable[None]] = asyncio.sleep`, and `max_workers: int = 1`. When no vision provider is given and settings carry a key and model, build `GeminiVisionProvider.from_settings` lazily, as verifier.py does, so it can be bridged.
-- async_verifier.py: add private `_LoopBridgedVision` / `_LoopBridgedAudio` sync proxies and a bridged sleep. A module `ContextVar` holds the caller loop. If the inner provider has a coroutine-function `aanalyze`/`atranscribe` (checked with `inspect.iscoroutinefunction`), run it on that loop with `asyncio.run_coroutine_threadsafe(...).result()`. Otherwise call the sync method directly in the worker thread. The sleep proxy runs `async_sleep(delay)` on the loop the same way.
-- async_verifier.py: `async def averify(self, session, hint=None) -> VerificationResult` sets the ContextVar to `asyncio.get_running_loop()`, then awaits `loop.run_in_executor(self._executor, contextvars.copy_context().run, self._sync.verify, session, hint)`. The private `StealthVerifier` is built once in `__init__` with the bridged providers and sleep, so SessionLockRegistry/SV_SESSION_BUSY, audit-in-finally, DebugPolicy and PolicyEngine default-deny are reused unchanged. Add `aclose()` (executor shutdown) and `__aenter__`/`__aexit__`. Do not export it from the package root yet (that happens in step 5).
-- tests/unit/test_async_verifier.py (stdlib `asyncio.run`, FakeBrowserAdapter, no new test deps): immutability; default policy blocks; a sync-only fake provider works; an async fake provider's `aanalyze` runs on the caller loop's thread (assert `threading.get_ident()`) while adapter calls run on a worker thread; concurrent `averify` on the same session gives SV_SESSION_BUSY; audit sink is called on exception; backoff uses the injected async sleep; `aclose` shuts the executor down.
-- tests/unit/providers/test_gemini_vision.py: add `aanalyze` tests with a fake client exposing `aio.models.generate_content` as an async fake. Cover success parity with `analyze`, cache hit with no second call, fallback model on a primary retryable error, error classification, prompt-injection context sanitized, and no google/PIL/httpx import at construction. No live calls.
-- tests/unit/contracts/test_protocols.py: structural tests confirming that the async protocols accept fakes and that the sync protocols are unchanged.
-- Add an `## [Unreleased]` Public API note in CHANGELOG.md (above `## [0.1.0] - 2026-12-22`), and add CHANGE_HISTORY.md and ledger entries.
-
-**Acceptance Criteria:**
-- `uv run python scripts/verify.py` exits 0: ruff, mypy, lint-imports 6/6, test_layering and all pre-existing tests green with no test removed or skipped.
-- `core/` has no diff, and the existing `StealthVerifier` public signature and behavior are unchanged.
-- A unit test proves that `aanalyze` runs on the caller's event-loop thread and that adapter methods run on a non-loop worker thread.
-- `GeminiVisionProvider.aanalyze` is covered for success, cache, fallback and error mapping with zero network (block_outbound_network active).
-- Importing `stealth_verify.async_verifier` and constructing GeminiVisionProvider loads none of google, PIL or httpx (lazy-import test still green).
-- No 3.11+ syntax; no new dependency.
-
-### - [x] Faz 2: GridPlugin (core, no extra)
-
-**Goal:** Add an additive GRID contract and a policy-gated, Vision-backed GridPlugin. It detects purely, solves through the adapter and vision protocols only, and verifies on a fresh snapshot.
-
-**Files to touch:** `src/stealth_verify/contracts/models.py`, `tests/unit/contracts/snapshots/enum_values.json`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/contracts/test_models.py`, `src/stealth_verify/plugins/grid.py`, `tests/unit/plugins/test_grid.py`, `src/stealth_verify/plugins/AGENTS.md`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+**Files to touch:** `src/stealth_verify/contracts/models.py`, `src/stealth_verify/contracts/plugin.py`, `src/stealth_verify/contracts/__init__.py`, `src/stealth_verify/__init__.py`, `src/stealth_verify/adapters/seleniumbase/_sanitize.py`, `src/stealth_verify/adapters/seleniumbase/adapter.py`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/contracts/snapshots/enum_values.json`, `tests/unit/contracts/test_models.py`, `tests/unit/adapters/test_sanitize.py`, `tests/unit/adapters/test_adapter.py`, `tests/unit/test_verifier.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- contracts/models.py: add `ChallengeType.GRID = "grid"`, and `ChallengeHint.tile_selectors: tuple[str, ...] = Field(default=(), description=...)`. Keep frozen=True and extra=forbid, and do not change existing fields. Do not change Detection: the plugin reads tile selectors from `ctx.hint`.
-- Regenerate or update `enum_values.json` and `model_schemas.json` additively. In test_models.py, assert the default `tile_selectors == ()`, that it is frozen, and that the old schema keys are still present.
-- plugins/grid.py `GridPlugin`: name='grid', challenge_type=GRID, a priority below visual_qa/turnstile collisions (documented), `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.CLICK_PLAIN})`, `sends_to_external_ai = True`. Imports only `stealth_verify.contracts` and stdlib.
-- `detect(snap, hint)` is pure and deterministic. When a hint is present it is authoritative: it detects if `hint.challenge_type == GRID`, or if `image_selector` and non-empty `tile_selectors` are both set, and otherwise returns None. Without a hint it uses a conservative heuristic on existing PageSnapshot fields (for example generic grid-challenge text/iframe markers) and returns lower confidence. It never touches the adapter.
-- `solve(ctx, det)`: TerminalError(SV_CONFIG_INVALID) when ctx.hint lacks image_selector or tile_selectors; TerminalError when ctx.vision is None (should be unreachable under the policy); `png = ctx.adapter.crop(image_selector)`; build a VisionRequest with one strict InputField (field_id='tiles', 1-based comma-separated indexes, range 1..len(tiles)) through the existing sanitized-context path. Parse and validate the answer; an empty, out-of-range or refused answer raises RetryableError with an existing SV_ code. Click each selected tile with `ctx.adapter.click(...)`, then click `hint.submit_selector` if set. No retry loop and no logging of the image or answer.
-- `verify(ctx, det)` takes a fresh `ctx.adapter.snapshot()` and returns True only on concrete evidence: the grid markers are gone or the URL/path advanced. 'No error' alone is not enough.
-- tests/unit/plugins/test_grid.py with FakeBrowserAdapter and a fake VisionProvider: detect positive (hint), negative, hint-overrides-heuristic and determinism; solve success (clicks the exact tiles in order, then submit); policy blocks external AI through the orchestrator with plugin never solved; refusal/invalid gives RetryableError; missing vision/hint gives TerminalError; missing capability gives UNSUPPORTED/SV_CAP_MISSING through the orchestrator; verify passed and not passed.
-- plugins/AGENTS.md: change the grid row to 'Implemented (user decision, roadmap Phase 5)' with a one-line description. Then run `uv run python scripts/sync_agent_config.py`.
-- Add the CHANGELOG [Unreleased] Public API note (ChallengeType.GRID, ChallengeHint.tile_selectors), plus CHANGE_HISTORY and ledger entries.
+- models.py: add a PageElement model (frozen=True, extra='forbid', every field described). Fields: selector: str; tag: str; role, element_id, name, input_type, form_id, parent_group: str | None = None; classes: tuple[str, ...] = (); text: str = '' (a field_validator truncates it to 200 characters after sanitize); width, height, data_index: int | None = None (ge=0).
+- models.py: add to PageSnapshot images, buttons, audios, controls: tuple[PageElement, ...] = Field(default=()). Add to IframeInfo data_attrs: tuple[str, ...] = () (attribute names only). Append ChallengeType members after AUDIO: RECAPTCHA='recaptcha', HCAPTCHA='hcaptcha', DATADOME='datadome', FRIENDLY_CAPTCHA='friendly_captcha', FUNCAPTCHA='funcaptcha'.
+- plugin.py: add to Detection tile_selectors: tuple[str, ...] = (), slider_selector: str | None = None, track_selector: str | None = None, audio_selector: str | None = None, each with a description.
+- Export PageElement from contracts/__init__.py and stealth_verify/__init__.py (__all__), and add it to EXPECTED_EXPORTS in tests/unit/test_verifier.py.
+- _sanitize.py: extend _SnapshotHTMLParser with a tag stack that handles void elements and per-parent sibling tag counters, so nth-of-type indexes are correct. Selector order: #id (or [id="..."] escaped when the id is not a plain CSS identifier), then [data-testid="..."], then tag[name="..."], then tag:nth-of-type(n). Collect: images (img, canvas, picture>img, svg[role=img]); buttons (button, input[type=submit|button|image], [role=button], a[role=button]); audios (audio, audio>source parent); controls (input, select, textarea, [role=slider], [draggable], [aria-valuenow], and elements carrying data-sitekey or class g-recaptcha/h-captcha/frc-captcha). parent_group is the nearest ancestor's stable selector. form_id is the enclosing form's id or name. data_index comes from data-index/data-tile/data-idx when it is an integer. width and height come from integer attributes only. Each category is capped at 64 elements.
+- _sanitize.py: record <textarea> as an InputField (field_id = id or name or textarea-N, selector #id or textarea[name="..."]) so g-recaptcha-response and h-captcha-response get the existing `filled` flag. Record IframeInfo.data_attrs as a sorted, deduplicated tuple of data-* attribute names (at most 16, no values). Never store value, src, href, srcset, poster, cookies or query strings on any PageElement.
+- adapter.py: pass the new ParsedPage tuples into PageSnapshot in SeleniumBaseAdapter.snapshot(). The existing _read_inputs_filled zip still covers every InputField, including textarea entries. No new SeleniumBase calls.
+- Update model_schemas.json and enum_values.json additively (new keys and members only, no existing entry changed).
+- Tests: PageElement frozen, extra-forbid and text truncation. PageSnapshot/IframeInfo/Detection defaults and backward-compatible construction. Parser selector priority and per-parent nth-of-type. Bounded limits (>64 elements gets truncated). Textarea recorded as InputField. data_attrs holds names only. Privacy test: HTML with value='secret', src='https://x.test/a.png?token=abc', data-sitekey='KEY' and a cookie-like text leaks none of 'secret', 'token=abc', 'https://x.test' or 'KEY' into model_dump_json() of the snapshot elements.
 
 **Acceptance Criteria:**
-- `uv run python scripts/verify.py` exits 0, including the schema snapshot and `sync_agent_config.py --check`.
-- Existing ChallengeType values and ChallengeHint fields are unchanged; snapshots changed only additively.
-- plugins/grid.py imports nothing outside stdlib and stealth_verify.contracts (lint-imports green).
-- With the default `Policy()`, GridPlugin never reaches solve() (proven by a test).
-- test_grid.py covers all detect/solve/verify cases listed in the tasks.
+- Every new field has a default, and existing PageSnapshot, IframeInfo, Detection and ChallengeType consumers and tests pass unchanged.
+- The schema and enum snapshot diffs only add entries.
+- The privacy unit test proves there are no value, query-string, raw src or data-attribute values in the serialized snapshot.
+- contracts imports only stdlib, pydantic and typing_extensions, and lint-imports and test_layering pass.
+- No 3.11+ syntax, uv.lock unchanged, version still 0.1.0.
+- uv run python scripts/verify.py exits 0.
 
-### - [x] Faz 3: SliderPlugin ([cv] extra) & drag.offset adapter capability
+### - [ ] Faz 2: Shared auto-selector engine & zero-hint VisualQAPlugin + AudioPlugin
 
-**Goal:** Add the drag.offset capability, delegated to upstream SeleniumBase, and a lazily-imported CV SliderPlugin with an injectable offset seam, without breaking existing snapshot entries.
+**Goal:** Let VisualQA and Audio work with hint=None through a scored, threshold-gated discovery helper, while keeping explicit-hint behavior identical.
 
-**Files to touch:** `src/stealth_verify/contracts/adapter.py`, `src/stealth_verify/contracts/models.py`, `tests/unit/contracts/snapshots/enum_values.json`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/contracts/test_models.py`, `tests/unit/contracts/test_protocols.py`, `tests/conftest.py`, `src/stealth_verify/adapters/seleniumbase/capabilities.py`, `src/stealth_verify/adapters/seleniumbase/adapter.py`, `tests/unit/adapters/test_capabilities.py`, `tests/unit/adapters/test_adapter.py`, `tests/compatibility/sb_api_snapshot.json`, `src/stealth_verify/plugins/slider.py`, `tests/unit/plugins/test_slider.py`, `tests/unit/test_lazy_imports.py`, `src/stealth_verify/plugins/AGENTS.md`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+**Files to touch:** `src/stealth_verify/plugins/_auto_select.py`, `src/stealth_verify/plugins/visual_qa.py`, `src/stealth_verify/plugins/audio.py`, `tests/unit/plugins/test_auto_select.py`, `tests/unit/plugins/test_visual_qa.py`, `tests/unit/plugins/test_audio.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- contracts/adapter.py: add `Capability.DRAG_OFFSET = "drag.offset"` and `def drag_by_offset(self, selector: str, dx: int, dy: int = 0) -> None` to the BrowserAdapter protocol. contracts/models.py: add `ChallengeType.SLIDER = "slider"`, `ChallengeHint.slider_selector: str | None = None` and `ChallengeHint.track_selector: str | None = None`, both with descriptions. Update the snapshots, test_models.py and test_protocols.py additively.
-- tests/conftest.py FakeBrowserAdapter: implement `drag_by_offset`, recording `(selector, dx, dy)` calls, and include DRAG_OFFSET in configurable capabilities.
-- capabilities.py: add `drag.offset` StrategyRow entries, citing the upstream files in comments. The WebDriver/BaseCase path uses `BaseCase.drag_and_drop_with_offset(selector, x, y)` (base_case.py:3066). The CDP path uses `cdp.get_element_rect` + `cdp.drag_and_drop` (sb_cdp.py:1881/1024, assigned in browser_launcher.py:906/836). Add argument shims only, no movement logic and no humanizer.
-- adapter.py `SeleniumBaseAdapter.drag_by_offset`: resolve the strategy through the existing probe/require path, and raise CapabilityMissingError(SV_CAP_MISSING) when it is unavailable. For CDP, compute the target point from the element rect center plus dx/dy and delegate to upstream drag_and_drop.
-- Compatibility snapshot: run `uv run pytest tests/compatibility --update-snapshot` so only the new drag.offset entries are added. Confirm all 33 existing entries are byte-identical, and add a matching snapshot-change entry to CHANGE_HISTORY.md (Rubric #4).
-- plugins/slider.py `SliderPlugin`: name='slider', challenge_type=SLIDER, `requires = frozenset({Capability.SCREENSHOT_ELEMENT, Capability.DRAG_OFFSET})`, `sends_to_external_ai = False`. The constructor takes an optional `offset_calculator: Callable[[bytes, bytes | None], int] | None = None` seam. `detect` is pure and hint-authoritative (`challenge_type == SLIDER`, or slider_selector + image_selector).
-- `solve`: crop the background (`image_selector`) and optionally the piece/track. The offset comes from the injected calculator, or else from `_cv_gap_offset()`, which is the only place `cv2`/`numpy` are imported (inside the function). On ImportError it raises `TerminalError('SliderPlugin requires optional [cv] dependencies. Install with: pip install "stealth-verify[cv]"', code='SV_EXTRA_MISSING')`. It uses Canny + matchTemplate gap matching; an undecodable image or low match raises RetryableError. Then `ctx.adapter.drag_by_offset(slider_selector, dx, 0)`. No retry loop.
-- `verify` uses a fresh snapshot and needs concrete evidence: the slider markers are gone or the page advanced.
-- Tests: test_slider.py covers detect pos/neg/hint, solve through the seam (asserts the exact drag call), missing hint gives SV_CONFIG_INVALID, and cv missing gives SV_EXTRA_MISSING with the exact message (simulate by monkeypatching `sys.modules['cv2'] = None`), plus verify pass/fail. test_capabilities.py and test_adapter.py add drag.offset resolution and delegation with fake SB targets. test_lazy_imports.py asserts that importing stealth_verify and stealth_verify.plugins.slider does not load cv2 or numpy.
-- plugins/AGENTS.md: change the slider row to Implemented, then run `scripts/sync_agent_config.py`. Add CHANGELOG [Unreleased] and ledger entries.
+- Create plugins/_auto_select.py (imports only stdlib + stealth_verify.contracts). It provides pure functions: is_dangerous(el), which uses casefold word matching on id, name, classes, text and aria (logout, log-out, signout, delete, remove, cancel, close, dismiss, logo); is_provider_token(field), matching cf-turnstile-response, g-recaptcha-response, h-captcha-response, frc-captcha-solution, fc-token and funcaptcha-token; has_provider_widget(snap), which looks for known provider iframe hosts, token fields or widget control classes; and score-based pickers find_challenge_image, find_answer_inputs (text-like inputs that are not tokens or dangerous, preferring those sharing form_id/parent_group with the image), find_submit_button (submit type or text such as verify/submit/check/continue, never dangerous) and find_audio (an audio element plus an answer input). Each picker returns None below a named module-level threshold constant. Same snapshot gives the same result.
+- visual_qa.py detect(): an explicit hint keeps today's exact path. Auto-discovery runs only when the hint is None or hint.challenge_type is None/VISUAL_QA. It declines when has_provider_widget, find_audio or the (stub, Phase 3) grid/slider detectors match. It needs image + at least one answer input + submit above the threshold, and fills Detection.image_selector, inputs and submit_selector.
+- visual_qa.py solve(): use hint.image_selector/submit_selector or else det.image_selector/det.submit_selector. When neither is available, raise the existing terminal error (unchanged code). verify(): without a hint, succeed only on concrete clearance in ctx.snapshot (the URL changed, or the detected image and answer-input selectors are gone). Never succeed on 'no error seen'.
+- audio.py: the same pattern with Detection.audio_selector, inputs and submit_selector. hint.audio_selector takes precedence. Audio auto-detect also declines on has_provider_widget.
+- Tests: auto-select positives, threshold gating, dangerous-control rejection (logout, delete, cancel, close and logo buttons/images are never picked), provider-token exclusion and determinism. VisualQA and Audio zero-hint detect, solve and verify with FakeBrowserAdapter and fake providers. False-positive guards: a plain login form with a logo image returns None, and a Turnstile token page is not claimed. Existing hint tests stay unchanged.
 
 **Acceptance Criteria:**
-- `uv run python scripts/verify.py` exits 0, including the compatibility contract tests and the `sync_sb_reference --check`.
-- All 33 pre-existing `sb_api_snapshot.json` entries are unchanged; only drag.offset entries are added, and CHANGE_HISTORY.md has the matching entry.
-- No custom movement, easing or humanizer code: the adapter only resolves and calls upstream SeleniumBase methods.
-- cv2/numpy are never imported at module import time, and a missing extra produces the exact SV_EXTRA_MISSING message.
-- plugins/slider.py imports only stdlib and contracts at module level.
+- _auto_select.py imports only stdlib and stealth_verify.contracts, and lint-imports passes.
+- VisualQA and Audio return a Detection with auto-filled selectors for a zero-hint synthetic snapshot, and None for login-only and provider-widget snapshots.
+- Explicit-hint behavior and every existing plugin test pass without edits that weaken them.
+- verify() returns False when the challenge elements remain and the URL is unchanged.
+- uv run python scripts/verify.py exits 0.
 
-### - [x] Faz 4: AudioPlugin & lightweight AudioProviders ([audio] / [audio-local])
+### - [ ] Faz 3: Zero-hint GridPlugin + SliderPlugin & concrete verify()
 
-**Goal:** Add the media.read capability, offline-safe lazy STT providers and a policy-gated AudioPlugin that never logs audio or transcripts and never touches the network directly.
+**Goal:** Extend auto-discovery to grid tile groups and slider handles so Grid and Slider work with hint=None, keeping ChallengeHint precedence and the [cv] lazy-import behavior.
 
-**Files to touch:** `src/stealth_verify/contracts/adapter.py`, `src/stealth_verify/contracts/models.py`, `tests/unit/contracts/snapshots/enum_values.json`, `tests/unit/contracts/snapshots/model_schemas.json`, `tests/unit/contracts/test_models.py`, `tests/unit/contracts/test_protocols.py`, `tests/conftest.py`, `src/stealth_verify/adapters/seleniumbase/capabilities.py`, `src/stealth_verify/adapters/seleniumbase/adapter.py`, `tests/unit/adapters/test_capabilities.py`, `tests/unit/adapters/test_adapter.py`, `tests/compatibility/sb_api_snapshot.json`, `src/stealth_verify/providers/audio_stt.py`, `src/stealth_verify/providers/__init__.py`, `src/stealth_verify/plugins/audio.py`, `tests/unit/providers/test_audio_stt.py`, `tests/unit/plugins/test_audio.py`, `tests/unit/test_lazy_imports.py`, `src/stealth_verify/plugins/AGENTS.md`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+**Files to touch:** `src/stealth_verify/plugins/_auto_select.py`, `src/stealth_verify/plugins/grid.py`, `src/stealth_verify/plugins/slider.py`, `src/stealth_verify/plugins/visual_qa.py`, `tests/unit/plugins/test_auto_select.py`, `tests/unit/plugins/test_grid.py`, `tests/unit/plugins/test_slider.py`, `tests/unit/plugins/test_visual_qa.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- Contracts: add `ChallengeType.AUDIO = "audio"` and `ChallengeHint.audio_selector: str | None = None` (with a description), plus `Capability.MEDIA_READ = "media.read"` and `BrowserAdapter.read_media(self, selector: str) -> tuple[bytes, str]`. Update the snapshots, test_models.py, test_protocols.py and FakeBrowserAdapter (configurable canned bytes and MIME) additively.
-- capabilities.py/adapter.py: implement `media.read` by reusing the existing `dom.read` script-evaluation strategies (execute_script/evaluate). A fixed in-page JS snippet reads the element's `currentSrc`/`src`, refuses non-same-origin URLs, fetches the bytes in-browser and returns base64 plus the content-type. The adapter decodes it and enforces a max size. It never logs the URL or bytes. Only if a new upstream method is referenced: run `--update-snapshot` so it is additive only (33 entries untouched) and add a CHANGE_HISTORY entry; otherwise the snapshot stays unchanged.
-- providers/audio_stt.py: `SpeechRecognitionAudioProvider` (`[audio]`) imports `speech_recognition` lazily inside `transcribe`, and its `atranscribe` uses `asyncio.to_thread`. When the import fails it raises `TerminalError('SpeechRecognitionAudioProvider requires optional [audio] dependencies. Install with: pip install "stealth-verify[audio]"', code='SV_EXTRA_MISSING')`. The recognizer backend is injectable via a constructor callable so tests stay offline. `LocalWhisperAudioProvider` (`[audio-local]`) imports `faster_whisper` lazily inside `transcribe`/`atranscribe`, caches the model on the instance (not globally) and raises the same style of error for `[audio-local]`. Neither provider imports torch at module level. Map recognizer 'unknown value' errors to RetryableError and backend/config errors to TerminalError. Never log bytes, transcripts or keys.
-- plugins/audio.py `AudioPlugin`: name='audio', challenge_type=AUDIO, `requires = frozenset({Capability.MEDIA_READ, Capability.TYPE_HUMAN, Capability.CLICK_PLAIN})`, `sends_to_external_ai = True`. `detect` is pure and hint-authoritative (`challenge_type == AUDIO`, or audio_selector + input_selectors).
-- `solve`: ctx.audio None gives TerminalError(SV_CONFIG_INVALID); a missing audio_selector or input gives SV_CONFIG_INVALID. Then `data, mime = ctx.adapter.read_media(sel)`, `text = ctx.audio.transcribe(data, mime)`, normalize/strip it, and raise RetryableError if it is empty. Then `ctx.adapter.type_text(input, text)` and `ctx.adapter.click(submit)`. No retry loop and no logging of the transcript or bytes. `verify` uses a fresh snapshot and needs concrete evidence.
-- Tests: test_audio_stt.py covers missing extras giving the exact SV_EXTRA_MISSING messages (via `sys.modules[...] = None`), the injected fake backend success path, error mapping, `atranscribe` via asyncio.run, and no network. test_audio.py covers detect/solve/verify with fakes, policy default-deny, missing provider and an empty transcript. test_capabilities.py and test_adapter.py cover media.read resolution, size limit and base64 decoding with fake SB targets. test_lazy_imports.py asserts that importing stealth_verify, providers.audio_stt and plugins.audio loads none of torch, whisper, faster_whisper or speech_recognition.
-- plugins/AGENTS.md: change the audio row to Implemented, then run `scripts/sync_agent_config.py`. Add CHANGELOG [Unreleased] and ledger entries.
+- _auto_select.find_grid(snap): group image, button and control elements by parent_group. Accept a group of exactly 4, 6, 9, 12 or 16 non-dangerous siblings, ordered by data_index (all present) or else DOM order. It returns tile_selectors, the grid image/container selector (the largest image, or the shared parent) and the submit button via find_submit_button. Below the threshold it returns None.
+- _auto_select.find_slider(snap): score controls on role='slider', aria-valuenow presence (from the parser's controls list), draggable, and the class/id tokens slider/handle/knob/thumb. Dangerous controls are rejected. It returns slider_selector, track_selector (a sibling or parent track/piece element when present) and the background/piece image_selector.
+- Wire the real find_grid and find_slider into VisualQA's cross-type exclusion, replacing the Phase 2 stub. Add a VisualQA guard test for grid and slider snapshots.
+- grid.py: detect() uses the hint first, otherwise auto-fills Detection.tile_selectors, image_selector and submit_selector. solve() uses hint.tile_selectors or else det.tile_selectors (1-based index mapping unchanged). verify() succeeds only on concrete clearance (URL changed, or the tile selectors and grid image are gone from the fresh snapshot).
+- slider.py: detect() uses the hint first, otherwise auto-fills slider_selector, track_selector and image_selector. solve() falls back to the det selectors. Keep the cv2/numpy lazy import inside _cv_gap_offset() with SV_EXTRA_MISSING, and keep the offset_calculator seam. verify() succeeds only on concrete clearance (URL changed, or the handle and track are gone).
+- Tests: grid group sizes (4/6/9/12/16 accepted, 5 and 7 rejected), data_index ordering, dangerous-tile rejection, slider scoring, Grid and Slider zero-hint detect/solve/verify with the fake adapter, a missing cv extra still raising SV_EXTRA_MISSING with hint=None, and hint precedence over auto-discovery.
 
 **Acceptance Criteria:**
-- `uv run python scripts/verify.py` exits 0 with lint-imports 6/6. plugins/audio.py imports neither providers nor httpx, and providers/audio_stt.py imports neither plugins nor seleniumbase.
-- There is no live STT or network call in any test (block_outbound_network active).
-- torch/whisper/faster_whisper/speech_recognition are never loaded at import, and the exact SV_EXTRA_MISSING messages are asserted.
-- Existing snapshot entries are unchanged, and any additive snapshot change has a CHANGE_HISTORY entry.
-- No transcript, audio bytes or full URL appears in logs (asserted with caplog in at least one test).
+- Grid and Slider produce a Detection with auto-filled selectors from zero-hint synthetic snapshots, and None for navigation menus or a 5-item list.
+- VisualQA does not claim grid or slider snapshots.
+- No module-level import of cv2 or numpy, and test_lazy_imports passes unchanged.
+- All existing grid, slider and visual_qa tests pass without weakening.
+- uv run python scripts/verify.py exits 0.
 
-### - [x] Faz 5: Registration, extras, golden, synthetic fixtures, offline E2E & docs
+### - [ ] Faz 4: UpstreamCaptchaPlugin (reCAPTCHA, hCaptcha, DataDome, Friendly Captcha + F1 FunCaptcha) & registration
 
-**Goal:** Wire the new plugins and the async API into the package, declare the approved optional extras, and prove everything end to end with deterministic local fixtures and offline tests. Then update the user docs.
+**Goal:** Delegate SeleniumBase-supported standard widgets to SOLVE_CHAIN with concrete verification, classify FunCaptcha and return UNSUPPORTED cleanly, and register the plugin.
 
-**Files to touch:** `pyproject.toml`, `uv.lock`, `src/stealth_verify/plugins/__init__.py`, `src/stealth_verify/__init__.py`, `tests/unit/test_packaging.py`, `tests/unit/plugins/test_entry_points.py`, `tests/unit/test_verifier_phase3_wiring.py`, `tests/unit/test_lazy_imports.py`, `tests/golden/test_grid_golden.py`, `tests/golden/grid/`, `tests/fixtures/generate.py`, `tests/fixtures/server.py`, `tests/fixtures/pages/grid/`, `tests/fixtures/pages/slider/`, `tests/fixtures/pages/audio/`, `tests/unit/test_fixtures_deterministic.py`, `tests/unit/test_fixture_server.py`, `tests/e2e/test_grid_e2e.py`, `tests/e2e/test_slider_e2e.py`, `tests/e2e/test_audio_e2e.py`, `tests/e2e/test_async_verifier_e2e.py`, `src/stealth_verify/plugins/AGENTS.md`, `README.md`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+**Files to touch:** `src/stealth_verify/plugins/upstream_captcha.py`, `src/stealth_verify/plugins/__init__.py`, `pyproject.toml`, `tests/unit/plugins/test_upstream_captcha.py`, `tests/unit/plugins/test_entry_points.py`, `tests/unit/test_packaging.py`, `tests/unit/test_verifier_phase3_wiring.py`, `tests/unit/test_lazy_imports.py`, `tests/unit/core/test_registry.py`
 
 **Verify Command:** `uv run python scripts/verify.py`
 
 **Tasks:**
-- pyproject.toml: set `cv = ["opencv-python-headless>=4.10", "numpy>=1.26"]`, `audio = ["SpeechRecognition>=3.10"]`, `audio-local = ["faster-whisper>=1.0"]` and keep `all`. Add the entry points `grid`, `slider` and `audio` under `stealth_verify.plugins`. Leave the 7 runtime deps and version 0.1.0 byte-identical. Run `uv lock` only (no `uv sync --all-extras`).
-- plugins/__init__.py: `default_plugins()` returns Turnstile, VisualQA, Grid, Slider and Audio, all denied by the default `Policy()`. Update `__all__`. In stealth_verify/__init__.py, export `AsyncStealthVerifier` in `__all__`, using the same lazy pattern so test_lazy_imports stays green.
-- Update the expectations (do not weaken them) in test_packaging.py `EXPECTED_ENTRY_POINTS`, test_entry_points.py and test_verifier_phase3_wiring.py for the registry names order. Keep EXPECTED_RUNTIME_DEPS and 0.1.0. Add a test that the default Policy blocks every new plugin.
-- tests/golden/test_grid_golden.py (`pytest.mark.golden`): a recorded offline response JSON runs through the GeminiVisionProvider parsing/schema path with a fake client, and GridPlugin tile parsing yields the expected clicks. No network.
-- tests/fixtures/generate.py: deterministic generators using `random.Random(seed)`. Grid: Pillow tile PNGs with a known answer. Slider: a background PNG with a gap at a known x plus a piece PNG. Audio: a synthetic WAV from stdlib `wave` with a known answer recorded only in the test-side metadata. For each type, build a positive page, a wrong-answer refresh page and a no-challenge page. All HTML/JSON contains no `http` substring (relative URLs only). server.py gets loopback routes, including the same-origin audio file and submit endpoints. Extend test_fixtures_deterministic.py and test_fixture_server.py.
-- E2E (`pytest.mark.e2e`, `fixture_server` + `block_outbound_network`, `SB(headless=True)`): test_grid_e2e (fake VisionProvider returning the known tiles, real clicks, verify passes, and the wrong answer refreshes); test_slider_e2e (deterministic offset seam when cv is absent, real drag_by_offset on the fixture, verify passes); test_audio_e2e (fake AudioProvider, real `<audio>` read_media plus typing and submit); test_async_verifier_e2e (real SB session through `AsyncStealthVerifier.averify` inside `asyncio.run`, plus aclose).
-- Docs: in plugins/AGENTS.md, finalize the status table and the extras note, then run `uv run python scripts/sync_agent_config.py`. In README.md, add Async usage, Grid/Slider/Audio sections with a policy-enable example and extras install commands; every python block must pass `ast.parse` and contain no token patterns. CHANGELOG.md: under `## [Unreleased]` (kept above `## [0.1.0] - 2026-12-22`), add the plugins, async API and extras. Add CHANGE_HISTORY and ledger entries, including the open question of whether AudioPlugin should stay `sends_to_external_ai=True` for local Whisper.
+- Create plugins/upstream_captcha.py with a module docstring citing the read-only upstream references: sb_cdp.py L2514-L2522/L2643-L2690 (Incapsula/hCaptcha), L2523-L2532/L2613-L2641 (DataDome), L2534-L2538/L2692-L2738 (Friendly Captcha), L2540-L2563/L2565-L2611 (reCAPTCHA), L2742-L2774 (solve_captcha -> __click_captcha), browser_launcher.py L1370-L1405, L1674 and L1915-L1934, and the absence of funcaptcha/arkose anywhere in v4.60.4. Copy no code.
+- UpstreamCaptchaPlugin: name='upstream_captcha', challenge_type=ChallengeType.UNKNOWN as the ClassVar default (Detection carries the concrete type), priority=90, requires=frozenset(), sends_to_external_ai=False. Import SOLVE_CHAIN from stealth_verify.plugins.turnstile. Leave TurnstilePlugin untouched.
+- A data-driven provider table (pure data) holds iframe host suffixes, token field markers and control class markers. reCAPTCHA: recaptcha.net, and google.com/gstatic.com only with corroboration (iframe title containing 'recaptcha', a g-recaptcha-response token or a g-recaptcha control). hCaptcha/Incapsula: hcaptcha.com, h-captcha-response, h-captcha. DataDome: captcha-delivery.com. Friendly Captcha: friendlycaptcha.com/.eu, frc-captcha-solution, frc-captcha. FunCaptcha: arkoselabs.com/funcaptcha.com, fc-token, FunCaptcha-Token (case-insensitive). FunCaptcha wins whenever its markers are present. data_attrs and dom_summary are supporting signals only.
+- detect(): if hint.challenge_type is one of the 5 types, return Detection(confidence=1.0) of that type. Any other non-None type returns None. Otherwise run the heuristics (iframe 0.95, token 0.9, control 0.8), filling iframe_selector and inputs.
+- solve(): FUNCAPTCHA raises CapabilityMissingError("FunCaptcha (Arkose Labs) solving is not supported by upstream SeleniumBase.", code="SV_CAP_MISSING") before touching the adapter. Other types run the first SOLVE_CHAIN capability present in ctx.adapter.capabilities() once, or raise the same SV_CAP_MISSING error TurnstilePlugin raises.
+- verify(): FUNCAPTCHA returns False. Other types return True if a matching provider token input has filled=True, or if no provider iframe, token field or detected iframe_selector remains in ctx.snapshot. Otherwise return False (Turnstile pattern).
+- Add UpstreamCaptchaPlugin to plugins/__init__.py (__all__ and default_plugins()). Add upstream_captcha = "stealth_verify.plugins.upstream_captcha:UpstreamCaptchaPlugin" under [project.entry-points."stealth_verify.plugins"] in pyproject.toml. Refresh editable metadata with `uv sync --locked`. uv.lock must stay byte-identical.
+- Tests: per-provider detection positives, the Google-iframe-without-corroboration negative, hint routing, delegation order with FakeBrowserAdapter capability subsets, SV_CAP_MISSING when there are no captcha caps, verify for token filled / iframe removed / still present. F1: detect gives FUNCAPTCHA, solve raises CapabilityMissingError with the exact message and code and makes no adapter.run call, and Orchestrator/StealthVerifier returns Status.UNSUPPORTED, error_code SV_CAP_MISSING, plugin 'upstream_captcha', challenge_type FUNCAPTCHA. Update the packaging/entry-point/wiring/registry-order tests (turnstile, upstream_captcha, visual_qa, slider, grid, audio) and the lazy-import test (no seleniumbase, google.genai, cv2 or numpy pulled in).
 
 **Acceptance Criteria:**
-- `uv run python scripts/verify.py` exits 0 (unit, golden, docs, packaging, lazy imports, ruff, mypy, lint-imports, sync checks).
-- `uv run pytest -m e2e` passes the new grid, slider, audio and async E2E tests against loopback fixtures only, with no outbound network.
-- pyproject keeps version 0.1.0 and exactly the 7 runtime deps; extras and entry points match the plan; uv.lock is refreshed and the default venv has no cv/audio extras installed.
-- The fixture determinism test passes and no fixture HTML/JSON contains `http`.
-- The default `Policy()` denies grid, slider and audio (tested); README python blocks parse; CHANGELOG heading order is kept.
+- The plugin attributes match exactly: priority 90, requires frozenset(), sends_to_external_ai False. turnstile.py is unchanged.
+- A FunCaptcha page yields Status.UNSUPPORTED with SV_CAP_MISSING and never calls adapter.run.
+- Standard providers delegate only through SOLVE_CHAIN capabilities. No stealth or humanizer code, and no SeleniumBase import in plugins.
+- default_plugins() and the entry points include upstream_captcha, and uv.lock, version and dependencies are unchanged.
+- uv run python scripts/verify.py exits 0.
+
+### - [ ] Faz 5: Zero-hint E2E, upstream_captcha synthetic fixtures & E2E, documentation
+
+**Goal:** Prove zero-hint operation end to end with real headless SeleniumBase on loopback fixtures, cover upstream_captcha detection, delegation, verify and FunCaptcha UNSUPPORTED offline, and document the change.
+
+**Files to touch:** `tests/fixtures/generate.py`, `tests/fixtures/pages/upstream_captcha/`, `tests/unit/test_fixtures_deterministic.py`, `tests/e2e/test_visual_qa_e2e.py`, `tests/e2e/test_grid_e2e.py`, `tests/e2e/test_slider_e2e.py`, `tests/e2e/test_audio_e2e.py`, `tests/e2e/test_upstream_captcha_e2e.py`, `README.md`, `src/stealth_verify/plugins/AGENTS.md`, `.claude/skills/`, `CHANGELOG.md`, `CHANGE_HISTORY.md`, `.agents/memory/ledger.md`
+
+**Verify Command:** `uv run python scripts/verify.py`
+
+**Tasks:**
+- Add zero-hint (hint=None) E2E tests next to the existing hint tests that reuse the existing fixture pages and fake providers/offset_calculator seams, asserting Status.SOLVED for visual_qa, grid, slider and audio. If a page lacks discoverable markers, adjust it only through tests/fixtures/generate.py so it regenerates byte-identically. Keep the existing tests unchanged.
+- Generate deterministic synthetic pages under tests/fixtures/pages/upstream_captcha/ from generate.py: recaptcha, hcaptcha, datadome, friendly_captcha and funcaptcha. They use local-only markers (iframes with srcdoc or no src, title and data-* attributes, token input/textarea, widget classes). They contain no external URLs or 'http' strings and no real-site assets. Inline JS fills the token after a local button click to simulate clearance. Extend test_fixtures_deterministic.py to cover them.
+- tests/e2e/test_upstream_captcha_e2e.py (fixture_server, SB(headless=True), loopback only): build a real SeleniumBaseAdapter snapshot for each page and assert that UpstreamCaptchaPlugin.detect returns the right ChallengeType. Verify: assert plugin.verify is False before simulated clearance and True after the local JS fills the token, using a real snapshot. FunCaptcha: StealthVerifier().verify(sb) returns Status.UNSUPPORTED/SV_CAP_MISSING/plugin 'upstream_captcha'. Delegation in E2E asserts only that the result is UNSUPPORTED with SV_CAP_MISSING when the headless session lacks captcha capabilities. Never invoke a real GUI or CDP captcha solve against the fixtures.
+- README.md: a zero-hint usage section, the auto-discovery limits and dangerous-control filtering, the upstream_captcha provider table, and the F1 FunCaptcha UNSUPPORTED note. Python blocks must stay valid for test_docs.py.
+- plugins/AGENTS.md: update the status table (zero-hint VisualQA/Audio/Grid/Slider, the new upstream_captcha row, the _auto_select.py helper). Then run `uv run python scripts/sync_agent_config.py`, and `--check` must pass.
+- CHANGELOG.md [Unreleased] -> Public API: PageElement, the new PageSnapshot/IframeInfo/Detection fields, the 5 ChallengeType members, the textarea InputField entries, UpstreamCaptchaPlugin, and the registry order. CHANGE_HISTORY.md and .agents/memory/ledger.md: the v4.60.4 citations, the F1 FunCaptcha decision, and the textarea and reCAPTCHA-corroboration gotchas.
+
+**Acceptance Criteria:**
+- Zero-hint E2E tests reach Status.SOLVED for visual_qa, grid, slider and audio on local fixtures. The existing hint E2E tests stay intact.
+- upstream_captcha fixtures are deterministic, contain no external URLs, and the E2E runs offline on loopback with no live Gemini calls.
+- FunCaptcha E2E returns UNSUPPORTED/SV_CAP_MISSING.
+- sync_agent_config --check, test_docs and the CHANGELOG structure tests pass.
+- uv run python scripts/verify.py exits 0.

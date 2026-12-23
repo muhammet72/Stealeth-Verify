@@ -53,6 +53,7 @@ EXPECTED_EXPORTS = (
     "BasePlugin",
     "Detection",
     "SolveContext",
+    "PageElement",
     "PageSnapshot",
     "InputField",
     "StealthVerifyError",

@@ -441,6 +441,55 @@ def test_snapshot_populates_input_filled_flag_without_raw_value(
     assert "SECRET_TOKEN_123" not in caplog.text
 
 
+def test_snapshot_populates_elements_textarea_filled_and_iframe_data_attrs() -> None:
+    raw_html = (
+        "<html><body>"
+        '<form id="f">'
+        '<img id="cap-img" src="https://x.test/c.png?t=1" width="120" height="40" />'
+        '<button id="go">Submit</button>'
+        '<audio id="aud" src="https://x.test/a.wav?t=1"></audio>'
+        '<textarea id="g-recaptcha-response">SECRET_TA_TOKEN</textarea>'
+        '<div class="g-recaptcha" data-sitekey="KEY"></div>'
+        '<iframe id="cf" data-sitekey="KEY" src="https://c.example.test/x"></iframe>'
+        "</form></body></html>"
+    )
+    seen_scripts: list[str] = []
+
+    def fake_exec(script: str) -> str:
+        seen_scripts.append(script)
+        return "[true]"
+
+    sb = fake_sb(
+        SessionKind.SB_BASECASE,
+        uc=True,
+        methods={
+            "get_current_url": lambda: "https://portal.example.test/verify",
+            "get_title": lambda: "Verify",
+            "get_page_source": lambda: raw_html,
+            "execute_script": fake_exec,
+        },
+    )
+    snap = SeleniumBaseAdapter(sb).snapshot()
+
+    assert len(seen_scripts) == 1
+    assert "#g-recaptcha-response" in seen_scripts[0]
+    assert [f.field_id for f in snap.inputs] == ["g-recaptcha-response"]
+    assert [f.filled for f in snap.inputs] == [True]
+    assert [e.selector for e in snap.images] == ["#cap-img"]
+    assert [e.selector for e in snap.buttons] == ["#go"]
+    assert [e.selector for e in snap.audios] == ["#aud"]
+    assert {e.selector for e in snap.controls} == {
+        "#g-recaptcha-response",
+        "div:nth-of-type(1)",
+        "#cf",
+    }
+    assert snap.iframes[0].data_attrs == ("data-sitekey",)
+    dumped = snap.model_dump_json()
+    assert "SECRET_TA_TOKEN" not in dumped
+    assert "https://x.test" not in dumped
+    assert "KEY" not in dumped
+
+
 def test_capture_debug_artifact_redacts_inputs_and_strips_url() -> None:
     img = Image.new("RGB", (40, 40), (200, 100, 50))
     buf = io.BytesIO()

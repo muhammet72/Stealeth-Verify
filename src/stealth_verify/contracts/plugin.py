@@ -52,6 +52,25 @@ class Detection(BaseModel):
             "CSS selector for the submit control associated with the challenge."
         ),
     )
+    tile_selectors: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Ordered CSS selectors for clickable grid challenge tiles "
+            "(1-based index order)."
+        ),
+    )
+    slider_selector: str | None = Field(
+        default=None,
+        description="CSS selector for the detected slider handle element.",
+    )
+    track_selector: str | None = Field(
+        default=None,
+        description="CSS selector for the detected slider track or piece element.",
+    )
+    audio_selector: str | None = Field(
+        default=None,
+        description="CSS selector for the detected challenge audio element.",
+    )
 
 
 @dataclass(frozen=True)

@@ -39,7 +39,12 @@
           "visual_qa",
           "grid",
           "slider",
-          "audio"
+          "audio",
+          "recaptcha",
+          "hcaptcha",
+          "datadome",
+          "friendly_captcha",
+          "funcaptcha"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -248,7 +253,12 @@
           "visual_qa",
           "grid",
           "slider",
-          "audio"
+          "audio",
+          "recaptcha",
+          "hcaptcha",
+          "datadome",
+          "friendly_captcha",
+          "funcaptcha"
         ],
         "title": "ChallengeType",
         "type": "string"
@@ -350,6 +360,19 @@
     "additionalProperties": false,
     "description": "Structured result emitted when a plugin detects a challenge.",
     "properties": {
+      "audio_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the detected challenge audio element.",
+        "title": "Audio Selector"
+      },
       "challenge_type": {
         "$ref": "#/$defs/ChallengeType",
         "description": "Detected verification challenge type."
@@ -401,6 +424,19 @@
         "title": "Plugin",
         "type": "string"
       },
+      "slider_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the detected slider handle element.",
+        "title": "Slider Selector"
+      },
       "submit_selector": {
         "anyOf": [
           {
@@ -413,6 +449,28 @@
         "default": null,
         "description": "CSS selector for the submit control associated with the challenge.",
         "title": "Submit Selector"
+      },
+      "tile_selectors": {
+        "default": [],
+        "description": "Ordered CSS selectors for clickable grid challenge tiles (1-based index order).",
+        "items": {
+          "type": "string"
+        },
+        "title": "Tile Selectors",
+        "type": "array"
+      },
+      "track_selector": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "CSS selector for the detected slider track or piece element.",
+        "title": "Track Selector"
       }
     },
     "required": [
@@ -494,6 +552,15 @@
     "additionalProperties": false,
     "description": "Summary metadata for an iframe present on the page.",
     "properties": {
+      "data_attrs": {
+        "default": [],
+        "description": "Sorted, deduplicated data-* attribute names present on the iframe (attribute names only; never values).",
+        "items": {
+          "type": "string"
+        },
+        "title": "Data Attrs",
+        "type": "array"
+      },
       "name": {
         "anyOf": [
           {
@@ -638,12 +705,178 @@
     "title": "InputField",
     "type": "object"
   },
+  "PageElement": {
+    "additionalProperties": false,
+    "description": "Sanitized metadata for a relevant DOM element captured in a snapshot.",
+    "properties": {
+      "classes": {
+        "default": [],
+        "description": "CSS class tokens declared on the element.",
+        "items": {
+          "type": "string"
+        },
+        "title": "Classes",
+        "type": "array"
+      },
+      "data_index": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Integer index from data-index, data-tile, or data-idx, if present.",
+        "title": "Data Index"
+      },
+      "element_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Element HTML id attribute, if present.",
+        "title": "Element Id"
+      },
+      "form_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Enclosing form id or name attribute, if present.",
+        "title": "Form Id"
+      },
+      "height": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Integer HTML height attribute in pixels, if present.",
+        "title": "Height"
+      },
+      "input_type": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Element HTML type attribute, if present.",
+        "title": "Input Type"
+      },
+      "name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Element HTML name attribute, if present.",
+        "title": "Name"
+      },
+      "parent_group": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Nearest ancestor element's stable CSS selector, if present.",
+        "title": "Parent Group"
+      },
+      "role": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Element ARIA role attribute, if present.",
+        "title": "Role"
+      },
+      "selector": {
+        "description": "CSS selector targeting the element.",
+        "title": "Selector",
+        "type": "string"
+      },
+      "tag": {
+        "description": "Lowercased HTML tag name.",
+        "title": "Tag",
+        "type": "string"
+      },
+      "text": {
+        "default": "",
+        "description": "Sanitized visible element text truncated to 200 characters.",
+        "title": "Text",
+        "type": "string"
+      },
+      "width": {
+        "anyOf": [
+          {
+            "minimum": 0,
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Integer HTML width attribute in pixels, if present.",
+        "title": "Width"
+      }
+    },
+    "required": [
+      "selector",
+      "tag"
+    ],
+    "title": "PageElement",
+    "type": "object"
+  },
   "PageSnapshot": {
     "$defs": {
       "IframeInfo": {
         "additionalProperties": false,
         "description": "Summary metadata for an iframe present on the page.",
         "properties": {
+          "data_attrs": {
+            "default": [],
+            "description": "Sorted, deduplicated data-* attribute names present on the iframe (attribute names only; never values).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Data Attrs",
+            "type": "array"
+          },
           "name": {
             "anyOf": [
               {
@@ -788,6 +1021,163 @@
         "title": "InputField",
         "type": "object"
       },
+      "PageElement": {
+        "additionalProperties": false,
+        "description": "Sanitized metadata for a relevant DOM element captured in a snapshot.",
+        "properties": {
+          "classes": {
+            "default": [],
+            "description": "CSS class tokens declared on the element.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "data_index": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Integer index from data-index, data-tile, or data-idx, if present.",
+            "title": "Data Index"
+          },
+          "element_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Element HTML id attribute, if present.",
+            "title": "Element Id"
+          },
+          "form_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Enclosing form id or name attribute, if present.",
+            "title": "Form Id"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Integer HTML height attribute in pixels, if present.",
+            "title": "Height"
+          },
+          "input_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Element HTML type attribute, if present.",
+            "title": "Input Type"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Element HTML name attribute, if present.",
+            "title": "Name"
+          },
+          "parent_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nearest ancestor element's stable CSS selector, if present.",
+            "title": "Parent Group"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Element ARIA role attribute, if present.",
+            "title": "Role"
+          },
+          "selector": {
+            "description": "CSS selector targeting the element.",
+            "title": "Selector",
+            "type": "string"
+          },
+          "tag": {
+            "description": "Lowercased HTML tag name.",
+            "title": "Tag",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "description": "Sanitized visible element text truncated to 200 characters.",
+            "title": "Text",
+            "type": "string"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Integer HTML width attribute in pixels, if present.",
+            "title": "Width"
+          }
+        },
+        "required": [
+          "selector",
+          "tag"
+        ],
+        "title": "PageElement",
+        "type": "object"
+      },
       "SessionMode": {
         "description": "Active SeleniumBase session mode.",
         "enum": [
@@ -803,10 +1193,37 @@
     "additionalProperties": false,
     "description": "Single-pass sanitized snapshot of the current browser page.",
     "properties": {
+      "audios": {
+        "default": [],
+        "description": "Candidate audio elements detected on the page.",
+        "items": {
+          "$ref": "#/$defs/PageElement"
+        },
+        "title": "Audios",
+        "type": "array"
+      },
+      "buttons": {
+        "default": [],
+        "description": "Candidate button elements detected on the page.",
+        "items": {
+          "$ref": "#/$defs/PageElement"
+        },
+        "title": "Buttons",
+        "type": "array"
+      },
       "captured_at": {
         "description": "Timestamp when the snapshot was captured.",
         "title": "Captured At",
         "type": "number"
+      },
+      "controls": {
+        "default": [],
+        "description": "Candidate interactive controls detected on the page.",
+        "items": {
+          "$ref": "#/$defs/PageElement"
+        },
+        "title": "Controls",
+        "type": "array"
       },
       "dom_summary": {
         "description": "Truncated, sanitized summary of the page DOM.",
@@ -825,6 +1242,15 @@
           "$ref": "#/$defs/IframeInfo"
         },
         "title": "Iframes",
+        "type": "array"
+      },
+      "images": {
+        "default": [],
+        "description": "Candidate image elements detected on the page.",
+        "items": {
+          "$ref": "#/$defs/PageElement"
+        },
+        "title": "Images",
         "type": "array"
       },
       "inputs": {
@@ -983,7 +1409,12 @@
           "visual_qa",
           "grid",
           "slider",
-          "audio"
+          "audio",
+          "recaptcha",
+          "hcaptcha",
+          "datadome",
+          "friendly_captcha",
+          "funcaptcha"
         ],
         "title": "ChallengeType",
         "type": "string"

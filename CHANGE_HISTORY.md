@@ -1269,3 +1269,28 @@ What was checked:
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-23 19:07] | Konu: Faz 1 - Contracts additive expansion & single-pass HTML snapshot enrichment
+- **Görev / Amaç**: Show plugins images, buttons, audios, controls, textarea token fields and iframe data-attribute names in one sanitized HTML pass, with additive-only contract changes.
+- **Yapılan Değişiklikler**:
+  - Phase 1 meets its acceptance criteria. PageElement is frozen, uses extra='forbid' and describes every field. Text is sanitized and cut to 200 characters. width, height and data_index are ge=0. Every new field on PageSnapshot (images, buttons, audios, controls), IframeInfo.data_attrs and Detection (tile_selectors, slider_selector, track_selector, audio_selector) has a default. The five new ChallengeType members come after AUDIO. enum_values.json only gains entries. PageElement is exported from contracts and from the package root and is listed in EXPECTED_EXPORTS. _sanitize.py keeps a tag stack, handles void elements and counts siblings per parent for nth-of-type. Selector order is #id, then escaped [id=...], then [data-testid], then tag[name], then nth-of-type. Each category is capped at 64. Textarea elements become InputFields, and their content is kept out of dom_summary. Iframe data_attrs holds names only, sorted, deduplicated and capped at 16. Values from value/src/href/srcset/poster are dropped before attributes are stored. adapter.snapshot() passes the new tuples through and makes no new SeleniumBase calls. The privacy test covers value, src and srcset query strings, data-sitekey values, cookie script text and textarea secrets. verify.py exits 0: 572 tests passed and lint-imports kept 6 of 6 contracts.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/plan.json`
+  - `.agents/loop/state.json`
+  - `docs/PLAN.md`
+  - `src/stealth_verify/__init__.py`
+  - `src/stealth_verify/adapters/seleniumbase/_sanitize.py`
+  - `src/stealth_verify/adapters/seleniumbase/adapter.py`
+  - `src/stealth_verify/contracts/__init__.py`
+  - `src/stealth_verify/contracts/models.py`
+  - `src/stealth_verify/contracts/plugin.py`
+  - `tests/unit/adapters/test_adapter.py`
+  - `tests/unit/adapters/test_sanitize.py`
+  - `tests/unit/contracts/snapshots/enum_values.json`
+  - `tests/unit/contracts/snapshots/model_schemas.json`
+  - `tests/unit/contracts/test_models.py`
+  - `tests/unit/test_verifier.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Textareas now appear in snap.inputs. In Phase 2, _auto_select.find_answer_inputs must exclude provider token fields (g-recaptcha-response, h-captcha-response and the rest), or VisualQA may try to type into them.; The input InputField selector does not escape ids (old behavior), but PageElement selectors do. Do not assume the two selector strings are equal for the same element when the id has special characters.; The controls list includes every <input>, even hidden ones and submit buttons. Use input_type to filter.; The audio>source parent branch in the parser is dead code. Audios are recorded from the <audio> tag itself.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

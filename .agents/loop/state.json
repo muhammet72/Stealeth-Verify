@@ -1,58 +1,58 @@
 {
-  "project_name": "stealth-verify — Roadmap Phase 5 (Expansion): AsyncStealthVerifier, GridPlugin, SliderPlugin, AudioPlugin",
+  "project_name": "stealth-verify — Automatic CSS selector discovery & upstream captcha delegation (Option B + F1)",
   "planner_model": "claude-opus-5-5",
-  "created_at": "2026-12-22T19:44:23+03:00",
-  "updated_at": "2026-12-22T21:06:37+03:00",
+  "created_at": "2026-12-23T18:43:38+03:00",
+  "updated_at": "2026-12-23T19:07:45+03:00",
   "phases": {
     "1": {
       "id": 1,
-      "title": "AsyncStealthVerifier & async provider support",
+      "title": "Contracts additive expansion & single-pass HTML snapshot enrichment",
       "status": "DONE",
       "attempts": 1,
       "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-1-attempt-1.json",
       "review_model": "claude-opus-5-5",
-      "commit_sha": "0916d1b",
-      "updated_at": "2026-12-22T19:59:01+03:00"
+      "commit_sha": null,
+      "updated_at": "2026-12-23T19:07:45+03:00"
     },
     "2": {
       "id": 2,
-      "title": "GridPlugin (core, no extra)",
-      "status": "DONE",
-      "attempts": 1,
-      "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-2-attempt-1.json",
-      "review_model": "claude-opus-5-5",
-      "commit_sha": "41600ce",
-      "updated_at": "2026-12-22T20:14:08+03:00"
+      "title": "Shared auto-selector engine & zero-hint VisualQAPlugin + AudioPlugin",
+      "status": "PENDING",
+      "attempts": 0,
+      "report_path": null,
+      "review_model": null,
+      "commit_sha": null,
+      "updated_at": "2026-12-23T18:43:38+03:00"
     },
     "3": {
       "id": 3,
-      "title": "SliderPlugin ([cv] extra) & drag.offset adapter capability",
-      "status": "DONE",
-      "attempts": 1,
-      "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-3-attempt-1.json",
-      "review_model": "claude-opus-5-5",
-      "commit_sha": "05e13ca",
-      "updated_at": "2026-12-22T20:32:56+03:00"
+      "title": "Zero-hint GridPlugin + SliderPlugin & concrete verify()",
+      "status": "PENDING",
+      "attempts": 0,
+      "report_path": null,
+      "review_model": null,
+      "commit_sha": null,
+      "updated_at": "2026-12-23T18:43:38+03:00"
     },
     "4": {
       "id": 4,
-      "title": "AudioPlugin & lightweight AudioProviders ([audio] / [audio-local])",
-      "status": "DONE",
-      "attempts": 1,
-      "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-4-attempt-1.json",
-      "review_model": "claude-opus-5-5",
-      "commit_sha": "7d8cf9a",
-      "updated_at": "2026-12-22T20:51:04+03:00"
+      "title": "UpstreamCaptchaPlugin (reCAPTCHA, hCaptcha, DataDome, Friendly Captcha + F1 FunCaptcha) & registration",
+      "status": "PENDING",
+      "attempts": 0,
+      "report_path": null,
+      "review_model": null,
+      "commit_sha": null,
+      "updated_at": "2026-12-23T18:43:38+03:00"
     },
     "5": {
       "id": 5,
-      "title": "Registration, extras, golden, synthetic fixtures, offline E2E & docs",
-      "status": "DONE",
-      "attempts": 1,
-      "report_path": "C:\\Users\\lapto\\OneDrive\\Masaüstü\\Code Projeleri\\Stealeth-Verify\\.agents\\loop\\reports\\phase-5-attempt-1.json",
-      "review_model": "claude-opus-5-5",
-      "commit_sha": "355c1d8",
-      "updated_at": "2026-12-22T21:06:35+03:00"
+      "title": "Zero-hint E2E, upstream_captcha synthetic fixtures & E2E, documentation",
+      "status": "PENDING",
+      "attempts": 0,
+      "report_path": null,
+      "review_model": null,
+      "commit_sha": null,
+      "updated_at": "2026-12-23T18:43:38+03:00"
     }
   }
 }

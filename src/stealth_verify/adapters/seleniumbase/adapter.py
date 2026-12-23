@@ -603,6 +603,10 @@ class SeleniumBaseAdapter:
                 dom_summary=parsed.dom_summary,
                 iframes=parsed.iframes,
                 inputs=inputs,
+                images=parsed.images,
+                buttons=parsed.buttons,
+                audios=parsed.audios,
+                controls=parsed.controls,
                 captured_at=self._clock(),
             )
 
