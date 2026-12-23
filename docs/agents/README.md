@@ -68,12 +68,10 @@ Day-to-day development runs through the global `claude-gemini-loop` skill in Ant
 
 Summary:
 
-- **Allowed:** `uv run pytest/ruff/mypy/lint-imports`, `doctor`, read-only git and gh commands, editing `src/`, `tests/`, `scripts/`, `docs/`, reading documentation sites.
+- **Allowed:** `uv run pytest/ruff/mypy/lint-imports`, `doctor`, read-only git and gh commands, editing `src/`, `tests/`, `scripts/`, `docs/`, general web access (`WebFetch`/`WebSearch`/`read_url(*)`/`search_web`), and HTTP CLI commands (`curl`, `wget`, `Invoke-WebRequest`, `Invoke-RestMethod`).
 - **Asks:** dependency changes (`uv add/remove/lock`), live and canary tests, snapshot updates, push, merge, opening PRs, `pyproject.toml`, `.github/`, agent rule files, `policy.py`, `patches.py`.
-- **Denied:** reading `.env` and key files, `curl`/`wget`, `sudo`, `rm -rf`, force push, `pip install`, publishing packages.
+- **Denied:** reading `.env` and key files, `sudo`, `rm -rf`, force push, `pip install`, publishing packages.
 - `bypassPermissions` mode is disabled.
-
-Note: Bash rules match the command text, so a program invoked another way (`/usr/bin/curl`, `sh -c '...'`) may not be caught. For a stricter boundary on network and filesystem access, enable Claude Code's sandbox.
 
 ### Antigravity
 
@@ -84,7 +82,7 @@ Antigravity does not document a project-level permissions file that can be commi
 
 Antigravity's precedence is also `Deny > Ask > Allow`. On POSIX shells, `command(...)` rules do a word-by-word prefix match. So `command(git push --force)` does not catch `git push origin --force`. Block force pushes separately with a GitHub branch protection rule.
 
-**Windows.** On PowerShell and Command Prompt, a command that cannot be split cleanly into words needs an exact match, so plain prefix rules can miss it. That is why the file also carries `command(regex:...)` copies of the deny and ask rules, plus deny rules for PowerShell download commands (`Invoke-WebRequest`, `Invoke-RestMethod`, `iwr`, `irm`, `Start-BitsTransfer`). In regex rules each word is matched as a whole. After applying the file, test it once: ask the agent to run `curl --version` and confirm it is blocked.
+**Windows.** On PowerShell and Command Prompt, a command that cannot be split cleanly into words needs an exact match, so plain prefix rules can miss it. That is why the file also carries `command(regex:...)` copies of the remaining deny and ask rules (secrets, destructive commands, and package manager guards). In regex rules each word is matched as a whole.
 
 **Auto-execution.** The loop needs commands to run without a prompt for each one. Use the **Auto** preset (sandboxed), never `--dangerously-skip-permissions`. Explicit Ask rules still prompt under Auto, so attended runs stop at dependency, snapshot and push steps, as intended.
 

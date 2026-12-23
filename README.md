@@ -21,7 +21,7 @@ uv add "stealth-verify[all]"          # all optional extras
 
 ## Quickstart
 
-Every session is passed directly to `StealthVerifier.verify(session, hint=...)`. The default `Policy()` is **default-deny**: calling `StealthVerifier().verify(session)` returns `VerificationResult` with `status == Status.BLOCKED` (`error_code == "SV_POLICY_DOMAIN"`) for any challenge until you explicitly allowlist your authorized domain and enable the plugin.
+Every session is passed directly to `StealthVerifier.verify(session, hint=...)`. The central switch `stealth_verify.core.policy.DEFAULT_DENY` defaults to `False`, so `StealthVerifier().verify(session)` blocks nothing by default. Set `DEFAULT_DENY = True` only if you want strict allowlist/opt-in enforcement via `Policy(...)`.
 
 ```python
 from seleniumbase import SB
@@ -29,9 +29,9 @@ from stealth_verify import Status, StealthVerifier
 
 with SB(uc=True, headless=True) as sb:
     sb.open("https://portal.your-org.example")
-    # Default-deny Policy(): no domain is allowlisted and no plugin is enabled.
+    # DEFAULT_DENY is False by default: no domain or plugin is blocked.
     result = StealthVerifier().verify(sb)
-    assert result.status in (Status.NOT_DETECTED, Status.BLOCKED)
+    assert result.status is not Status.BLOCKED
 ```
 
 ### `SB()` context manager (explicit allowlist)
@@ -175,7 +175,7 @@ asyncio.run(run())
 
 ### Grid, Slider, and Audio plugins (opt-in)
 
-All five built-in plugins (`turnstile`, `visual_qa`, `grid`, `slider`, `audio`) are registered by default via `default_plugins()` and **denied by default** under `Policy()`.
+All five built-in plugins (`turnstile`, `visual_qa`, `grid`, `slider`, `audio`) are registered by default via `default_plugins()` and are allowed when `DEFAULT_DENY` is `False` (the default). When `DEFAULT_DENY = True`, explicit `Policy(...)` opt-in applies:
 
 - **Grid (`grid`, core — no extra)**: crops the grid image, asks a `VisionProvider` for 1-based tile indexes, clicks them, and optionally clicks submit. Requires `Policy.plugins["grid"] = True` and `external_ai.enabled = True`.
 - **Slider (`slider`, optional `[cv]` extra)**: crops the background (and optional piece) image, computes horizontal offset via OpenCV (`cv2`/`numpy`, lazy-imported; or pass `SliderPlugin(offset_calculator=...)`), and drags the handle. Runs locally (`sends_to_external_ai = False`). Requires `Policy.plugins["slider"] = True`.
@@ -269,7 +269,7 @@ Exits `0` when SeleniumBase is installed (even if drift is reported) and `2` if 
 
 ## Supported challenges
 
-Built-in plugins (`turnstile`, `visual_qa`, `slider`, `grid`, `audio`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed, and are **disabled by default** under `Policy()`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and are loaded only when explicitly listed in `Settings.enabled_plugins`.
+Built-in plugins (`turnstile`, `visual_qa`, `slider`, `grid`, `audio`) are registered automatically via `default_plugins()` when `StealthVerifier(plugins=None)` is constructed and are allowed when `DEFAULT_DENY` is `False`. Third-party plugins are discovered via `[project.entry-points."stealth_verify.plugins"]` and load automatically when `DEFAULT_DENY` is `False` (or when listed in `Settings.enabled_plugins`).
 
 | Challenge | Plugin | Status | Notes |
 | --- | --- | --- | --- |
@@ -301,10 +301,10 @@ Built-in plugins (`turnstile`, `visual_qa`, `slider`, `grid`, `audio`) are regis
 
 `stealth-verify` is strictly for **authorized use only** — on systems you own or are explicitly contracted to test.
 
-- **Default-deny policy:** `PolicyEngine` denies all solving actions by default. No domain is solved without explicit allowlisting and explicit per-plugin opt-in.
+- **Central `DEFAULT_DENY` switch:** `stealth_verify.core.policy.DEFAULT_DENY` defaults to `False`, so `PolicyEngine`, `PluginRegistry`, and the test network guard block nothing by default. Set `DEFAULT_DENY = True` to re-enable strict allowlist/opt-in enforcement with `Policy()`.
 - **No own stealth code:** No fingerprint spoofing, user-agent rotation, proxy rotation, or custom mouse/keyboard humanizer is implemented.
 - **SeleniumBase not forked:** Upstream SeleniumBase is used strictly as a PyPI dependency (`seleniumbase>=4.60,<5`).
-- **Minimal external AI data:** External Vision analysis is disabled by default (`ExternalAIPolicy.enabled = False`, `send = "crop_only"`). When enabled, only the cropped challenge element and sanitized field context are transmitted, and answers are never logged or stored in plain text in audit records.
+- **Minimal external AI data:** When Vision analysis runs, only the cropped challenge element and sanitized field context (`send = "crop_only"`) are transmitted, and answers are never logged or stored in plain text in audit records.
 
 ## Development
 

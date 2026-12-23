@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Public API
 
+- Added central `DEFAULT_DENY: bool = False` switch in `stealth_verify.core.policy` (re-exported from `stealth_verify.__all__`). When `False`, `PolicyEngine`, `PluginRegistry` entry-point discovery, `StealthVerifier` mode switching, and `tests/conftest.py` outbound socket guard block nothing; set `stealth_verify.core.policy.DEFAULT_DENY = True` to re-enable strict allowlist/opt-in enforcement.
 - Exported `AsyncStealthVerifier` lazily from the package root (`stealth_verify.__all__`) without eagerly importing heavy dependencies.
 - Registered built-in `grid`, `slider`, and `audio` plugins in `stealth_verify.plugins.default_plugins()` (ordered `turnstile`, `visual_qa`, `slider`, `grid`, `audio`) and under `[project.entry-points."stealth_verify.plugins"]`; all remain denied by default under `Policy()`.
 - Populated optional extras in `pyproject.toml` (`cv = ["opencv-python-headless>=4.10", "numpy>=1.26"]`, `audio = ["SpeechRecognition>=3.10"]`, `audio-local = ["faster-whisper>=1.0"]`, `all`) and refreshed `uv.lock` without modifying the 7 runtime dependencies or version `0.1.0`.

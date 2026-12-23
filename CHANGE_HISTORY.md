@@ -2,13 +2,23 @@
 
 ## Kritik Hassas Alanlar (Fragile Areas Map)
 - `src/stealth_verify/contracts/` — Public API surface (models, protocols, enums; `frozen=True`, Python `>=3.10`).
-- `src/stealth_verify/core/policy.py` — Default-deny authorization boundary (never loosen).
+- `src/stealth_verify/core/policy.py` — Central `DEFAULT_DENY` switch (default `False`) and `PolicyEngine`.
 - `src/stealth_verify/adapters/seleniumbase/patches.py` — Version-bounded upstream workarounds with expiry tests.
 - `tests/compatibility/sb_api_snapshot.json` — SeleniumBase API signature contract snapshot.
 - `.github/workflows/` & `renovate.json` — Auto-merge dependency update pipeline (requires user approval).
 - `AGENTS.md`, `.agents/skills/`, `.agents/rules/` — Dual-agent config kept in sync by `scripts/sync_agent_config.py`.
 
 ## 🕒 KRONOLOJİK DEĞİŞİKLİK GEÇMİŞİ
+
+### 🕒 [2026-12-23] | Konu: Remove default-deny; central `DEFAULT_DENY = False` switch
+- **Görev / Amaç**: Kullanıcının onayıyla projedeki tüm default-deny / ağ engelleme kurallarını kaldırmak, internet ve web arama erişimini açmak ve tek merkezi `DEFAULT_DENY = False` anahtarı bırakmak.
+- **Yapılan Değişiklikler**:
+  - `src/stealth_verify/core/policy.py`: Tek merkezi `DEFAULT_DENY: bool = False` anahtarı eklendi; `False` iken `domain_allowed`, `evaluate_solve` ve `mode_switch_decision` hiçbir şeyi engellemiyor.
+  - `src/stealth_verify/core/registry.py`, `src/stealth_verify/verifier.py`, `src/stealth_verify/__init__.py`: Entry-point keşfi, adaptör mod geçişi ve kök dışa aktarım merkezi `DEFAULT_DENY` anahtarına bağlandı.
+  - `src/stealth_verify/contracts/models.py`, `src/stealth_verify/contracts/errors.py`, `src/stealth_verify/config.py`, `tests/unit/contracts/snapshots/model_schemas.json`: Docstring/açıklama güncellemeleri (gizli bilgi ve `.env` koruması korundu).
+  - `AGENTS.md`, `.claude/settings.json`, `config/agents/antigravity-permissions.json`, bölüm `AGENTS.md` dosyaları, `.agents/rules/tests.md`, `.agents/skills/pr-ready/SKILL.md`, `.agents/skills/new-plugin/SKILL.md` ve `.claude/skills/` kopyaları: İnternet/web arama/`curl`/`wget` açıldı; secret, yıkıcı komut ve ücretli live-eval korumaları korundu.
+  - `tests/conftest.py` ve ilgili unit/socket/E2E testleri: Soket engeli ve blok testleri merkezi `DEFAULT_DENY` anahtarına bağlandı.
+  - `README.md`, `docs/agents/README.md`, `docs/architecture.md`, `CHANGELOG.md`: Yeni davranış belgelendi.
 
 ### 🕒 [2026-12-22] | Konu: v0.1.0 Pre-Release Fixes (Turnstile `filled`, `DebugPolicy`, CI `if: always()`, Redirect E2E, README)
 - **Görev / Amaç**: Kullanıcının onayladığı 5 `v0.1.0` öncesi düzeltme/özelliği (`InputField.filled` + gömülü Turnstile `verify()`, `DebugPolicy(enabled=True)`, `ci.yml` doctor `if: always()`, verifier-level cross-domain redirect E2E ve `README.md` eşitlemesi) katman sınırlarını koruyarak uygulamak.

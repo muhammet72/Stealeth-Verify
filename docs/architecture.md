@@ -4,7 +4,7 @@ _Exported from the Claude Doc "stealth-verify — Revised architecture (v2)" on 
 
 ## Summary and v1→v2 changes
 
-In v2 the SDK runs as a thin layer on top of SeleniumBase. Compatibility rests on three pieces: an adapter that detects capabilities at runtime, an update pipeline with locked dependencies and canary tests, and a policy that denies everything by default (default-deny). So when SeleniumBase ships a new release, the work mostly comes down to merging an automatically opened PR once CI is green.
+In v2 the SDK runs as a thin layer on top of SeleniumBase. Compatibility rests on three pieces: an adapter that detects capabilities at runtime, an update pipeline with locked dependencies and canary tests, and a policy engine governed by a single central `DEFAULT_DENY` switch (set to `False`, blocking nothing by default). So when SeleniumBase ships a new release, the work mostly comes down to merging an automatically opened PR once CI is green.
 
 | # | Problem in v1 | Fix in v2 | Section |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ In v2 the SDK runs as a thin layer on top of SeleniumBase. Compatibility rests o
 | 3 | The Vision schema assumes a single answer | `VisionResponse.fields: dict[str, FieldAnswer]`. Each field has its own confidence score and `parts` list | Contracts, Vision |
 | 4 | Prompt injection risk | Strict JSON schema. Text in the image is treated as data, never as instructions. Fields are validated one by one, and low-confidence answers are rejected | Vision |
 | 5 | Screenshots go to an external service | Sending to external AI is opt-in. Only the crop is sent and PII is masked. Debug artifacts are off by default and size-limited | Policy |
-| 6 | PolicyEngine could end up toothless | Default-deny domain allowlist, per-plugin permission and a JSONL audit log | Policy |
+| 6 | PolicyEngine enforcement toggle | Central `DEFAULT_DENY = False` switch in `core/policy.py`, optional allowlist/plugin policy, and a JSONL audit log | Policy |
 | 7 | Turnstile’s real logic lives upstream | Turnstile is fully delegated to SeleniumBase. Our contribution is the `verify()` step | Plugins |
 | 8 | `>=3.12` is needlessly strict, `[audio]` is heavy | `>=3.10` (same as SeleniumBase). `[audio]` uses a lightweight STT client; Whisper becomes a separate `[audio-local]` extra | Decisions |
 | 9 | Sync vs async is unclear | The public API is sync. The provider protocol is async-ready, and the core does no I/O | Concurrency |
@@ -175,7 +175,7 @@ stealth-verify/
 │   │   └── masking.py             # MaskRegion, clamp_regions (re-exported by core/redaction.py)
 │   ├── core/
 │   │   ├── exceptions.py          # re-exports contracts/errors.py
-│   │   ├── policy.py              # PolicyEngine (default-deny)
+│   │   ├── policy.py              # PolicyEngine + central DEFAULT_DENY switch (False)
 │   │   ├── audit.py               # JSONL audit record, pluggable sink
 │   │   ├── budget.py              # time / attempt / Vision call counter
 │   │   ├── redaction.py           # PII masking, URL cleaning
@@ -378,7 +378,7 @@ v0.1.0 ships two plugins: Turnstile and VisualQA. The grid, slider and audio plu
 
 ### External plugins
 
-Plugins are discovered through the `stealth_verify.plugins` entry point group. Third-party plugins are not loaded automatically even when found: their names must be listed explicitly in `enabled_plugins` in config. This is part of the policy’s default-deny approach too.
+Plugins are discovered through the `stealth_verify.plugins` entry point group. When `DEFAULT_DENY` is `False` and `enabled_plugins` is empty, discovered valid entry points load automatically; when `DEFAULT_DENY` is `True`, their names must be listed explicitly in `enabled_plugins` in config.
 
 ### Optional extras
 
@@ -420,7 +420,7 @@ How the parts are joined (with or without a space) varies by site. That is why t
 
 ## Policy, privacy and audit
 
-The default behavior is to do nothing: on a domain that is not on the allowlist, the SDK only detects and returns `BLOCKED`. Detection is read-only, so it is always allowed. Solving a challenge needs explicit permission.
+Policy enforcement is controlled solely by `stealth_verify.core.policy.DEFAULT_DENY` (default `False`). When `False`, `PolicyEngine` allows all domains, plugins, external AI calls, and mode switches. When set to `True`, on a domain not on the allowlist the SDK only detects and returns `BLOCKED`. Detection is read-only, so it is always allowed.
 
 ```python
 Policy(
@@ -494,7 +494,7 @@ The decisions below were taken as defaults. Any of them can be changed through a
 | Fork | None | Updates arrive through pip. Patches are time-limited |
 | Humanizer | Removed, delegated to SeleniumBase | Upstream improvements come for free, with no maintenance burden |
 | Package manager | uv | Fast lockfile and Renovate support |
-| Policy default | Default-deny | Nothing is solved where it is not allowed |
+| Policy default | `DEFAULT_DENY = False` (central switch) | Blocks nothing by default; flip to `True` for strict allowlist enforcement |
 | Gemini model | Read from config, never hard-coded | Model names change often |
 | `[audio]` | Lightweight STT client. Whisper as a separate `[audio-local]` extra | Whisper is heavy because of its torch dependency |
 | Grid, slider, audio | Deferred to Phase 5 | The core and the update pipeline need to settle first |
