@@ -1294,3 +1294,20 @@ What was checked:
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-23 19:42] | Konu: Faz 2 - Shared auto-selector engine & zero-hint VisualQAPlugin + AudioPlugin
+- **Görev / Amaç**: Let VisualQA and Audio work with hint=None through a scored, threshold-gated discovery helper, while keeping explicit-hint behavior identical.
+- **Yapılan Değişiklikler**:
+  - Phase 2 (attempt 2) passes, and every acceptance criterion is met. `_auto_select.py` imports only `re` and `stealth_verify.contracts`; lint-imports kept all 6 contracts, and a test checks the imports by parsing the file (AST). VisualQA and Audio fill in their selectors automatically for zero-hint synthetic snapshots. Both return None for a login form with a logo, for a Turnstile token page, and for a plain podcast audio element; VisualQA also declines when an audio challenge is present. The explicit-hint detect path in VisualQA (hint has image_selector or input_selectors) is unchanged. The Audio hint path is unchanged too: the attempt-1 regression, where a URL change made verify succeed while audio markers remained, is fixed and covered by a new test. solve() now takes selectors from the hint first, then from the Detection, and still raises the same SV_CONFIG_INVALID terminal errors when neither has them. Zero-hint verify() returns False when the challenge image or answer input is still there on the same URL, and returns True only when they are gone or the URL changed after solve(). The diff only adds tests; no existing test was edited, deleted or skipped. There are no new dependencies, no stealth code, no secrets, and nothing that needs Python 3.11+. verify.py exited 0 with 614 tests passing. One concurrency issue in verify() is listed as the first warning; it is not a rubric item, so it does not block.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `src/stealth_verify/plugins/audio.py`
+  - `src/stealth_verify/plugins/visual_qa.py`
+  - `tests/unit/plugins/test_audio.py`
+  - `tests/unit/plugins/test_visual_qa.py`
+  - `src/stealth_verify/plugins/_auto_select.py`
+  - `tests/unit/plugins/test_auto_select.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - VisualQAPlugin and AudioPlugin store `_last_solve_url` on the plugin instance, which is not safe under concurrency. Move this per-call state to the context in a later step.; is_dangerous treats 'logo' as dangerous, so any image or button whose id, class or text contains a whole-word 'logo' (camelCase is split) is never picked.; find_answer_inputs filters out inputs with type hidden/email/password, textarea controls, provider token fields and dangerous fields. When any eligible input shares the anchor's form_id or parent_group, only those co-located inputs are returned, in snapshot order.; find_submit_button excludes 'login/sign in/refresh/reset' texts unless a positive word also matches. Dangerous buttons are always excluded.; The explicit-hint path in VisualQA.detect() applies only when the hint has image_selector or input_selectors. A hint with only challenge_type set (VISUAL_QA or None) falls through to auto-discovery.
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 2)
+

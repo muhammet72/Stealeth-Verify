@@ -734,3 +734,339 @@ def test_orchestrator_counts_vision_calls_when_external_ai_enabled() -> None:
     assert adapter.cropped == ["#captcha-img"]
     assert adapter.typed == [(field.selector, "9876")]
     assert adapter.clicked == ["#submit"]
+
+
+def _make_full_snapshot(
+    *,
+    url: str = "https://example.com/challenge",
+    domain: str = "example.com",
+    iframes: tuple = (),
+    inputs: tuple[InputField, ...] = (),
+    images: tuple = (),
+    buttons: tuple = (),
+    audios: tuple = (),
+    controls: tuple = (),
+) -> PageSnapshot:
+    return PageSnapshot(
+        url=url,
+        domain=domain,
+        title="Challenge Page",
+        mode=make_snapshot().mode,
+        dom_summary="",
+        iframes=iframes,
+        inputs=inputs,
+        images=images,
+        buttons=buttons,
+        audios=audios,
+        controls=controls,
+        captured_at=0.0,
+    )
+
+
+def test_zero_hint_visual_qa_detect_solve_verify_and_orchestrator() -> None:
+    from stealth_verify.contracts import PageElement
+
+    plugin = VisualQAPlugin()
+    img = PageElement(
+        selector="#captcha-img",
+        tag="img",
+        element_id="captcha-img",
+        width=220,
+        height=70,
+        form_id="captcha-form",
+    )
+    field = _make_field(field_id="captcha_code", selector="#captcha_code")
+    ctrl = PageElement(
+        selector="#captcha_code",
+        tag="input",
+        element_id="captcha_code",
+        input_type="text",
+        form_id="captcha-form",
+    )
+    submit = PageElement(
+        selector="#verify-btn",
+        tag="button",
+        element_id="verify-btn",
+        input_type="submit",
+        text="Verify",
+        form_id="captcha-form",
+    )
+    before_snap = _make_full_snapshot(
+        images=(img,),
+        inputs=(field,),
+        buttons=(submit,),
+        controls=(ctrl,),
+    )
+    after_snap = _make_full_snapshot(
+        url="https://example.com/challenge",
+        inputs=(InputField(field_id="home", selector="#home"),),
+    )
+
+    det = plugin.detect(before_snap, None)
+    assert det is not None
+    assert det.plugin == "visual_qa"
+    assert det.challenge_type == ChallengeType.VISUAL_QA
+    assert det.image_selector == "#captcha-img"
+    assert det.submit_selector == "#verify-btn"
+    assert det.inputs == (field,)
+
+    # Explicit VISUAL_QA hint without selectors also runs auto-discovery.
+    det_typed_hint = plugin.detect(
+        before_snap, ChallengeHint(challenge_type=ChallengeType.VISUAL_QA)
+    )
+    assert det_typed_hint == det
+
+    adapter = _RecordingBrowserAdapter(snapshots=[before_snap, after_snap])
+    vision = FakeVisionProvider(
+        responses=[
+            _make_response(
+                {field.field_id: FieldAnswer(value="ABCD", parts=(), confidence=0.95)}
+            )
+        ]
+    )
+    clock = FakeClock()
+    orchestrator = Orchestrator(
+        registry=PluginRegistry(builtin=(plugin,)),
+        policy_engine=PolicyEngine(
+            Policy(
+                allowed_domains=("example.com",),
+                plugins={"visual_qa": True},
+                external_ai=ExternalAIPolicy(enabled=True, provider="gemini"),
+            )
+        ),
+        budget=Budget(),
+        sinks=(),
+        vision=vision,
+        clock=clock,
+        sleep=FakeSleep(clock),
+    )
+    result = orchestrator.run(adapter, hint=None)
+
+    assert result.status == Status.SOLVED
+    assert result.plugin == "visual_qa"
+    assert adapter.cropped == ["#captcha-img"]
+    assert adapter.typed == [("#captcha_code", "ABCD")]
+    assert adapter.clicked == ["#verify-btn"]
+
+
+def test_zero_hint_visual_qa_hint_overrides_detection_selectors() -> None:
+    plugin = VisualQAPlugin()
+    field = _make_field(field_id="captcha_code", selector="#captcha_code")
+    snap = _make_full_snapshot(inputs=(field,))
+    det = Detection(
+        plugin="visual_qa",
+        challenge_type=ChallengeType.VISUAL_QA,
+        confidence=0.75,
+        image_selector="#auto-img",
+        submit_selector="#auto-btn",
+        inputs=(field,),
+    )
+    hint = ChallengeHint(image_selector="#hint-img", submit_selector="#hint-btn")
+    adapter = _RecordingBrowserAdapter(snapshots=[snap])
+    vision = FakeVisionProvider(
+        responses=[
+            _make_response(
+                {field.field_id: FieldAnswer(value="1234", parts=(), confidence=0.9)}
+            )
+        ]
+    )
+
+    plugin.solve(
+        SolveContext(
+            adapter=adapter, snapshot=snap, attempt=1, hint=hint, vision=vision
+        ),
+        det,
+    )
+
+    assert adapter.cropped == ["#hint-img"]
+    assert adapter.clicked == ["#hint-btn"]
+
+
+def test_zero_hint_visual_qa_verify_checks_image_input_and_url_change() -> None:
+    from stealth_verify.contracts import PageElement
+
+    plugin = VisualQAPlugin()
+    img = PageElement(selector="#captcha-img", tag="img", element_id="captcha-img")
+    field = _make_field(field_id="captcha_code", selector="#captcha_code")
+    det = Detection(
+        plugin="visual_qa",
+        challenge_type=ChallengeType.VISUAL_QA,
+        confidence=0.75,
+        image_selector="#captcha-img",
+        submit_selector="#verify-btn",
+        inputs=(field,),
+    )
+    same_url = "https://example.com/challenge"
+    adapter = _RecordingBrowserAdapter(snapshots=[_make_full_snapshot(url=same_url)])
+
+    # Image still present even if input vanished -> False.
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=adapter,
+                snapshot=_make_full_snapshot(url=same_url, images=(img,)),
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+    # Input still present even if image vanished -> False.
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=adapter,
+                snapshot=_make_full_snapshot(url=same_url, inputs=(field,)),
+                attempt=1,
+            ),
+            det,
+        )
+        is False
+    )
+    # Both gone on same URL -> True.
+    assert (
+        plugin.verify(
+            SolveContext(
+                adapter=adapter,
+                snapshot=_make_full_snapshot(url=same_url),
+                attempt=1,
+            ),
+            det,
+        )
+        is True
+    )
+
+    # URL changed after solve() -> True even if selectors remain.
+    vision = FakeVisionProvider(
+        responses=[
+            _make_response(
+                {field.field_id: FieldAnswer(value="42", parts=(), confidence=0.95)}
+            )
+        ]
+    )
+    before = _make_full_snapshot(url=same_url, images=(img,), inputs=(field,))
+    moved = _make_full_snapshot(
+        url="https://example.com/dashboard", images=(img,), inputs=(field,)
+    )
+    plugin.solve(
+        SolveContext(adapter=adapter, snapshot=before, attempt=1, vision=vision),
+        det,
+    )
+    assert (
+        plugin.verify(SolveContext(adapter=adapter, snapshot=moved, attempt=1), det)
+        is True
+    )
+
+
+def test_zero_hint_visual_qa_declines_login_turnstile_audio_and_stubs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.contracts import PageElement
+    from stealth_verify.plugins import visual_qa as vqa_mod
+
+    plugin = VisualQAPlugin()
+    login_snap = _make_full_snapshot(
+        images=(
+            PageElement(
+                selector="#logo",
+                tag="img",
+                element_id="logo",
+                classes=("logo",),
+                width=180,
+                height=50,
+            ),
+        ),
+        inputs=(
+            InputField(field_id="email", selector="#email", placeholder="Email"),
+            InputField(
+                field_id="password", selector="#password", placeholder="Password"
+            ),
+        ),
+        buttons=(
+            PageElement(
+                selector="#login-btn",
+                tag="button",
+                input_type="submit",
+                text="Log in",
+            ),
+        ),
+        controls=(
+            PageElement(
+                selector="#email", tag="input", element_id="email", input_type="email"
+            ),
+            PageElement(
+                selector="#password",
+                tag="input",
+                element_id="password",
+                input_type="password",
+            ),
+        ),
+    )
+    assert plugin.detect(login_snap, None) is None
+
+    challenge_img = PageElement(
+        selector="#captcha-img",
+        tag="img",
+        element_id="captcha-img",
+        width=220,
+        height=70,
+        form_id="f1",
+    )
+    challenge_inp = _make_field(field_id="captcha_code", selector="#captcha_code")
+    challenge_ctrl = PageElement(
+        selector="#captcha_code",
+        tag="input",
+        element_id="captcha_code",
+        input_type="text",
+        form_id="f1",
+    )
+    challenge_btn = PageElement(
+        selector="#verify",
+        tag="button",
+        input_type="submit",
+        text="Verify",
+        form_id="f1",
+    )
+    turnstile_snap = _make_full_snapshot(
+        images=(challenge_img,),
+        inputs=(
+            challenge_inp,
+            InputField(
+                field_id="cf-turnstile-response", selector="#cf-turnstile-response"
+            ),
+        ),
+        buttons=(challenge_btn,),
+        controls=(challenge_ctrl,),
+    )
+    assert plugin.detect(turnstile_snap, None) is None
+
+    audio_snap = _make_full_snapshot(
+        images=(challenge_img,),
+        audios=(
+            PageElement(
+                selector="#captcha-audio",
+                tag="audio",
+                element_id="captcha-audio",
+                form_id="f1",
+            ),
+        ),
+        inputs=(challenge_inp,),
+        buttons=(challenge_btn,),
+        controls=(challenge_ctrl,),
+    )
+    assert plugin.detect(audio_snap, None) is None
+
+    plain_challenge = _make_full_snapshot(
+        images=(challenge_img,),
+        inputs=(challenge_inp,),
+        buttons=(challenge_btn,),
+        controls=(challenge_ctrl,),
+    )
+    assert plugin.detect(plain_challenge, None) is not None
+
+    monkeypatch.setattr(vqa_mod, "has_grid_challenge", lambda _s: True)
+    assert plugin.detect(plain_challenge, None) is None
+
+    monkeypatch.setattr(vqa_mod, "has_grid_challenge", lambda _s: False)
+    monkeypatch.setattr(vqa_mod, "has_slider_challenge", lambda _s: True)
+    assert plugin.detect(plain_challenge, None) is None

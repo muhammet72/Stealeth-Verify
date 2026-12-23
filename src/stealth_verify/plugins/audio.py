@@ -16,6 +16,11 @@ from stealth_verify.contracts import (
     SolveContext,
 )
 from stealth_verify.contracts.errors import RetryableError, TerminalError
+from stealth_verify.plugins._auto_select import (
+    find_audio,
+    find_submit_button,
+    has_provider_widget,
+)
 
 _AUDIO_IFRAME_MARKERS: tuple[str, ...] = (
     "audio-captcha",
@@ -30,6 +35,7 @@ _AUDIO_TEXT_MARKERS: tuple[str, ...] = (
 )
 
 _CONFIDENCE_HINT = 1.0
+_CONFIDENCE_AUTO = 0.75
 _CONFIDENCE_HEURISTIC = 0.55
 
 
@@ -100,11 +106,12 @@ class AudioPlugin(BasePlugin):
         }
     )
     sends_to_external_ai: ClassVar[bool] = True
+    _last_solve_url: str | None = None
 
     def detect(
         self, snap: PageSnapshot, hint: ChallengeHint | None
     ) -> Detection | None:
-        """Return an audio ``Detection`` from ``hint`` or conservative heuristics."""
+        """Return an audio ``Detection`` from ``hint``, auto-select, or heuristics."""
         if hint is not None:
             if hint.challenge_type == ChallengeType.AUDIO:
                 return Detection(
@@ -124,6 +131,25 @@ class AudioPlugin(BasePlugin):
                     inputs=_match_inputs(snap, hint.input_selectors),
                     submit_selector=hint.submit_selector,
                 )
+            return None
+
+        if has_provider_widget(snap):
+            return None
+
+        found = find_audio(snap)
+        if found is not None:
+            audio_el, audio_inputs = found
+            submit = find_submit_button(snap, anchor=audio_el, inputs=audio_inputs)
+            return Detection(
+                plugin=self.name,
+                challenge_type=ChallengeType.AUDIO,
+                confidence=_CONFIDENCE_AUTO,
+                audio_selector=audio_el.selector,
+                inputs=audio_inputs,
+                submit_selector=submit.selector if submit is not None else None,
+            )
+
+        if snap.audios:
             return None
 
         matched_iframe = next(
@@ -147,6 +173,7 @@ class AudioPlugin(BasePlugin):
 
     def solve(self, ctx: SolveContext, det: Detection) -> None:
         """Read same-origin audio, transcribe it, type the answer, and submit."""
+        self._last_solve_url = None
         if ctx.audio is None:
             raise TerminalError(
                 "AudioPlugin requires an injected AudioProvider.",
@@ -154,11 +181,11 @@ class AudioPlugin(BasePlugin):
             )
 
         hint = ctx.hint
-        audio_selector = (
-            hint.audio_selector.strip()
-            if hint is not None and hint.audio_selector is not None
-            else ""
-        )
+        audio_selector = ""
+        if hint is not None and hint.audio_selector is not None:
+            audio_selector = hint.audio_selector.strip()
+        if not audio_selector and det.audio_selector is not None:
+            audio_selector = det.audio_selector.strip()
         if not audio_selector:
             raise TerminalError(
                 "AudioPlugin requires a non-empty ChallengeHint.audio_selector.",
@@ -196,10 +223,29 @@ class AudioPlugin(BasePlugin):
         ) or det.submit_selector
         if submit_selector and submit_selector.strip():
             ctx.adapter.click(submit_selector.strip())
+        self._last_solve_url = ctx.snapshot.url
 
     def verify(self, ctx: SolveContext, det: Detection) -> bool:
-        """Return True only when audio markers vanish or the URL/path advances."""
+        """Return True only when audio markers/selectors vanish or the URL advances."""
+        before_url = self._last_solve_url
+        self._last_solve_url = None
         fresh = ctx.adapter.snapshot()
+        if det.audio_selector is not None:
+            if before_url and fresh.url and fresh.url != before_url:
+                return True
+            if any(el.selector == det.audio_selector for el in fresh.audios):
+                return False
+            if det.inputs:
+                tracked_selectors = {field.selector for field in det.inputs}
+                tracked_ids = {field.field_id for field in det.inputs}
+                if any(
+                    field.selector in tracked_selectors or field.field_id in tracked_ids
+                    for field in fresh.inputs
+                ):
+                    return False
+            if _has_audio_markers(fresh, det.iframe_selector):
+                return False
+            return True
         if _has_audio_markers(fresh, det.iframe_selector):
             return False
         if fresh.url and ctx.snapshot.url and fresh.url != ctx.snapshot.url:

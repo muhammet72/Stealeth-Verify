@@ -16,6 +16,15 @@ from stealth_verify.contracts import (
     VisionRequest,
 )
 from stealth_verify.contracts.errors import RetryableError, TerminalError
+from stealth_verify.plugins._auto_select import (
+    find_answer_inputs,
+    find_audio,
+    find_challenge_image,
+    find_submit_button,
+    has_grid_challenge,
+    has_provider_widget,
+    has_slider_challenge,
+)
 from stealth_verify.plugins._text import sanitize_context
 
 _HEURISTIC_KEYWORDS: tuple[str, ...] = (
@@ -27,6 +36,7 @@ _HEURISTIC_KEYWORDS: tuple[str, ...] = (
 )
 
 _CONFIDENCE_HINT = 1.0
+_CONFIDENCE_AUTO = 0.75
 _CONFIDENCE_HEURISTIC = 0.6
 
 
@@ -113,11 +123,12 @@ class VisualQAPlugin(BasePlugin):
         }
     )
     sends_to_external_ai: ClassVar[bool] = True
+    _last_solve_url: str | None = None
 
     def detect(
         self, snap: PageSnapshot, hint: ChallengeHint | None
     ) -> Detection | None:
-        """Return a Visual Q&A ``Detection`` from ``hint`` or input heuristics."""
+        """Return a Visual Q&A ``Detection`` via hint, auto-select, or heuristics."""
         if hint is not None:
             if hint.challenge_type not in (None, ChallengeType.VISUAL_QA):
                 return None
@@ -134,28 +145,55 @@ class VisualQAPlugin(BasePlugin):
                     inputs=matched,
                 )
 
-        matched = tuple(field for field in snap.inputs if _matches_heuristic(field))
-        if not matched:
+        if (
+            has_provider_widget(snap)
+            or find_audio(snap) is not None
+            or has_grid_challenge(snap)
+            or has_slider_challenge(snap)
+        ):
             return None
-        return Detection(
-            plugin=self.name,
-            challenge_type=ChallengeType.VISUAL_QA,
-            confidence=_CONFIDENCE_HEURISTIC,
-            image_selector=None,
-            submit_selector=None,
-            inputs=matched,
-        )
+
+        image = find_challenge_image(snap)
+        if image is not None:
+            auto_inputs = find_answer_inputs(snap, anchor=image)
+            if auto_inputs:
+                submit = find_submit_button(snap, anchor=image, inputs=auto_inputs)
+                if submit is not None:
+                    return Detection(
+                        plugin=self.name,
+                        challenge_type=ChallengeType.VISUAL_QA,
+                        confidence=_CONFIDENCE_AUTO,
+                        image_selector=image.selector,
+                        submit_selector=submit.selector,
+                        inputs=auto_inputs,
+                    )
+
+        if not snap.images and not snap.buttons:
+            matched = tuple(field for field in snap.inputs if _matches_heuristic(field))
+            if matched:
+                return Detection(
+                    plugin=self.name,
+                    challenge_type=ChallengeType.VISUAL_QA,
+                    confidence=_CONFIDENCE_HEURISTIC,
+                    image_selector=None,
+                    submit_selector=None,
+                    inputs=matched,
+                )
+        return None
 
     def solve(self, ctx: SolveContext, det: Detection) -> None:
         """Crop the challenge element, query VisionProvider, type, and submit."""
+        self._last_solve_url = None
         if ctx.vision is None:
             raise TerminalError(
                 "VisualQAPlugin requires an injected VisionProvider.",
                 code="SV_CONFIG_INVALID",
             )
 
-        image_selector = det.image_selector or (
-            ctx.hint.image_selector if ctx.hint is not None else None
+        image_selector = (
+            ctx.hint.image_selector
+            if ctx.hint is not None and ctx.hint.image_selector
+            else det.image_selector
         )
         if not image_selector:
             raise TerminalError(
@@ -163,8 +201,10 @@ class VisualQAPlugin(BasePlugin):
                 code="SV_CONFIG_INVALID",
             )
 
-        submit_selector = det.submit_selector or (
-            ctx.hint.submit_selector if ctx.hint is not None else None
+        submit_selector = (
+            ctx.hint.submit_selector
+            if ctx.hint is not None and ctx.hint.submit_selector
+            else det.submit_selector
         )
         if not submit_selector:
             raise TerminalError(
@@ -212,17 +252,36 @@ class VisualQAPlugin(BasePlugin):
         for selector, answer in formatted:
             ctx.adapter.type_text(selector, answer)
         ctx.adapter.click(submit_selector)
+        self._last_solve_url = ctx.snapshot.url
 
     def verify(self, ctx: SolveContext, det: Detection) -> bool:
-        """Return True only when all tracked challenge inputs are gone."""
-        if not det.inputs:
+        """Return True only on concrete clearance in ``ctx.snapshot``."""
+        before_url = self._last_solve_url
+        self._last_solve_url = None
+        if ctx.hint is not None:
+            if not det.inputs:
+                return False
+            tracked_selectors = {field.selector for field in det.inputs}
+            tracked_ids = {field.field_id for field in det.inputs}
+            return not any(
+                field.selector in tracked_selectors or field.field_id in tracked_ids
+                for field in ctx.snapshot.inputs
+            )
+
+        if not det.inputs and not det.image_selector:
             return False
+        if before_url and ctx.snapshot.url and ctx.snapshot.url != before_url:
+            return True
+        image_present = det.image_selector is not None and any(
+            img.selector == det.image_selector for img in ctx.snapshot.images
+        )
         tracked_selectors = {field.selector for field in det.inputs}
         tracked_ids = {field.field_id for field in det.inputs}
-        return not any(
+        inputs_present = bool(det.inputs) and any(
             field.selector in tracked_selectors or field.field_id in tracked_ids
             for field in ctx.snapshot.inputs
         )
+        return not image_present and not inputs_present
 
 
 __all__ = ["VisualQAPlugin"]

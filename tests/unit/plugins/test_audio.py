@@ -393,3 +393,276 @@ def test_orchestrator_default_deny_and_allowed_audio_run(
     assert solved.status is Status.SOLVED
     assert adapter.typed == [("#audio-input", "5678")]
     assert adapter.clicked == ["#submit"]
+
+
+def _make_audio_snapshot(
+    *,
+    url: str = "https://example.com/audio",
+    title: str = "Test Page",
+    iframes: tuple[IframeInfo, ...] = (),
+    inputs: tuple[InputField, ...] = (),
+    images: tuple = (),
+    buttons: tuple = (),
+    audios: tuple = (),
+    controls: tuple = (),
+):
+    from stealth_verify.contracts import PageSnapshot
+
+    return PageSnapshot(
+        url=url,
+        domain="example.com",
+        title=title,
+        mode=make_snapshot().mode,
+        dom_summary="",
+        iframes=iframes,
+        inputs=inputs,
+        images=images,
+        buttons=buttons,
+        audios=audios,
+        controls=controls,
+        captured_at=0.0,
+    )
+
+
+def test_zero_hint_audio_detect_solve_verify_and_orchestrator() -> None:
+    from stealth_verify.contracts import PageElement
+
+    plugin = AudioPlugin()
+    audio_el = PageElement(
+        selector="#captcha-audio",
+        tag="audio",
+        element_id="captcha-audio",
+        form_id="audio-form",
+    )
+    answer = InputField(
+        field_id="audio_answer",
+        selector="#audio_answer",
+        placeholder="Enter the numbers you hear",
+    )
+    ctrl = PageElement(
+        selector="#audio_answer",
+        tag="input",
+        element_id="audio_answer",
+        input_type="text",
+        form_id="audio-form",
+    )
+    submit = PageElement(
+        selector="#verify-btn",
+        tag="button",
+        element_id="verify-btn",
+        input_type="submit",
+        text="Verify",
+        form_id="audio-form",
+    )
+    before = _make_audio_snapshot(
+        audios=(audio_el,),
+        inputs=(answer,),
+        buttons=(submit,),
+        controls=(ctrl,),
+    )
+    after = _make_audio_snapshot(url="https://example.com/audio")
+
+    det = plugin.detect(before, None)
+    assert det is not None
+    assert det.plugin == "audio"
+    assert det.challenge_type is ChallengeType.AUDIO
+    assert det.audio_selector == "#captcha-audio"
+    assert det.inputs == (answer,)
+    assert det.submit_selector == "#verify-btn"
+
+    # verify() fails closed when audio element remains and URL unchanged.
+    still_adapter = FakeBrowserAdapter(snapshots=[before])
+    assert (
+        plugin.verify(
+            SolveContext(adapter=still_adapter, snapshot=before, attempt=1), det
+        )
+        is False
+    )
+
+    # verify() succeeds when audio element and answer input are gone.
+    cleared_adapter = FakeBrowserAdapter(snapshots=[after])
+    assert (
+        plugin.verify(
+            SolveContext(adapter=cleared_adapter, snapshot=after, attempt=1), det
+        )
+        is True
+    )
+
+    # Orchestrator zero-hint run solves end-to-end.
+    allow_policy = Policy(
+        allowed_domains=("example.com",),
+        plugins={"audio": True},
+        external_ai=ExternalAIPolicy(enabled=True, provider="stt"),
+    )
+    adapter = FakeBrowserAdapter(
+        capabilities=_AUDIO_CAPS,
+        snapshots=[before, after],
+        media_bytes=b"wav-bytes",
+        media_mime="audio/wav",
+    )
+    result = StealthVerifier(
+        policy=allow_policy,
+        plugins=[plugin],
+        audio_provider=_FakeAudioProvider(" 9142 "),
+    ).verify(adapter, hint=None)
+
+    assert result.status is Status.SOLVED
+    assert adapter.media_reads == ["#captcha-audio"]
+    assert adapter.typed == [("#audio_answer", "9142")]
+    assert adapter.clicked == ["#verify-btn"]
+
+
+def test_zero_hint_audio_hint_precedence_and_false_positive_guards() -> None:
+    from stealth_verify.contracts import PageElement
+
+    plugin = AudioPlugin()
+    audio_el = PageElement(
+        selector="#auto-audio",
+        tag="audio",
+        element_id="auto-audio",
+        form_id="f1",
+    )
+    answer = InputField(
+        field_id="ans", selector="#ans", placeholder="Type words you hear"
+    )
+    det = Detection(
+        plugin="audio",
+        challenge_type=ChallengeType.AUDIO,
+        confidence=0.75,
+        audio_selector="#auto-audio",
+        inputs=(answer,),
+        submit_selector="#auto-submit",
+    )
+    hint = ChallengeHint(audio_selector="#hint-audio")
+    adapter = FakeBrowserAdapter(capabilities=_AUDIO_CAPS, media_bytes=b"abc")
+    plugin.solve(
+        SolveContext(
+            adapter=adapter,
+            snapshot=_make_audio_snapshot(),
+            attempt=1,
+            hint=hint,
+            audio=_FakeAudioProvider("7777"),
+        ),
+        det,
+    )
+    assert adapter.media_reads == ["#hint-audio"]
+    assert adapter.typed == [("#ans", "7777")]
+    assert adapter.clicked == ["#auto-submit"]
+
+    # Declines plain podcast <audio> page.
+    podcast_snap = _make_audio_snapshot(
+        audios=(PageElement(selector="#podcast", tag="audio", element_id="podcast"),)
+    )
+    assert plugin.detect(podcast_snap, None) is None
+
+    # Declines login form with logo image.
+    login_snap = _make_audio_snapshot(
+        images=(
+            PageElement(
+                selector="#logo",
+                tag="img",
+                element_id="logo",
+                classes=("logo",),
+                width=180,
+                height=50,
+            ),
+        ),
+        inputs=(
+            InputField(field_id="email", selector="#email"),
+            InputField(field_id="password", selector="#password"),
+        ),
+        buttons=(
+            PageElement(
+                selector="#login", tag="button", input_type="submit", text="Log in"
+            ),
+        ),
+    )
+    assert plugin.detect(login_snap, None) is None
+
+    # Declines Turnstile token page even when audio challenge elements exist.
+    turnstile_snap = _make_audio_snapshot(
+        audios=(audio_el,),
+        inputs=(
+            answer,
+            InputField(
+                field_id="cf-turnstile-response", selector="#cf-turnstile-response"
+            ),
+        ),
+    )
+    assert plugin.detect(turnstile_snap, None) is None
+
+    # URL change after solve() returns True even if audio element remains.
+    still_moved = _make_audio_snapshot(
+        url="https://example.com/done",
+        audios=(audio_el,),
+        inputs=(answer,),
+    )
+    moved_adapter = FakeBrowserAdapter(
+        capabilities=_AUDIO_CAPS,
+        snapshots=[still_moved],
+        media_bytes=b"abc",
+    )
+    plugin.solve(
+        SolveContext(
+            adapter=moved_adapter,
+            snapshot=_make_audio_snapshot(url="https://example.com/audio"),
+            attempt=1,
+            audio=_FakeAudioProvider("1234"),
+        ),
+        det,
+    )
+    assert (
+        plugin.verify(
+            SolveContext(adapter=moved_adapter, snapshot=still_moved, attempt=1),
+            det,
+        )
+        is True
+    )
+
+
+def test_hint_path_audio_verify_stays_false_when_markers_remain_after_url_change() -> (
+    None
+):
+    plugin = AudioPlugin()
+    iframe = IframeInfo(selector="iframe.audio-captcha")
+    hint = ChallengeHint(
+        challenge_type=ChallengeType.AUDIO,
+        audio_selector="#audio-el",
+        input_selectors=("#audio-input",),
+        submit_selector="#submit",
+    )
+    before = _make_audio_snapshot(
+        url="https://example.com/challenge-1",
+        iframes=(iframe,),
+        inputs=(InputField(field_id="audio_input", selector="#audio-input"),),
+    )
+    reloaded = _make_audio_snapshot(
+        url="https://example.com/challenge-2",
+        iframes=(iframe,),
+    )
+    det = plugin.detect(before, hint)
+    assert det is not None
+    assert det.audio_selector is None
+
+    adapter = FakeBrowserAdapter(
+        capabilities=_AUDIO_CAPS,
+        snapshots=[reloaded],
+        media_bytes=b"wav-bytes",
+    )
+    plugin.solve(
+        SolveContext(
+            adapter=adapter,
+            snapshot=before,
+            attempt=1,
+            hint=hint,
+            audio=_FakeAudioProvider("4321"),
+        ),
+        det,
+    )
+    assert (
+        plugin.verify(
+            SolveContext(adapter=adapter, snapshot=reloaded, attempt=1, hint=hint),
+            det,
+        )
+        is False
+    )

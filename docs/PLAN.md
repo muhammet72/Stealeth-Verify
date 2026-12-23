@@ -126,7 +126,7 @@ The registry order becomes turnstile(100), upstream_captcha(90), visual_qa(50), 
 - No 3.11+ syntax, uv.lock unchanged, version still 0.1.0.
 - uv run python scripts/verify.py exits 0.
 
-### - [ ] Faz 2: Shared auto-selector engine & zero-hint VisualQAPlugin + AudioPlugin
+### - [x] Faz 2: Shared auto-selector engine & zero-hint VisualQAPlugin + AudioPlugin
 
 **Goal:** Let VisualQA and Audio work with hint=None through a scored, threshold-gated discovery helper, while keeping explicit-hint behavior identical.
 
