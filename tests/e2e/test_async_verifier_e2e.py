@@ -113,21 +113,25 @@ def test_async_verifier_e2e_averify_and_aclose(fixture_server: FixtureServer) ->
                 assert vision.loop_ids == [caller_loop_id]
                 assert sb.get_text("#result").strip() == "ok"
 
-                # Default-deny policy check via async context manager.
+                # Strict policy check (DEFAULT_DENY=True) via async context manager.
+                from stealth_verify.core import policy as policy_mod
+
                 blocked_vision = _AsyncStubVisionProvider(
                     expected_value, expected_parts
                 )
-                async with AsyncStealthVerifier(
-                    policy=Policy(),
-                    vision_provider=blocked_vision,
-                    audit_sinks=(),
-                    async_sleep=_noop_async_sleep,
-                ) as blocked_verifier:
-                    sb.open(challenge_url)
-                    blocked = await blocked_verifier.averify(sb, hint=_HINT)
-                    assert blocked.status is Status.BLOCKED
-                    assert blocked.error_code == "SV_POLICY_DOMAIN"
-                    assert blocked_vision.loop_ids == []
+                with pytest.MonkeyPatch.context() as mp:
+                    mp.setattr(policy_mod, "DEFAULT_DENY", True)
+                    async with AsyncStealthVerifier(
+                        policy=Policy(),
+                        vision_provider=blocked_vision,
+                        audit_sinks=(),
+                        async_sleep=_noop_async_sleep,
+                    ) as blocked_verifier:
+                        sb.open(challenge_url)
+                        blocked = await blocked_verifier.averify(sb, hint=_HINT)
+                assert blocked.status is Status.BLOCKED
+                assert blocked.error_code == "SV_POLICY_DOMAIN"
+                assert blocked_vision.loop_ids == []
         finally:
             await verifier.aclose()
 

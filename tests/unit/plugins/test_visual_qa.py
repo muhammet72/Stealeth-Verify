@@ -640,7 +640,12 @@ class _SpyVisualQAPlugin(VisualQAPlugin):
         super().solve(ctx, det)
 
 
-def test_orchestrator_blocks_when_external_ai_disabled() -> None:
+def test_orchestrator_blocks_when_external_ai_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugin = _SpyVisualQAPlugin()
     field = _make_field()
     snap = make_snapshot(domain="example.com", inputs=(field,))

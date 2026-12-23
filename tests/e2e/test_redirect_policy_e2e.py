@@ -71,6 +71,8 @@ def test_cross_domain_redirect_blocked_and_debug_artifacts_e2e(
                 description="redirect snapshot domain == 'localhost'",
             )
 
+            from stealth_verify.core import policy as policy_mod
+
             records: list[AuditRecord] = []
             redirect_verifier = StealthVerifier(
                 settings=settings,
@@ -81,7 +83,9 @@ def test_cross_domain_redirect_blocked_and_debug_artifacts_e2e(
                 audit_sinks=(CallbackAuditSink(records.append),),
                 sleep=_noop_sleep,
             )
-            blocked = redirect_verifier.verify(cdp)
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(policy_mod, "DEFAULT_DENY", True)
+                blocked = redirect_verifier.verify(cdp)
             assert blocked.status is Status.BLOCKED
             assert blocked.error_code == "SV_POLICY_DOMAIN"
             assert blocked.attempts == 0

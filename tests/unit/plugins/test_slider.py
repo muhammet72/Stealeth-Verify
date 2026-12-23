@@ -436,12 +436,17 @@ def test_verify_passed_and_not_passed() -> None:
     )
 
 
-def test_orchestrator_policy_and_capability_gating() -> None:
+def test_orchestrator_policy_and_capability_gating(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
     plugin = _SpySliderPlugin(offset_calculator=lambda bg, piece: 100)
     before = make_snapshot(domain="example.com", dom_summary="Slide to verify")
     after = make_snapshot(domain="example.com", dom_summary="Done")
 
-    # Default policy denies slider without calling solve.
+    # With DEFAULT_DENY=True, default policy denies slider without calling solve.
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     adapter_blocked = _RecordingSliderAdapter(snapshots=[before])
     res_blocked = _make_orchestrator(plugin, Policy()).run(
         adapter_blocked, hint=_slider_hint()

@@ -296,7 +296,7 @@ def test_repr_hides_sensitive_values_and_bytes() -> None:
     assert "debug_artifacts" not in repr(result)
 
 
-def test_policy_defaults_are_deny_all() -> None:
+def test_policy_defaults() -> None:
     policy = Policy()
     assert policy.allowed_domains == ()
     assert policy.plugins == {}

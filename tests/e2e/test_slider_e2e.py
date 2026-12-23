@@ -105,12 +105,16 @@ def test_slider_e2e_flows(
         ).verify(sb)
         assert nc_result.status is Status.NOT_DETECTED
 
-        # (c) Default Policy() blocks slider plugin.
+        # (c) Default Policy() with DEFAULT_DENY=True blocks slider plugin.
+        from stealth_verify.core import policy as policy_mod
+
         sb.open(challenge_url)
-        blocked = StealthVerifier(
-            policy=Policy(),
-            audit_sinks=(),
-        ).verify(sb, hint=_HINT)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(policy_mod, "DEFAULT_DENY", True)
+            blocked = StealthVerifier(
+                policy=Policy(),
+                audit_sinks=(),
+            ).verify(sb, hint=_HINT)
         assert blocked.status is Status.BLOCKED
         assert blocked.plugin == "slider"
         assert blocked.error_code == "SV_POLICY_DOMAIN"

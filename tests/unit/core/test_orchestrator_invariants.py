@@ -26,6 +26,7 @@ from stealth_verify.contracts import (
 from stealth_verify.core.audit import AuditRecord, CallbackAuditSink
 from stealth_verify.core.exceptions import RetryableError, TerminalError
 from stealth_verify.core.orchestrator import Orchestrator
+from stealth_verify.core import policy as policy_mod
 from stealth_verify.core.policy import PolicyEngine
 from stealth_verify.core.registry import PluginRegistry
 from stealth_verify.verifier import StealthVerifier
@@ -60,7 +61,10 @@ def _build_orchestrator(
     )
 
 
-def test_invariant_1_policy_denied_never_calls_solve() -> None:
+def test_invariant_1_policy_denied_never_calls_solve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugin = make_fake_plugin(name="p1", priority=10)
     records: list[AuditRecord] = []
     orch = _build_orchestrator(
@@ -295,6 +299,7 @@ def test_invariant_5_audit_record_written_in_finally_on_every_exit(
     case: str,
     expected_status: Status,
     expected_code: str | None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     clock = FakeClock()
     records: list[AuditRecord] = []
@@ -310,6 +315,7 @@ def test_invariant_5_audit_record_written_in_finally_on_every_exit(
     elif case == "failed":
         plugin = make_fake_plugin(name="p1", verify_results=[False, False])
     elif case == "blocked":
+        monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
         plugin = make_fake_plugin(name="p1")
         policy = Policy()
     elif case == "unsupported":

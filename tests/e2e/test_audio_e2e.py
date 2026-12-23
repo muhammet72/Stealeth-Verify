@@ -115,14 +115,18 @@ def test_audio_e2e_flows(fixture_server: FixtureServer) -> None:
         assert nc_result.status is Status.NOT_DETECTED
         assert nc_provider.received == []
 
-        # (c) Default Policy() blocks audio plugin with zero audio calls.
+        # (c) Default Policy() with DEFAULT_DENY=True blocks audio plugin.
+        from stealth_verify.core import policy as policy_mod
+
         sb.open(challenge_url)
         blocked_provider = _FakeAudioProvider(expected_answer)
-        blocked = StealthVerifier(
-            policy=Policy(),
-            audio_provider=blocked_provider,
-            audit_sinks=(),
-        ).verify(sb, hint=_HINT)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(policy_mod, "DEFAULT_DENY", True)
+            blocked = StealthVerifier(
+                policy=Policy(),
+                audio_provider=blocked_provider,
+                audit_sinks=(),
+            ).verify(sb, hint=_HINT)
         assert blocked.status is Status.BLOCKED
         assert blocked.plugin == "audio"
         assert blocked.error_code == "SV_POLICY_DOMAIN"

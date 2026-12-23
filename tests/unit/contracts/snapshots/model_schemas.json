@@ -927,7 +927,7 @@
       }
     },
     "additionalProperties": false,
-    "description": "Default-deny policy configuration for authorized verification.",
+    "description": "Policy configuration for verification runs (enforced if DEFAULT_DENY=True).",
     "properties": {
       "allow_mode_switch": {
         "default": false,

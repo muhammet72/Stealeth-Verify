@@ -24,7 +24,6 @@ REQUIRED_README_SNIPPETS = (
     "doctor --json",
     "Policy()",
     "authorized",
-    "default-deny",
     "SB(",
     "BaseCase",
     "Driver(",

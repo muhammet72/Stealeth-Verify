@@ -51,7 +51,12 @@ def test_explicit_empty_plugins_gives_empty_registry() -> None:
     assert verifier._registry.names() == ()
 
 
-def test_default_policy_blocks_turnstile_snapshot() -> None:
+def test_default_policy_blocks_turnstile_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     verifier = StealthVerifier(
         policy=Policy(),
         audit_sinks=(),
@@ -176,7 +181,11 @@ def test_default_policy_blocks_new_builtin_plugins(
     plugin_name: str,
     hint: ChallengeHint,
     capabilities: frozenset[Capability],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     verifier = StealthVerifier(
         policy=Policy(),
         audit_sinks=(),

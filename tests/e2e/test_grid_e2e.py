@@ -136,14 +136,18 @@ def test_grid_e2e_flows(fixture_server: FixtureServer) -> None:
         assert nc_result.status is Status.NOT_DETECTED
         assert nc_vision.calls == 0
 
-        # (d) Default Policy() blocks grid plugin with zero vision calls.
+        # (d) Default Policy() with DEFAULT_DENY=True blocks grid plugin.
+        from stealth_verify.core import policy as policy_mod
+
         sb.open(challenge_url)
         blocked_vision = _FakeGridVision(expected_tiles)
-        blocked = StealthVerifier(
-            policy=Policy(),
-            vision_provider=blocked_vision,
-            audit_sinks=(),
-        ).verify(sb, hint=_HINT)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(policy_mod, "DEFAULT_DENY", True)
+            blocked = StealthVerifier(
+                policy=Policy(),
+                vision_provider=blocked_vision,
+                audit_sinks=(),
+            ).verify(sb, hint=_HINT)
         assert blocked.status is Status.BLOCKED
         assert blocked.plugin == "grid"
         assert blocked.error_code == "SV_POLICY_DOMAIN"

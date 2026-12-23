@@ -1,4 +1,4 @@
-"""Unit tests for the default-deny PolicyEngine."""
+"""Unit tests for PolicyEngine and the central DEFAULT_DENY switch."""
 
 from __future__ import annotations
 
@@ -21,8 +21,9 @@ from stealth_verify.contracts import (
     SessionMode,
     SolveContext,
 )
+from stealth_verify.core import policy as policy_mod
 from stealth_verify.core.exceptions import PolicyViolationError
-from stealth_verify.core.policy import PolicyEngine
+from stealth_verify.core.policy import DEFAULT_DENY, PolicyEngine
 
 
 class _DummyPlugin(BasePlugin):
@@ -61,7 +62,31 @@ def _snap(url: str, domain: str) -> PageSnapshot:
     )
 
 
-def test_empty_allowlist_allows_no_domain() -> None:
+def test_default_deny_is_false_and_blocks_nothing() -> None:
+    assert DEFAULT_DENY is False
+    assert policy_mod.DEFAULT_DENY is False
+    snap = _snap("https://any.example.org/check", "any.example.org")
+    # Even with empty or restrictive Policy(), DEFAULT_DENY=False blocks nothing.
+    for policy in (
+        Policy(),
+        Policy(
+            allowed_domains=("only.other.example",),
+            plugins={"dummy": False, "ai_dummy": False},
+            external_ai=ExternalAIPolicy(enabled=False),
+            allow_mode_switch=False,
+        ),
+    ):
+        engine = PolicyEngine(policy)
+        assert engine.domain_allowed("") is True
+        assert engine.domain_allowed("any.example.org") is True
+        assert engine.evaluate_solve(snap, _DummyPlugin()).allowed is True
+        assert engine.evaluate_solve(snap, _AIPlugin()).allowed is True
+        assert engine.require_solve(snap, _AIPlugin()).allowed is True
+        assert engine.mode_switch_decision().allowed is True
+
+
+def test_empty_allowlist_allows_no_domain(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     engine = PolicyEngine(Policy())
     assert engine.domain_allowed("") is False
     assert engine.domain_allowed("example.com") is False
@@ -69,7 +94,8 @@ def test_empty_allowlist_allows_no_domain() -> None:
     assert engine.domain_allowed("127.0.0.1") is False
 
 
-def test_exact_host_match() -> None:
+def test_exact_host_match(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     engine = PolicyEngine(Policy(allowed_domains=("portal.example.com",)))
     assert engine.domain_allowed("portal.example.com") is True
     assert engine.domain_allowed("other.example.com") is False
@@ -77,7 +103,8 @@ def test_exact_host_match() -> None:
     assert engine.domain_allowed("example.com") is False
 
 
-def test_wildcard_matches_subdomains_not_apex() -> None:
+def test_wildcard_matches_subdomains_not_apex(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     engine = PolicyEngine(Policy(allowed_domains=("*.example.com",)))
     assert engine.domain_allowed("a.example.com") is True
     assert engine.domain_allowed("a.b.example.com") is True
@@ -85,7 +112,10 @@ def test_wildcard_matches_subdomains_not_apex() -> None:
     assert engine.domain_allowed("badexample.com") is False
 
 
-def test_matching_is_case_and_trailing_dot_insensitive() -> None:
+def test_matching_is_case_and_trailing_dot_insensitive(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     engine = PolicyEngine(
         Policy(
             allowed_domains=("Portal.Example.COM.", "*.Internal.Local."),
@@ -108,7 +138,10 @@ def test_detection_always_allowed() -> None:
     assert PolicyEngine(Policy(allowed_domains=("example.com",))).may_detect() is True
 
 
-def test_solving_requires_explicit_plugin_permission() -> None:
+def test_solving_requires_explicit_plugin_permission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     snap = _snap("https://portal.example.com/login", "portal.example.com")
     plugin = _DummyPlugin()
 
@@ -140,7 +173,10 @@ def test_solving_requires_explicit_plugin_permission() -> None:
     assert d_true.code is None
 
 
-def test_external_ai_plugin_denied_when_external_ai_disabled() -> None:
+def test_external_ai_plugin_denied_when_external_ai_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     snap = _snap("https://portal.example.com/check", "portal.example.com")
     plugin = _AIPlugin()
 
@@ -169,7 +205,10 @@ def test_external_ai_plugin_denied_when_external_ai_disabled() -> None:
     assert allowed.code is None
 
 
-def test_domain_reevaluated_per_snapshot_redirect() -> None:
+def test_domain_reevaluated_per_snapshot_redirect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     engine = PolicyEngine(
         Policy(
             allowed_domains=("allowed.example.com",),
@@ -193,7 +232,10 @@ def test_domain_reevaluated_per_snapshot_redirect() -> None:
     assert "/challenge" not in redirected.reason
 
 
-def test_mode_switch_denied_by_default() -> None:
+def test_mode_switch_denied_by_default_when_default_deny_true(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     denied = PolicyEngine(Policy()).mode_switch_decision()
     assert denied.allowed is False
     assert denied.code == "SV_POLICY_MODE_SWITCH"
@@ -203,7 +245,10 @@ def test_mode_switch_denied_by_default() -> None:
     assert allowed.code is None
 
 
-def test_caller_mutation_after_construction_does_not_loosen() -> None:
+def test_caller_mutation_after_construction_does_not_loosen(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugins: dict[str, bool] = {"dummy": False}
     answer_format: dict[str, str] = {"portal.example.com": "{parts_joined}"}
     policy = Policy(
@@ -225,9 +270,10 @@ def test_caller_mutation_after_construction_does_not_loosen() -> None:
     assert engine.answer_format_for("extra.example.com") is None
 
 
-def test_no_setting_or_env_var_loosens_default(
+def test_no_setting_or_env_var_loosens_default_when_default_deny_true(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     for key in [k for k in os.environ if k.startswith("SV_")]:
         monkeypatch.delenv(key, raising=False)
 
@@ -272,7 +318,10 @@ def test_no_setting_or_env_var_loosens_default(
     assert settings is not None
 
 
-def test_require_solve_raises_policy_violation_with_code() -> None:
+def test_require_solve_raises_policy_violation_with_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     snap_denied = _snap(
         "https://blocked.example.com/secret?token=abc", "blocked.example.com"
     )
@@ -308,7 +357,10 @@ def test_require_solve_raises_policy_violation_with_code() -> None:
     assert decision.code is None
 
 
-def test_policy_check_order_domain_then_plugin_then_external_ai() -> None:
+def test_policy_check_order_domain_then_plugin_then_external_ai(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     ai_plugin = _AIPlugin()
     blocked_snap = _snap("https://other.example.com/", "other.example.com")
     allowed_snap = _snap("https://allowed.example.com/", "allowed.example.com")

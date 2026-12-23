@@ -114,14 +114,18 @@ def test_turnstile_e2e_flows(fixture_server: FixtureServer) -> None:
             result_none = verifier_ok.verify(cdp)
             assert result_none.status is Status.NOT_DETECTED
 
-            # Default Policy() on challenge -> BLOCKED.
+            # Default Policy() on challenge with DEFAULT_DENY=True -> BLOCKED.
+            from stealth_verify.core import policy as policy_mod
+
             cdp.open(challenge_url)
             verifier_blocked = StealthVerifier(
                 settings=_settings(max_attempts=2),
                 policy=Policy(),
                 sleep=_noop_sleep,
             )
-            result_blocked = verifier_blocked.verify(cdp)
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(policy_mod, "DEFAULT_DENY", True)
+                result_blocked = verifier_blocked.verify(cdp)
             assert result_blocked.status is Status.BLOCKED
             assert result_blocked.error_code == "SV_POLICY_DOMAIN"
         finally:

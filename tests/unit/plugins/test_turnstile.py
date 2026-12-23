@@ -368,7 +368,12 @@ class _SpyTurnstilePlugin(TurnstilePlugin):
         super().solve(ctx, det)
 
 
-def test_default_policy_blocks_turnstile_plugin_without_solving() -> None:
+def test_default_policy_blocks_turnstile_plugin_without_solving(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugin = _SpyTurnstilePlugin()
     snap = make_snapshot(
         domain="example.com",
@@ -398,7 +403,12 @@ def test_default_policy_blocks_turnstile_plugin_without_solving() -> None:
     assert adapter.ran == []
 
 
-def test_allowed_domain_without_plugin_flag_blocks_turnstile() -> None:
+def test_allowed_domain_without_plugin_flag_blocks_turnstile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugin = _SpyTurnstilePlugin()
     snap = make_snapshot(
         domain="example.com",

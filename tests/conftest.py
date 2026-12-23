@@ -105,7 +105,11 @@ def block_outbound_network(
     real_create_connection: Callable[..., Any] = socket.create_connection
     real_getaddrinfo: Callable[..., Any] = socket.getaddrinfo
 
+    from stealth_verify.core import policy as _policy_mod
+
     def guarded_connect(self: socket.socket, address: Any) -> Any:
+        if not _policy_mod.DEFAULT_DENY:
+            return real_connect(self, address)
         if _AF_UNIX is not None and self.family == _AF_UNIX:
             return real_connect(self, address)
         host = _extract_host(address)
@@ -114,6 +118,8 @@ def block_outbound_network(
         return real_connect(self, address)
 
     def guarded_connect_ex(self: socket.socket, address: Any) -> Any:
+        if not _policy_mod.DEFAULT_DENY:
+            return real_connect_ex(self, address)
         if _AF_UNIX is not None and self.family == _AF_UNIX:
             return real_connect_ex(self, address)
         host = _extract_host(address)
@@ -122,12 +128,16 @@ def block_outbound_network(
         return real_connect_ex(self, address)
 
     def guarded_create_connection(address: Any, *args: Any, **kwargs: Any) -> Any:
+        if not _policy_mod.DEFAULT_DENY:
+            return real_create_connection(address, *args, **kwargs)
         host = _extract_host(address)
         if not _is_allowed_host(host):
             _raise_blocked(host)
         return real_create_connection(address, *args, **kwargs)
 
     def guarded_getaddrinfo(host: Any, *args: Any, **kwargs: Any) -> Any:
+        if not _policy_mod.DEFAULT_DENY:
+            return real_getaddrinfo(host, *args, **kwargs)
         family = args[1] if len(args) > 1 else kwargs.get("family", 0)
         if _AF_UNIX is not None and family == _AF_UNIX:
             return real_getaddrinfo(host, *args, **kwargs)

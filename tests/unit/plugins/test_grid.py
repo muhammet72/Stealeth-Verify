@@ -368,7 +368,12 @@ def test_solve_missing_hint_selectors_raises_terminal(
     assert vision.requests == []
 
 
-def test_default_policy_blocks_grid_plugin_never_calls_solve() -> None:
+def test_default_policy_blocks_grid_plugin_never_calls_solve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugin = _SpyGridPlugin()
     snap = make_snapshot(domain="example.com")
     adapter = _RecordingBrowserAdapter(snapshots=[snap])
@@ -384,7 +389,12 @@ def test_default_policy_blocks_grid_plugin_never_calls_solve() -> None:
     assert adapter.cropped == []
 
 
-def test_policy_blocks_external_ai_disabled_never_calls_solve() -> None:
+def test_policy_blocks_external_ai_disabled_never_calls_solve(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     plugin = _SpyGridPlugin()
     snap = make_snapshot(domain="example.com")
     adapter = _RecordingBrowserAdapter(snapshots=[snap])

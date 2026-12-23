@@ -327,7 +327,11 @@ def test_verify_requires_concrete_evidence() -> None:
     )
 
 
-def test_orchestrator_default_deny_and_allowed_audio_run() -> None:
+def test_orchestrator_default_deny_and_allowed_audio_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
     hint = ChallengeHint(
         challenge_type=ChallengeType.AUDIO,
         audio_selector="#audio-el",
@@ -337,7 +341,8 @@ def test_orchestrator_default_deny_and_allowed_audio_run() -> None:
     snap_before = make_snapshot(url="https://example.com/challenge")
     snap_after = make_snapshot(url="https://example.com/ok")
 
-    # Default Policy denies external AI / plugins.
+    # With DEFAULT_DENY=True, default Policy denies external AI / plugins.
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     default_verifier = StealthVerifier(
         plugins=[AudioPlugin()],
         audio_provider=_FakeAudioProvider("1234"),

@@ -240,7 +240,9 @@ def test_visual_qa_e2e_flows(fixture_server: FixtureServer) -> None:
         assert result_d.vision_calls == 0
         assert nc_stub.calls == 0
 
-        # (e) Default Policy() -> BLOCKED, zero vision calls.
+        # (e) Default Policy() with DEFAULT_DENY=True -> BLOCKED, zero vision calls.
+        from stealth_verify.core import policy as policy_mod
+
         sb.open(challenge_url)
         blocked_stub = _StubVisionProvider(expected_value, expected_parts)
         verifier_e = StealthVerifier(
@@ -249,7 +251,9 @@ def test_visual_qa_e2e_flows(fixture_server: FixtureServer) -> None:
             vision_provider=blocked_stub,
             sleep=_noop_sleep,
         )
-        result_e = verifier_e.verify(sb, hint=_HINT)
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(policy_mod, "DEFAULT_DENY", True)
+            result_e = verifier_e.verify(sb, hint=_HINT)
         assert result_e.status is Status.BLOCKED
         assert result_e.error_code == "SV_POLICY_DOMAIN"
         assert result_e.vision_calls == 0

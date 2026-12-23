@@ -43,6 +43,7 @@ EXPECTED_EXPORTS = (
     "VerificationResult",
     "Status",
     "ChallengeType",
+    "DEFAULT_DENY",
     "SessionMode",
     "Budget",
     "Capability",
@@ -103,7 +104,11 @@ def test_verifier_is_immutable() -> None:
         del verifier._policy  # type: ignore[misc]
 
 
-def test_default_policy_is_deny_all() -> None:
+def test_default_policy_allows_when_default_deny_false_and_blocks_when_true(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
     plugin = make_fake_plugin(name="permissive", verify_results=[True])
     records: list[AuditRecord] = []
     verifier = StealthVerifier(
@@ -114,15 +119,25 @@ def test_default_policy_is_deny_all() -> None:
     )
     adapter = FakeBrowserAdapter(snapshots=[make_snapshot(domain="example.com")])
 
-    result = verifier.verify(adapter)
+    allowed = verifier.verify(adapter)
+    assert allowed.status == Status.SOLVED
+    assert allowed.error_code is None
+    assert plugin.solve_calls == 1
 
-    assert result.status == Status.BLOCKED
-    assert result.error_code == "SV_POLICY_DOMAIN"
-    assert plugin.solve_calls == 0
-    assert len(records) == 1
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
+    blocked = verifier.verify(adapter)
+    assert blocked.status == Status.BLOCKED
+    assert blocked.error_code == "SV_POLICY_DOMAIN"
+    assert plugin.solve_calls == 1
+    assert len(records) == 2
 
 
-def test_two_verifiers_have_independent_registries_and_policies() -> None:
+def test_two_verifiers_have_independent_registries_and_policies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     p1 = make_fake_plugin(name="p1", verify_results=[True])
     p2 = make_fake_plugin(name="p2", verify_results=[True])
     v1 = StealthVerifier(
@@ -183,7 +198,11 @@ def test_end_to_end_solved_returns_matching_audit_id() -> None:
     assert records[0].timestamp.endswith("Z")
 
 
-def test_verify_wraps_raw_seleniumbase_session_and_respects_default_policy() -> None:
+def test_verify_wraps_raw_seleniumbase_session_and_respects_default_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
     raw_sb = fake_sb(
         "sb_basecase",
         uc=True,
@@ -209,19 +228,25 @@ def test_verify_wraps_raw_seleniumbase_session_and_respects_default_policy() -> 
     assert records[0].session_mode is SessionMode.UC
     assert records[0].domain == "portal.example.test"
 
-    # Matching plugin under default-deny policy -> BLOCKED.
+    # Matching plugin under DEFAULT_DENY=False -> SOLVED.
     plugin = make_fake_plugin(name="p", verify_results=[True])
-    deny_verifier = StealthVerifier(
+    policy_verifier = StealthVerifier(
         plugins=(plugin,),
         audit_sinks=(),
         clock=FakeClock(),
         sleep=FakeSleep(),
     )
-    blocked = deny_verifier.verify(raw_sb)
+    solved = policy_verifier.verify(raw_sb)
+    assert solved.status == Status.SOLVED
+    assert plugin.solve_calls == 1
+
+    # Matching plugin under DEFAULT_DENY=True -> BLOCKED.
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
+    blocked = policy_verifier.verify(raw_sb)
     assert blocked.status == Status.BLOCKED
     assert blocked.error_code == "SV_POLICY_DOMAIN"
     assert blocked.session_mode is SessionMode.UC
-    assert plugin.solve_calls == 0
+    assert plugin.solve_calls == 1
 
     # Bad hint on raw session still raises TypeError without emitting audit.
     empty_audit: list[AuditRecord] = []

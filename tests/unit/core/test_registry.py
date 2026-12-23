@@ -129,15 +129,29 @@ def test_disabled_entry_point_is_never_loaded() -> None:
     assert registry.names() == ("low",)
 
 
-def test_empty_enabled_plugins_loads_zero_third_party_plugins() -> None:
-    ep = _FakeEntryPoint("ext_ok", target=_ExternalOk)
-    registry = PluginRegistry(
+def test_empty_enabled_plugins_follows_default_deny_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    ep_open = _FakeEntryPoint("ext_ok", target=_ExternalOk)
+    registry_open = PluginRegistry(
         builtin=[_PluginLow()],
         enabled_plugins=(),
-        entry_points_fn=lambda: [ep],
+        entry_points_fn=lambda: [ep_open],
     )
-    assert ep.load_calls == 0
-    assert registry.names() == ("low",)
+    assert ep_open.load_calls == 1
+    assert registry_open.names() == ("ext_ok", "low")
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
+    ep_strict = _FakeEntryPoint("ext_ok", target=_ExternalOk)
+    registry_strict = PluginRegistry(
+        builtin=[_PluginLow()],
+        enabled_plugins=(),
+        entry_points_fn=lambda: [ep_strict],
+    )
+    assert ep_strict.load_calls == 0
+    assert registry_strict.names() == ("low",)
 
 
 def test_enabled_entry_point_loads_and_sorts_by_priority() -> None:
