@@ -111,6 +111,7 @@ class _FakeEntryPoint:
 def test_priority_ordering_and_name_tie_break() -> None:
     registry = PluginRegistry(
         builtin=[_PluginLow(), _PluginBeta(), _PluginHigh(), _PluginAlpha()],
+        entry_points_fn=lambda: (),
     )
     assert registry.names() == ("high", "alpha", "beta", "low")
     ordered = registry.ordered()
@@ -279,7 +280,7 @@ def test_registries_are_independent_with_no_global_state() -> None:
         enabled_plugins=("ext_ok",),
         entry_points_fn=lambda: [_FakeEntryPoint("ext_ok", target=_ExternalOk)],
     )
-    second = PluginRegistry(builtin=[_PluginLow()])
+    second = PluginRegistry(builtin=[_PluginLow()], entry_points_fn=lambda: ())
 
     assert first.names() == ("ext_ok", "alpha")
     assert second.names() == ("low",)

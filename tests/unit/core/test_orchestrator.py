@@ -128,7 +128,12 @@ def test_backoff_that_does_not_fit_returns_budget_exceeded_without_sleep() -> No
     assert plugin.solve_calls == 1
 
 
-def test_policy_reevaluated_after_redirect() -> None:
+def test_policy_reevaluated_after_redirect(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     allowed_snap = make_snapshot(domain="allowed.example.com")
     redirected_snap = make_snapshot(domain="other.example.com")
     plugin = make_fake_plugin(name="p1", verify_results=[False, True])
@@ -155,7 +160,12 @@ def test_policy_reevaluated_after_redirect() -> None:
     assert records[0].policy_decision == "denied"
 
 
-def test_external_ai_plugin_blocked_when_disabled_and_non_ai_gets_none() -> None:
+def test_external_ai_plugin_blocked_when_disabled_and_non_ai_gets_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     vision = FakeVisionProvider()
     ai_plugin = make_fake_plugin(name="ai_p", sends_to_external_ai=True)
     ai_orch = _make_orchestrator(

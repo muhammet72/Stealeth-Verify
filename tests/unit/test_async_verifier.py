@@ -116,7 +116,11 @@ def test_async_verifier_is_immutable() -> None:
     asyncio.run(verifier.aclose())
 
 
-def test_default_policy_blocks() -> None:
+def test_default_policy_blocks_when_default_deny_true(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from stealth_verify.core import policy as policy_mod
+
     plugin = make_fake_plugin(name="permissive", verify_results=[True])
     records: list[AuditRecord] = []
 
@@ -130,11 +134,16 @@ def test_default_policy_blocks() -> None:
                 FakeBrowserAdapter(snapshots=[make_snapshot("example.com")])
             )
 
+    allowed = asyncio.run(_run())
+    assert allowed.status is Status.SOLVED
+    assert plugin.solve_calls == 1
+
+    monkeypatch.setattr(policy_mod, "DEFAULT_DENY", True)
     result = asyncio.run(_run())
     assert result.status is Status.BLOCKED
     assert result.error_code == "SV_POLICY_DOMAIN"
-    assert plugin.solve_calls == 0
-    assert len(records) == 1
+    assert plugin.solve_calls == 1
+    assert len(records) == 2
 
 
 def test_sync_only_fake_provider_works() -> None:
