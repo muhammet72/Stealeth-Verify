@@ -39,6 +39,7 @@ def test_default_verifier_registers_builtin_plugins_in_order() -> None:
     verifier = StealthVerifier(audit_sinks=())
     assert verifier._registry.names() == (
         "turnstile",
+        "upstream_captcha",
         "visual_qa",
         "slider",
         "grid",
@@ -131,6 +132,7 @@ def test_enabled_plugins_skips_duplicate_builtin_registration(
 
     assert verifier._registry.names() == (
         "turnstile",
+        "upstream_captcha",
         "visual_qa",
         "slider",
         "grid",

@@ -171,7 +171,7 @@ The registry order becomes turnstile(100), upstream_captcha(90), visual_qa(50), 
 - All existing grid, slider and visual_qa tests pass without weakening.
 - uv run python scripts/verify.py exits 0.
 
-### - [ ] Faz 4: UpstreamCaptchaPlugin (reCAPTCHA, hCaptcha, DataDome, Friendly Captcha + F1 FunCaptcha) & registration
+### - [x] Faz 4: UpstreamCaptchaPlugin (reCAPTCHA, hCaptcha, DataDome, Friendly Captcha + F1 FunCaptcha) & registration
 
 **Goal:** Delegate SeleniumBase-supported standard widgets to SOLVE_CHAIN with concrete verification, classify FunCaptcha and return UNSUPPORTED cleanly, and register the plugin.
 

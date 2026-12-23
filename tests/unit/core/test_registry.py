@@ -284,3 +284,17 @@ def test_registries_are_independent_with_no_global_state() -> None:
 
     assert first.names() == ("ext_ok", "alpha")
     assert second.names() == ("low",)
+
+
+def test_default_plugins_registry_order() -> None:
+    from stealth_verify.plugins import default_plugins
+
+    registry = PluginRegistry(builtin=default_plugins(), entry_points_fn=lambda: ())
+    assert registry.names() == (
+        "turnstile",
+        "upstream_captcha",
+        "visual_qa",
+        "slider",
+        "grid",
+        "audio",
+    )

@@ -198,3 +198,26 @@ def test_import_root_async_verifier_loads_no_heavy_deps() -> None:
     assert completed.returncode == 0, (
         f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
     )
+
+
+def test_import_upstream_captcha_plugin_loads_no_heavy_deps() -> None:
+    forbidden = (*FORBIDDEN_MODULES, "cv2", "numpy")
+    code = (
+        "import sys\n"
+        "import stealth_verify.plugins.upstream_captcha as uc_mod\n"
+        "plugin = uc_mod.UpstreamCaptchaPlugin()\n"
+        "assert plugin.name == 'upstream_captcha'\n"
+        f"forbidden = {forbidden!r}\n"
+        "loaded = [name for name in forbidden if name in sys.modules]\n"
+        "assert not loaded, f'Unexpected heavy imports loaded: {loaded}'\n"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        env=os.environ.copy(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, (
+        f"Subprocess failed:\nSTDOUT:\n{completed.stdout}\nSTDERR:\n{completed.stderr}"
+    )

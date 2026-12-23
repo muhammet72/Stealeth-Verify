@@ -1329,3 +1329,23 @@ What was checked:
 - **Doğrulama / Test**:
   - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
 
+### 🕒 [2026-12-23 20:09] | Konu: Faz 4 - UpstreamCaptchaPlugin (reCAPTCHA, hCaptcha, DataDome, Friendly Captcha + F1 FunCaptcha) & registration
+- **Görev / Amaç**: Delegate SeleniumBase-supported standard widgets to SOLVE_CHAIN with concrete verification, classify FunCaptcha and return UNSUPPORTED cleanly, and register the plugin.
+- **Yapılan Değişiklikler**:
+  - Phase 4 meets its acceptance criteria. UpstreamCaptchaPlugin has the required attributes: name 'upstream_captcha', ClassVar challenge_type UNKNOWN, priority 90, requires frozenset(), and sends_to_external_ai False. It imports SOLVE_CHAIN from plugins.turnstile, and turnstile.py is unmodified. The provider table is pure data. google.com and gstatic.com iframes match only with corroboration from an iframe title, a g-recaptcha-response token or a g-recaptcha control. FunCaptcha is checked first, so it wins when its markers are present. Detection confidences are 1.0 for a hint, 0.95 for an iframe, 0.9 for a token and 0.8 for a control. A FunCaptcha detection makes solve() raise CapabilityMissingError with the exact message and SV_CAP_MISSING before it touches the adapter. Other providers run the first SOLVE_CHAIN capability once, or raise SV_CAP_MISSING if none is present. verify() follows the Turnstile pattern and always returns False for FunCaptcha. The plugin is registered in default_plugins(), __all__ and the pyproject entry points. uv.lock, the version and the dependencies are unchanged. The plugins layer has no SeleniumBase or google.genai import, and lint-imports kept all 6 contracts. I confirmed with Grep that the v4.60.4 reference under seleniumbase/ contains no 'funcaptcha' or 'arkose', which supports the docstring's claim. The orchestrator maps CapabilityMissingError to SV_CAP_MISSING / UNSUPPORTED. Tests cover every required scenario, including the Orchestrator and StealthVerifier UNSUPPORTED flow with adapter.ran == []. verify.py exits 0 with 697 tests passing.
+- **Değiştirilen Dosyalar**:
+  - `.agents/loop/state.json`
+  - `pyproject.toml`
+  - `src/stealth_verify/plugins/__init__.py`
+  - `tests/unit/core/test_registry.py`
+  - `tests/unit/plugins/test_entry_points.py`
+  - `tests/unit/test_lazy_imports.py`
+  - `tests/unit/test_packaging.py`
+  - `tests/unit/test_verifier_phase3_wiring.py`
+  - `src/stealth_verify/plugins/upstream_captcha.py`
+  - `tests/unit/plugins/test_upstream_captcha.py`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - A hint whose challenge_type is any other non-None type (including TURNSTILE, NONE and UNKNOWN) makes detect() return None. A hint with challenge_type=None falls through to the heuristics.; verify() returns True as soon as a matching token input has filled=True, even if the provider iframe is still present.; Any later change to the entry points needs `uv sync --locked` to refresh editable metadata; uv.lock must stay byte-identical (test_packaging checks this).
+- **Doğrulama / Test**:
+  - Test komutu: `uv run python scripts/verify.py` -> PASS | Claude Review (`claude-opus-5-5`): **PASS** (deneme: 1)
+

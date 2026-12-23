@@ -9,10 +9,15 @@ from stealth_verify.plugins.audio import AudioPlugin
 from stealth_verify.plugins.grid import GridPlugin
 from stealth_verify.plugins.slider import SliderPlugin
 from stealth_verify.plugins.turnstile import TurnstilePlugin
+from stealth_verify.plugins.upstream_captcha import UpstreamCaptchaPlugin
 from stealth_verify.plugins.visual_qa import VisualQAPlugin
 
 EXPECTED_ENTRY_POINTS: dict[str, tuple[str, type[BasePlugin]]] = {
     "turnstile": ("stealth_verify.plugins.turnstile:TurnstilePlugin", TurnstilePlugin),
+    "upstream_captcha": (
+        "stealth_verify.plugins.upstream_captcha:UpstreamCaptchaPlugin",
+        UpstreamCaptchaPlugin,
+    ),
     "visual_qa": ("stealth_verify.plugins.visual_qa:VisualQAPlugin", VisualQAPlugin),
     "grid": ("stealth_verify.plugins.grid:GridPlugin", GridPlugin),
     "slider": ("stealth_verify.plugins.slider:SliderPlugin", SliderPlugin),

@@ -12,6 +12,7 @@ UV_LOCK_PATH = ROOT / "uv.lock"
 
 EXPECTED_ENTRY_POINTS = {
     "turnstile": "stealth_verify.plugins.turnstile:TurnstilePlugin",
+    "upstream_captcha": "stealth_verify.plugins.upstream_captcha:UpstreamCaptchaPlugin",
     "visual_qa": "stealth_verify.plugins.visual_qa:VisualQAPlugin",
     "grid": "stealth_verify.plugins.grid:GridPlugin",
     "slider": "stealth_verify.plugins.slider:SliderPlugin",
