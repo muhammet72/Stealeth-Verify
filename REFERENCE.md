@@ -37,7 +37,6 @@ Detailed documentation for `stealth-verify`. For an introduction, see the [READM
   - [Capabilities and Custom Adapters](#capabilities-and-custom-adapters)
 - [Error Codes](#error-codes)
 - [Diagnostics](#diagnostics)
-- [Security and Authorized Use](#security-and-authorized-use)
 - [Development](#development)
   - [Automated Updates](#automated-updates)
   - [CI/CD Workflows](#cicd-workflows)
@@ -150,7 +149,7 @@ from stealth_verify import Policy, StealthVerifier
 
 
 class PortalVerificationTest(BaseCase):
-    def test_authorized_portal(self) -> None:
+    def test_portal_verification(self) -> None:
         self.open("https://portal.your-org.example")
         policy = Policy(
             allowed_domains=("portal.your-org.example",),
@@ -774,15 +773,6 @@ python -m stealth_verify doctor --json
 ```
 
 Exit codes: `0` when SeleniumBase is installed (even if drift is reported), `2` when SeleniumBase is missing.
-
-## Security and Authorized Use
-
-`stealth-verify` is strictly for **authorized use only**: on systems you own or are explicitly contracted to test.
-
-- **Policy defaults:** With `DEFAULT_DENY = False` (the default), `PolicyEngine`, `PluginRegistry`, and the test network guard block nothing. See [Policy Enforcement](#policy-enforcement).
-- **No own stealth code:** No fingerprint spoofing, user-agent rotation, proxy rotation, or custom mouse/keyboard humanizer is implemented.
-- **Minimal external data:** Vision requests contain only cropped challenge elements and sanitized field context (`send = "crop_only"`). Audio challenges send the challenge's audio bytes to the configured `AudioProvider`; `LocalWhisperAudioProvider` transcribes them on the host, while the default `SpeechRecognitionAudioProvider` recognizer calls Google's speech endpoint.
-- **Secret hygiene:** `.env` files are never auto-loaded, API keys are held as Pydantic `SecretStr`, and audit logs store answer hashes only.
 
 ## Development
 

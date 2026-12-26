@@ -9,8 +9,6 @@
 
 `stealth-verify` is a thin, typed Python SDK that detects verification challenges in a host-owned SeleniumBase session, solves them when policy permits, confirms that they cleared, and returns a typed `VerificationResult`.
 
-> **Authorized use only.** Use `stealth-verify` only on authorized systems you own or are explicitly contracted to test.
-
 [Installation](#installation) · [Quickstart](#quickstart) · [Plugins](#built-in-plugins) · [Configuration](#configuration) · [Full reference](REFERENCE.md)
 
 ## Features

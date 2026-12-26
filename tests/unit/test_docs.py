@@ -23,7 +23,6 @@ REQUIRED_README_SNIPPETS = (
     "uv add stealth-verify",
     "doctor --json",
     "Policy()",
-    "authorized",
     "SB(",
     "BaseCase",
     "Driver(",

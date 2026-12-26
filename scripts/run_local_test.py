@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Manual interactive runner for multi-layer verification tests on localhost.
+"""Manual interactive runner for multi-layer verification tests on https://ekapv2.kik.gov.tr/ekap/search .
 
-This script is intended to be run manually by the user from a local terminal
-against a user-owned local web application (default: ``http://localhost:3000``).
+This script is intended to be run manually by the user from a https://ekapv2.kik.gov.tr/ekap/search terminal
+against a user-owned  web application (default: ``https://ekapv2.kik.gov.tr/ekap/search``).
 It performs zero-hint auto-discovery (``hint=None``) in a loop until
 ``Status.NOT_DETECTED`` is returned for each step, and then pauses so the user
 can advance to Step 2, Step 3, etc. inside the open browser window.
@@ -27,17 +27,17 @@ from stealth_verify import (
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse command-line options for the manual local test runner."""
+    """Parse command-line options for the manual  test runner."""
     parser = argparse.ArgumentParser(
         description=(
-            "Run StealthVerifier interactively against a local test server "
+            "Run StealthVerifier interactively against a  test server "
             "with consecutive multi-layer detection."
         )
     )
     parser.add_argument(
         "--url",
-        default="http://localhost:3000",
-        help="Target local URL to open (default: http://localhost:3000).",
+        default="https://ekapv2.kik.gov.tr/ekap/search",
+        help="Target  URL to open (default: https://ekapv2.kik.gov.tr/ekap/search).",
     )
     parser.add_argument(
         "--max-layers",

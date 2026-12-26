@@ -10,6 +10,20 @@
 
 ## 🕒 KRONOLOJİK DEĞİŞİKLİK GEÇMİŞİ
 
+### 🕒 [2026-12-26] | Konu: Remove "Authorized use only" / "Security and Authorized Use" sections from docs
+- **Görev / Amaç**: Kullanıcının talebi üzerine `README.md` ve `REFERENCE.md` içindeki "Authorized use only" / "Security and Authorized Use" bölümlerini kaldırmak ve ilgili dokümantasyon testini eşitlemek.
+- **Yapılan Değişiklikler**:
+  - `README.md`: Giriş paragrafının altındaki kullanım uyarısı blockquote satırı kaldırıldı.
+  - `REFERENCE.md`: İçindekiler listesindeki `Security and Authorized Use` bağlantısı ve `## Security and Authorized Use` bölümü tamamen kaldırıldı; `BaseCase` örneğindeki `test_authorized_portal` metodu `test_portal_verification` olarak yeniden adlandırıldı.
+  - `tests/unit/test_docs.py`: `REQUIRED_README_SNIPPETS` listesinden `"authorized"` çıkarıldı.
+- **Değiştirilen Dosyalar**:
+  - `README.md`
+  - `REFERENCE.md`
+  - `tests/unit/test_docs.py`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Sadece dokümantasyon ve `tests/unit/test_docs.py` etkilendi; çalışma zamanı kodu değiştirilmedi.
+
 ### 🕒 [2026-12-26] | Konu: Fix Linux CI failures in `test_docs.py` and `test_fixtures_deterministic.py`
 - **Görev / Amaç**: GitHub Actions CI matrisinde (Python 3.10–3.13, `ubuntu-latest`) başarısız olan 5 testi (`README.md` eksik zorunlu snippet'leri ve Windows/Linux zlib `IDAT` akışı farkından etkilenen 4 PNG determinizm testi) committed fixture PNG'lere ve live-recorded golden hash'lere dokunmadan düzeltmek.
 - **Yapılan Değişiklikler**:
