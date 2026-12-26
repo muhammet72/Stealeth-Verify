@@ -9,7 +9,7 @@
 
 `stealth-verify` is a thin, typed Python SDK that detects verification challenges in a host-owned SeleniumBase session, solves them when policy permits, confirms that they cleared, and returns a typed `VerificationResult`.
 
-> **Authorized use only.** Use `stealth-verify` only on systems you own or are explicitly contracted to test.
+> **Authorized use only.** Use `stealth-verify` only on authorized systems you own or are explicitly contracted to test.
 
 [Installation](#installation) · [Quickstart](#quickstart) · [Plugins](#built-in-plugins) · [Configuration](#configuration) · [Full reference](REFERENCE.md)
 
@@ -105,12 +105,13 @@ Settings come from keyword arguments or process environment variables. `.env` fi
 | `SV_VISION_MODEL_FALLBACK` | Optional fallback vision model ID |
 | `SV_BUDGET` | Attempt, time, and vision-call limits |
 
-`DEFAULT_DENY` defaults to `False`, so no domain or plugin is blocked by default. See [Configuration](REFERENCE.md#configuration) for policy, budget, audit, and debug options.
+`DEFAULT_DENY` defaults to `False`, so no domain or plugin is blocked by default; pass a `Policy()` to restrict domains, plugins, or external AI. See [Configuration](REFERENCE.md#configuration) for policy, budget, audit, and debug options.
 
 ## Diagnostics
 
 ```bash
 python -m stealth_verify doctor
+python -m stealth_verify doctor --json
 ```
 
 Reports the installed SeleniumBase version, capabilities, and upstream drift without launching a browser. See also [Error Codes](REFERENCE.md#error-codes).

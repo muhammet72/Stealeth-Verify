@@ -10,6 +10,18 @@
 
 ## 🕒 KRONOLOJİK DEĞİŞİKLİK GEÇMİŞİ
 
+### 🕒 [2026-12-26] | Konu: Fix Linux CI failures in `test_docs.py` and `test_fixtures_deterministic.py`
+- **Görev / Amaç**: GitHub Actions CI matrisinde (Python 3.10–3.13, `ubuntu-latest`) başarısız olan 5 testi (`README.md` eksik zorunlu snippet'leri ve Windows/Linux zlib `IDAT` akışı farkından etkilenen 4 PNG determinizm testi) committed fixture PNG'lere ve live-recorded golden hash'lere dokunmadan düzeltmek.
+- **Yapılan Değişiklikler**:
+  - `README.md`: `234bdeb` commit'inde düşen 3 zorunlu snippet (`authorized`, `Policy()`, `doctor --json`) geri eklendi.
+  - `tests/unit/test_fixtures_deterministic.py`: PNG karşılaştırmaları platformlar arası zlib/IDAT farklarına dayanıklı `_decode_png` / `_assert_png_matches` (PNG imzası, `format == "PNG"`, `mode`, `size`, ham `tobytes()` piksel eşitliği) ile güncellendi ve aynı çalışma zamanında iki kez üretimde byte-for-byte determinizm doğrulandı (tüm `tile_*.png` ve `piece.png` dahil). `test_png_comparison_tolerates_zlib_recompression_and_catches_pixel_diff` regresyon testi eklendi.
+- **Değiştirilen Dosyalar**:
+  - `README.md`
+  - `tests/unit/test_fixtures_deterministic.py`
+  - `CHANGE_HISTORY.md`
+- **Etki Alanı & Potansiyel Riskler (Blast Radius)**:
+  - Committed PNG dosyaları ve `tests/golden/*.json` `image_sha256` değerleri değiştirilmedi; `tests/unit/test_docs.py`, `src/` ve `scripts/verify.py` dokunulmadı.
+
 ### 🕒 [2026-12-23] | Konu: Remove default-deny; central `DEFAULT_DENY = False` switch
 - **Görev / Amaç**: Kullanıcının onayıyla projedeki tüm default-deny / ağ engelleme kurallarını kaldırmak, internet ve web arama erişimini açmak ve tek merkezi `DEFAULT_DENY = False` anahtarı bırakmak.
 - **Yapılan Değişiklikler**:
