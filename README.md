@@ -9,7 +9,7 @@
 
 `stealth-verify` is a thin, typed Python SDK that detects verification challenges in a host-owned SeleniumBase session, solves them when policy permits, confirms that they cleared, and returns a typed `VerificationResult`.
 
-> **Authorized use only.** Use `stealth-verify` only on authorized systems you own or are explicitly contracted to test.
+> **Authorized use only.** Use `stealth-verify` only on systems you own or are explicitly contracted to test.
 
 [Installation](#installation) · [Quickstart](#quickstart) · [Plugins](#built-in-plugins) · [Configuration](#configuration) · [Full reference](REFERENCE.md)
 
@@ -30,12 +30,12 @@ Requires Python 3.10+ and a local Google Chrome or Chromium. On headless Linux s
 uv add stealth-verify        # or: pip install stealth-verify
 ```
 
-| Extra | Adds |
-| --- | --- |
-| `stealth-verify[cv]` | OpenCV gap matching for `slider` |
-| `stealth-verify[audio]` | `SpeechRecognition` backend for `audio` |
-| `stealth-verify[audio-local]` | Local Whisper backend for `audio` |
-| `stealth-verify[all]` | All optional extras |
+| Extra                         | Adds                                    |
+| ----------------------------- | --------------------------------------- |
+| `stealth-verify[cv]`          | OpenCV gap matching for `slider`        |
+| `stealth-verify[audio]`       | `SpeechRecognition` backend for `audio` |
+| `stealth-verify[audio-local]` | Local Whisper backend for `audio`       |
+| `stealth-verify[all]`         | All optional extras                     |
 
 ## Quickstart
 
@@ -55,14 +55,14 @@ with SB(uc=True, headless=True) as sb:
         raise RuntimeError(f"{result.status}: {result.error_code}")
 ```
 
-| `Status` | Meaning |
-| --- | --- |
-| `SOLVED` | Challenge detected, solved, and confirmed cleared |
-| `NOT_DETECTED` | No challenge found on the page |
-| `FAILED` | Solving or verification failed |
-| `BLOCKED` | Denied by policy |
-| `UNSUPPORTED` | A required capability is missing |
-| `BUDGET_EXCEEDED` | Time or vision-call limit reached |
+| `Status`          | Meaning                                           |
+| ----------------- | ------------------------------------------------- |
+| `SOLVED`          | Challenge detected, solved, and confirmed cleared |
+| `NOT_DETECTED`    | No challenge found on the page                    |
+| `FAILED`          | Solving or verification failed                    |
+| `BLOCKED`         | Denied by policy                                  |
+| `UNSUPPORTED`     | A required capability is missing                  |
+| `BUDGET_EXCEEDED` | Time or vision-call limit reached                 |
 
 See the reference for [other session types and async usage](REFERENCE.md#session-integration) and [all result fields](REFERENCE.md#handling-results).
 
@@ -83,14 +83,14 @@ SeleniumBase owns the browser, input, and upstream CAPTCHA handling. `stealth-ve
 
 ## Built-in Plugins
 
-| Plugin | Handles | Requires |
-| --- | --- | --- |
-| `turnstile` | Cloudflare Turnstile | Core |
-| `upstream_captcha` | reCAPTCHA, hCaptcha, DataDome, Friendly Captcha; FunCaptcha is detected only | Core |
-| `visual_qa` | Image questions | `VisionProvider` |
-| `slider` | Slider puzzles | `[cv]` or a custom `offset_calculator` |
-| `grid` | Tile selection | `VisionProvider` |
-| `audio` | Audio challenges | `[audio]` or `[audio-local]`, plus an `AudioProvider` |
+| Plugin             | Handles                                                                      | Requires                                              |
+| ------------------ | ---------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `turnstile`        | Cloudflare Turnstile                                                         | Core                                                  |
+| `upstream_captcha` | reCAPTCHA, hCaptcha, DataDome, Friendly Captcha; FunCaptcha is detected only | Core                                                  |
+| `visual_qa`        | Image questions                                                              | `VisionProvider`                                      |
+| `slider`           | Slider puzzles                                                               | `[cv]` or a custom `offset_calculator`                |
+| `grid`             | Tile selection                                                               | `VisionProvider`                                      |
+| `audio`            | Audio challenges                                                             | `[audio]` or `[audio-local]`, plus an `AudioProvider` |
 
 See [Built-in Plugins](REFERENCE.md#built-in-plugins) and [Extending the SDK](REFERENCE.md#extending-the-sdk).
 
@@ -98,12 +98,12 @@ See [Built-in Plugins](REFERENCE.md#built-in-plugins) and [Extending the SDK](RE
 
 Settings come from keyword arguments or process environment variables. `.env` files are never loaded automatically.
 
-| Variable | Purpose |
-| --- | --- |
-| `SV_GEMINI_API_KEY` | API key for the built-in Gemini vision provider |
-| `SV_VISION_MODEL_PRIMARY` | Primary vision model ID |
-| `SV_VISION_MODEL_FALLBACK` | Optional fallback vision model ID |
-| `SV_BUDGET` | Attempt, time, and vision-call limits |
+| Variable                   | Purpose                                         |
+| -------------------------- | ----------------------------------------------- |
+| `SV_GEMINI_API_KEY`        | API key for the built-in Gemini vision provider |
+| `SV_VISION_MODEL_PRIMARY`  | Primary vision model ID                         |
+| `SV_VISION_MODEL_FALLBACK` | Optional fallback vision model ID               |
+| `SV_BUDGET`                | Attempt, time, and vision-call limits           |
 
 `DEFAULT_DENY` defaults to `False`, so no domain or plugin is blocked by default; pass a `Policy()` to restrict domains, plugins, or external AI. See [Configuration](REFERENCE.md#configuration) for policy, budget, audit, and debug options.
 
