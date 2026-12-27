@@ -1,4 +1,4 @@
-"""Headless E2E tests for TurnstilePlugin on synthetic local widgets only."""
+"""Headless E2E tests for TurnstilePlugin against local fixture pages."""
 
 from __future__ import annotations
 

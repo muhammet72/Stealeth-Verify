@@ -28,7 +28,7 @@ Enable zero-hint `StealthVerifier().verify(sb)` across all verification plugins 
   - `CDPMethods.solve_captcha()` -> `__click_captcha(use_cdp=True)` (`sb_cdp.py` L2742-L2774)
   - Zero `funcaptcha`/`arkose` matches anywhere in `.reference/seleniumbase/seleniumbase/**/*.py`.
 - Privacy: `_SnapshotHTMLParser` must NEVER store input `value` attributes, cookies, query strings, or raw image/audio `src` URLs on `PageElement` (sanitize `text` to max 200 chars; store attribute names only in `IframeInfo.data_attrs`).
-- Zero live Gemini API calls and zero external real-site access in tests.
+- Zero live Gemini API calls in tests.
 - Every phase's `verify_cmd` MUST be `uv run python scripts/verify.py`.
 
 ## Required 5 Phases (Exact Scope)
@@ -68,7 +68,7 @@ Enable zero-hint `StealthVerifier().verify(sb)` across all verification plugins 
 
 ### Phase 5: Zero-hint E2E tests, `upstream_captcha` synthetic fixtures & E2E, and documentation
 - Add zero-hint (`hint=None`) headless E2E tests verifying `Status.SOLVED` in `tests/e2e/test_visual_qa_e2e.py`, `tests/e2e/test_grid_e2e.py`, `tests/e2e/test_slider_e2e.py`, and `tests/e2e/test_audio_e2e.py`.
-- Add deterministic synthetic local fixtures under `tests/fixtures/pages/upstream_captcha/` (no external URLs, no real-site assets) and `tests/e2e/test_upstream_captcha_e2e.py` (testing detection/delegation/verify + FunCaptcha `UNSUPPORTED`).
+- Add deterministic synthetic local fixtures under `tests/fixtures/pages/upstream_captcha/` (no external URLs) and `tests/e2e/test_upstream_captcha_e2e.py` (testing detection/delegation/verify + FunCaptcha `UNSUPPORTED`).
 - Update `README.md`, `src/stealth_verify/plugins/AGENTS.md` (run `uv run python scripts/sync_agent_config.py`), `CHANGELOG.md` (`## [Unreleased]` -> `Public API`), `CHANGE_HISTORY.md`, and `.agents/memory/ledger.md` (recording `v4.60.4` citations and F1 FunCaptcha decision).
 
 ## Architecture Summary

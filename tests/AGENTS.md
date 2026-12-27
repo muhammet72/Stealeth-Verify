@@ -35,7 +35,6 @@ The default `addopts` in `pyproject.toml` excludes canary and live tests. Do not
 ## Fixtures
 
 - Images are generated with Pillow and their answers are kept in `meta.json` (`fixture-page` skill).
-- Never copy HTML, images, logos, or text from a real site.
 - Fixture images are deterministic: fixed seed, fixed font. The font file lives in the repo with its license.
 
 ## Golden responses

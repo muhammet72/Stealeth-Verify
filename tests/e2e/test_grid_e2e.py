@@ -1,4 +1,4 @@
-"""Headless E2E tests for GridPlugin using local synthetic fixtures only."""
+"""Headless E2E tests for GridPlugin against local fixture pages."""
 
 from __future__ import annotations
 

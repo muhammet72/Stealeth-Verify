@@ -1,4 +1,4 @@
-"""Headless E2E tests for VisualQAPlugin using local synthetic fixtures only."""
+"""Headless E2E tests for VisualQAPlugin against local fixture pages."""
 
 from __future__ import annotations
 

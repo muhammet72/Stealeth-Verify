@@ -70,7 +70,7 @@ SeleniumBase private APIs (names starting with `_`) are touched only from `patch
 
 - `tests/compatibility/`: contract and signature snapshot tests.
 - `tests/unit/adapters/`: probe and strategy selection tests with fake `sb` objects (with and without a method).
-- `tests/e2e/`: real SeleniumBase, headless, local fixture pages only.
+- `tests/e2e/`: real SeleniumBase, headless, local fixture pages.
 
 ## Do not
 

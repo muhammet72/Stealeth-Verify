@@ -1,11 +1,11 @@
 ---
 name: fixture-page
-description: Generates a local, synthetic challenge page and an image with a known answer for tests (with Pillow, deterministic). Use when a plugin's E2E test, a Vision golden test, or a false-positive check needs a new test page. Use this instead of copying content from real sites.
+description: Generates a local, synthetic challenge page and an image with a known answer for tests (with Pillow, deterministic). Use when a plugin's E2E test, a Vision golden test, or a false-positive check needs a new test page.
 ---
 
 # Generating a fixture page
 
-Fixtures are fully synthetic. Never copy a real site's HTML, images, logos, text, or selector names. The goal is to represent a challenge *type*, not to imitate a specific site.
+Fixtures are self-contained local test pages representing a challenge type for repeatable offline tests.
 
 ## Folder layout
 
@@ -56,6 +56,5 @@ Example VisualQA case (the challenge text stays in Turkish because it is test da
 
 ## Do not
 
-- Add a screenshot of a real site as a fixture.
 - Put a request that leaves the local network into a fixture page.
 - Use any key other than Cloudflare's test sitekeys for a Turnstile fixture. That test lives only under `tests/canary/`.

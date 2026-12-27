@@ -128,13 +128,13 @@ from seleniumbase import SB
 from stealth_verify import Policy, StealthVerifier
 
 policy = Policy(
-    allowed_domains=("portal.your-org.example",),
+    allowed_domains=("app.example.test",),
     plugins={"turnstile": True},
 )
 verifier = StealthVerifier(policy=policy)
 
 with SB(uc=True, headless=True) as sb:
-    sb.open("https://portal.your-org.example")
+    sb.open("https://app.example.test")
     result = verifier.verify(sb)
 ```
 
@@ -150,9 +150,9 @@ from stealth_verify import Policy, StealthVerifier
 
 class PortalVerificationTest(BaseCase):
     def test_portal_verification(self) -> None:
-        self.open("https://portal.your-org.example")
+        self.open("https://app.example.test")
         policy = Policy(
-            allowed_domains=("portal.your-org.example",),
+            allowed_domains=("app.example.test",),
             plugins={"turnstile": True},
         )
         result = StealthVerifier(policy=policy).verify(self)
@@ -169,12 +169,12 @@ from seleniumbase import Driver
 from stealth_verify import Policy, StealthVerifier
 
 policy = Policy(
-    allowed_domains=("portal.your-org.example",),
+    allowed_domains=("app.example.test",),
     plugins={"turnstile": True},
 )
 driver = Driver(headless=True)
 try:
-    driver.get("https://portal.your-org.example")
+    driver.get("https://app.example.test")
     result = StealthVerifier(policy=policy).verify(driver)
 finally:
     driver.quit()
@@ -190,10 +190,10 @@ from seleniumbase import sb_cdp
 from stealth_verify import Policy, StealthVerifier
 
 policy = Policy(
-    allowed_domains=("portal.your-org.example",),
+    allowed_domains=("app.example.test",),
     plugins={"turnstile": True},
 )
-cdp = sb_cdp.Chrome("https://portal.your-org.example", headless=True)
+cdp = sb_cdp.Chrome("https://app.example.test", headless=True)
 try:
     result = StealthVerifier(policy=policy).verify(cdp)
 finally:
@@ -214,12 +214,12 @@ from stealth_verify import AsyncStealthVerifier, Policy
 
 async def run() -> None:
     policy = Policy(
-        allowed_domains=("portal.your-org.example",),
+        allowed_domains=("app.example.test",),
         plugins={"turnstile": True},
     )
     async with AsyncStealthVerifier(policy=policy) as verifier:
         with SB(uc=True, headless=True) as sb:
-            sb.open("https://portal.your-org.example")
+            sb.open("https://app.example.test")
             result = await verifier.averify(sb)
             assert result.status is not None
 
@@ -433,7 +433,7 @@ from stealth_verify import (
 
 settings = Settings()
 policy = Policy(
-    allowed_domains=("portal.your-org.example",),
+    allowed_domains=("app.example.test",),
     plugins={"visual_qa": True},
     external_ai=ExternalAIPolicy(enabled=True, provider="gemini"),
 )
@@ -445,7 +445,7 @@ hint = ChallengeHint(
 verifier = StealthVerifier(settings=settings, policy=policy)
 
 with SB(uc=True, headless=True) as sb:
-    sb.open("https://portal.your-org.example")
+    sb.open("https://app.example.test")
     result = verifier.verify(sb, hint=hint)
 ```
 
@@ -469,7 +469,7 @@ from stealth_verify.providers import (
 )
 
 policy = Policy(
-    allowed_domains=("portal.your-org.example",),
+    allowed_domains=("app.example.test",),
     plugins={"grid": True, "slider": True, "audio": True},
     external_ai=ExternalAIPolicy(enabled=True, provider="gemini"),
 )
@@ -539,11 +539,11 @@ from stealth_verify import (
 )
 
 policy = Policy(
-    allowed_domains=("*.your-org.example",),
+    allowed_domains=("*.example.test",),
     plugins={"turnstile": True, "visual_qa": True},
     external_ai=ExternalAIPolicy(enabled=True, provider="gemini", send="crop_only"),
     allow_mode_switch=False,
-    answer_format={"portal.your-org.example": "{parts_joined}"},
+    answer_format={"app.example.test": "{parts_joined}"},
     debug_artifacts=DebugPolicy(enabled=True, max_bytes=200_000, redact=True),
 )
 # Optionally force a specific plugin via ChallengeHint.challenge_type.

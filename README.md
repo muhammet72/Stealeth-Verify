@@ -44,7 +44,7 @@ from stealth_verify import Status, StealthVerifier
 verifier = StealthVerifier()
 
 with SB(uc=True, headless=True) as sb:
-    sb.open("https://portal.your-org.example")
+    sb.open("https://app.example.test")
     result = verifier.verify(sb)
 
     if result.status in (Status.SOLVED, Status.NOT_DETECTED):

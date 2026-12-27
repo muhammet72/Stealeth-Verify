@@ -498,7 +498,7 @@ class ExternalAIPolicy(BaseModel):
     )
     provider: str | None = Field(
         default=None,
-        description="Authorized external AI provider name (e.g. 'gemini').",
+        description="External AI provider name (e.g. 'gemini').",
     )
     send: Literal["crop_only"] = Field(
         default="crop_only",
@@ -534,7 +534,7 @@ class Policy(BaseModel):
     allowed_domains: tuple[str, ...] = Field(
         default=(),
         description=(
-            "Authorized hostnames or single-leading-wildcard '*.domain.tld' patterns."
+            "Allowed hostnames or single-leading-wildcard '*.domain.tld' patterns."
         ),
     )
     plugins: dict[str, bool] = Field(

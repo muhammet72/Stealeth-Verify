@@ -90,8 +90,8 @@ def _match_inputs(
 class AudioPlugin(BasePlugin):
     """Detects audio challenges, reads same-origin media, transcribes, and submits.
 
-    Policy-gated with ``sends_to_external_ai = True`` so outbound audio leaves
-    only when policy explicitly authorizes external AI. Never logs audio bytes
+    Policy-gated with ``sends_to_external_ai = True`` so outbound audio follows
+    the external AI policy. Never logs audio bytes
     or transcripts, and never performs its own retry loop.
     """
 

@@ -1,4 +1,4 @@
-"""Headless E2E tests for AudioPlugin using local synthetic fixtures only."""
+"""Headless E2E tests for AudioPlugin against local fixture pages."""
 
 from __future__ import annotations
 

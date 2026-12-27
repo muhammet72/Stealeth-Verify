@@ -40,7 +40,7 @@ def _log_adapter_event(event: Mapping[str, str]) -> None:
 
 
 class StealthVerifier:
-    """Immutable entry point for authorized verification challenge handling.
+    """Immutable entry point for verification challenge handling.
 
     ``verify()`` accepts either a ``BrowserAdapter`` directly or a recognized
     raw SeleniumBase session (``SB()``/``BaseCase``, ``Driver()``, or
@@ -145,7 +145,7 @@ class StealthVerifier:
         session: BrowserAdapter | object,
         hint: ChallengeHint | None = None,
     ) -> VerificationResult:
-        """Detect, authorize, solve, and verify a challenge on ``session``."""
+        """Detect, evaluate policy, solve, and verify a challenge on ``session``."""
         adapter: BrowserAdapter
         if isinstance(session, BrowserAdapter):
             adapter = session

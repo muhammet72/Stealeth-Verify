@@ -1,7 +1,7 @@
 [project]
 name = "stealth-verify"
 version = "0.1.0"
-description = "Authorized verification challenge detection and solving SDK built on SeleniumBase."
+description = "Verification challenge detection and solving SDK built on SeleniumBase."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
@@ -12,7 +12,6 @@ keywords = [
     "turnstile",
     "captcha",
     "testing",
-    "authorized-testing",
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",

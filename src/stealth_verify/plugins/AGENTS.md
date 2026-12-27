@@ -56,6 +56,5 @@ Required for every plugin:
 
 ## Do not
 
-- Copy a real site's HTML, images, or selectors as a fixture.
 - Add business logic specific to one site (login flows, scraping, downloads). That is the host application's job.
 - Eagerly import optional extras (`cv2`, `numpy`, `speech_recognition`, `faster_whisper`) at module level.

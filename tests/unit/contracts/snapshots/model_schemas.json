@@ -501,7 +501,7 @@
           }
         ],
         "default": null,
-        "description": "Authorized external AI provider name (e.g. 'gemini').",
+        "description": "External AI provider name (e.g. 'gemini').",
         "title": "Provider"
       },
       "send": {
@@ -1337,7 +1337,7 @@
               }
             ],
             "default": null,
-            "description": "Authorized external AI provider name (e.g. 'gemini').",
+            "description": "External AI provider name (e.g. 'gemini').",
             "title": "Provider"
           },
           "send": {
@@ -1363,7 +1363,7 @@
       },
       "allowed_domains": {
         "default": [],
-        "description": "Authorized hostnames or single-leading-wildcard '*.domain.tld' patterns.",
+        "description": "Allowed hostnames or single-leading-wildcard '*.domain.tld' patterns.",
         "items": {
           "type": "string"
         },

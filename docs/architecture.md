@@ -313,7 +313,7 @@ class BasePlugin(ABC):
 ```python
 verifier = StealthVerifier(settings=Settings(), policy=Policy(...))
 result = verifier.verify(sb)                       # automatic detection
-result = verifier.verify(sb, hint=ChallengeHint(   # when you know the selectors on your own portal
+result = verifier.verify(sb, hint=ChallengeHint(   # when you know the target page selectors
     image_selector="#captchaImg",
     input_selectors=["#captchaInput"],
     submit_selector="#btnGiris",
@@ -468,7 +468,7 @@ Automatic updates are only as safe as the tests. A SeleniumBase update is merged
 | Fixture E2E | Real SeleniumBase (headless) against local HTML challenge pages | pytest and a local HTTP server | Every PR |
 | Canary | The same contract and E2E suite, against three SeleniumBase versions | GitHub Actions cron | Every night |
 | Live Vision eval | Real Gemini on about 50 generated samples, measuring accuracy and cost | Separate workflow | Weekly |
-| Live smoke | A single flow on your authorized portal | Triggered by hand | Before a release |
+| Live smoke | A single end-to-end flow on a target site | Triggered by hand | Before a release |
 
 ### Fixture pages
 
@@ -502,7 +502,6 @@ The decisions below were taken as defaults. Any of them can be changed through a
 ### Open questions
 
 - [ ] Which scenario comes first: the Turkish text/math challenge or Turnstile?
-- [ ] Which domains go on the allowlist, and what is the authorization basis for each (own system, contracted integration, etc.)?
 - [ ] Will the package name stay `stealth-verify`? A search showed no package with that name on PyPI; a definitive check will be done in Phase 0.
 - [ ] Has the organization approved Gemini’s data usage terms (the difference between the free and paid tiers)?
 - [ ] Is there an existing repo, or are we starting from scratch?

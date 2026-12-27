@@ -178,7 +178,7 @@ class AsyncStealthVerifier:
         session: BrowserAdapter | object,
         hint: ChallengeHint | None = None,
     ) -> VerificationResult:
-        """Detect, authorize, solve, and verify a challenge on ``session``."""
+        """Detect, evaluate policy, solve, and verify a challenge on ``session``."""
         loop = asyncio.get_running_loop()
         token = _CALLER_LOOP.set(loop)
         try:

@@ -1,4 +1,4 @@
-"""Authorized verification challenge detection and solving SDK built on SeleniumBase."""
+"""Verification challenge detection and solving SDK built on SeleniumBase."""
 
 from __future__ import annotations
 
