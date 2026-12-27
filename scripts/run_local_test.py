@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Manual interactive runner for multi-layer verification tests on https://ekapv2.kik.gov.tr/ekap/search .
+"""Manual interactive runner for multi-layer verification tests on  https://localhost:3000 .
 
-This script is intended to be run manually by the user from a https://ekapv2.kik.gov.tr/ekap/search terminal
-against a user-owned  web application (default: ``https://ekapv2.kik.gov.tr/ekap/search``).
+This script is intended to be run manually by the user from a  https://localhost:3000 terminal
+against a user-owned  web application (default: `` https://localhost:3000``).
 It performs zero-hint auto-discovery (``hint=None``) in a loop until
 ``Status.NOT_DETECTED`` is returned for each step, and then pauses so the user
 can advance to Step 2, Step 3, etc. inside the open browser window.
@@ -36,8 +36,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--url",
-        default="https://ekapv2.kik.gov.tr/ekap/search",
-        help="Target  URL to open (default: https://ekapv2.kik.gov.tr/ekap/search).",
+        default=" https://localhost:3000",
+        help="Target  URL to open (default:  https://localhost:3000.",
     )
     parser.add_argument(
         "--max-layers",
